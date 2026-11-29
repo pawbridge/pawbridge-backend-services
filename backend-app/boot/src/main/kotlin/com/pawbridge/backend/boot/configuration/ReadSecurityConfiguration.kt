@@ -93,8 +93,10 @@ class ReadSecurityConfiguration {
         val storeMockPayment = AndRequestMatcher(storeMockPaymentEnabled,
                 AntPathRequestMatcher("/api/v1/orders/{orderId}/payment", "POST"))
         val chatbotEnabled = RequestMatcher { "true".equals(chatbotFlag, ignoreCase = true) && "postgresql" == animalQueryBackend }
-        val chatbotMessages = AndRequestMatcher(chatbotEnabled,
-                AntPathRequestMatcher("/api/v1/animals/{animalId}/chat/messages", "POST"))
+        // 공고 상세의 질문과 메인 화면처럼 공고 없이 묻는 질문. 둘 다 공개이고 유효한 토큰만 회원 번호로 쓴다.
+        val chatbotMessages = AndRequestMatcher(chatbotEnabled, OrRequestMatcher(
+                AntPathRequestMatcher("/api/v1/animals/{animalId}/chat/messages", "POST"),
+                AntPathRequestMatcher("/api/v1/chat/messages", "POST")))
         val galleryFeedEnabled = RequestMatcher { "true".equals(galleryFeedFlag, ignoreCase = true) }
         val galleryFeedRoutes = AndRequestMatcher(galleryFeedEnabled, OrRequestMatcher(
                 AntPathRequestMatcher("/internal/animals/lost-gallery", "GET"),

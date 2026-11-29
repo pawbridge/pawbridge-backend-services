@@ -14,6 +14,7 @@ import com.pawbridge.backend.animal.internal.chatbot.infrastructure.service.Chat
 import com.pawbridge.backend.animal.internal.chatbot.infrastructure.service.ChatbotService
 import com.pawbridge.backend.animal.internal.chatbot.web.ChatbotController
 import com.pawbridge.backend.animal.internal.chatbot.web.ChatbotExceptionHandler
+import com.pawbridge.backend.animal.internal.chatbot.web.GeneralChatbotController
 import com.pawbridge.backend.animal.internal.command.infrastructure.repository.AnimalRepository
 import com.pawbridge.backend.animal.internal.command.infrastructure.repository.ShelterPublicInformationRepository
 import com.pawbridge.backend.boot.javaIsBlank
@@ -242,6 +243,12 @@ class AnimalChatbotConfiguration {
     @Bean
     fun animalChatbotController(service: ChatbotService): ChatbotController {
         return ChatbotController(service)
+    }
+
+    /** 메인 화면처럼 공고 없이 묻는 포우 AI. 공고 있는 질문과 같은 서비스를 쓴다. */
+    @Bean
+    fun generalChatbotController(service: ChatbotService): GeneralChatbotController {
+        return GeneralChatbotController(service)
     }
 
     @Bean

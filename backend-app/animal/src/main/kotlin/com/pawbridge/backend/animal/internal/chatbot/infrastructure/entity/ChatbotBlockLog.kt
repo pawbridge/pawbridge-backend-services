@@ -22,7 +22,7 @@ class ChatbotBlockLog protected constructor() : BaseTimeEntity() {
         protected set
 
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "animal_id", nullable = false)
+    @JoinColumn(name = "animal_id") // 공고 없이 묻는 대화에서 막힌 질문은 null
     var animal: Animal? = null
         protected set
 

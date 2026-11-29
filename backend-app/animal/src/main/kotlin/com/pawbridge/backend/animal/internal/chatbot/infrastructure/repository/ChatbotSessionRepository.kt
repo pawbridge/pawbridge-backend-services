@@ -11,4 +11,10 @@ interface ChatbotSessionRepository : JpaRepository<ChatbotSession, String> {
         anonymousSessionId: String?,
         animalId: Long?,
     ): Optional<ChatbotSession>
+
+    /** 공고 없이 시작한 대화(메인 화면). 공고가 있는 대화의 id로는 이어 묻지 못한다. */
+    fun findByIdAndAnonymousSessionIdAndAnimalIsNull(
+        id: String?,
+        anonymousSessionId: String?,
+    ): Optional<ChatbotSession>
 }

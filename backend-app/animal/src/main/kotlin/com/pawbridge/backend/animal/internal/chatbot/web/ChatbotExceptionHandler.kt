@@ -14,7 +14,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler
 import org.springframework.web.bind.annotation.RestControllerAdvice
 
 /** Original chatbot envelopes, scoped to this controller; logs only failure types on 500, never question/history/key. */
-@RestControllerAdvice(assignableTypes = [ChatbotController::class])
+@RestControllerAdvice(assignableTypes = [ChatbotController::class, GeneralChatbotController::class])
 class ChatbotExceptionHandler {
 
     @ExceptionHandler(ChatbotAnimalNotFoundException::class)
