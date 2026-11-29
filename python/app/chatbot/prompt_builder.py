@@ -1,3 +1,6 @@
+import re
+from datetime import date, datetime, timedelta, timezone
+
 from app.chatbot.health.answer import EVIDENCE_USE_RULES, HEALTH_RULES, NO_EVIDENCE_RULES, format_evidence
 
 UNKNOWN_VALUES = {"", "UNKNOWN", "NONE", "NULL", "N/A", "미상", "모름", "알수없음", "알 수 없음"}
@@ -24,6 +27,92 @@ PROCESS_STATE_LABELS = {
     "EUTHANASIA": "안락사",
 }
 
+# 공고 항목을 에이전트 프롬프트에 넣을 때 쓰는 한국어 이름과 값. 전에는 "neutered: NO"처럼 요청의 칸 이름과 값을
+# 그대로 넣어서 답에 "neutered: NO", "(NO)"가 그대로 나왔다(11/28 시험, Haiku 5.5).
+# 고정 흐름은 바꾸지 않는다. 에이전트로만 시험했다. AnimalContext에 칸을 더하면 여기에도 이름을 더한다(시험이 확인한다).
+ANIMAL_FIELD_LABELS = {
+    "species": "종",
+    "breed": "품종",
+    "age": "나이",
+    "weight": "체중",
+    "color": "털색",
+    "gender": "성별",
+    "neutered": "중성화",
+    "specialMark": "보호소가 적은 특징",
+    "processState": "공고 상태",
+}
+ANIMAL_VALUE_LABELS = {
+    "species": {**SPECIES_LABELS, "ETC": "기타 동물"},
+    "gender": GENDER_LABELS,
+    "neutered": {"YES": "완료", "NO": "미완료"},
+    "processState": PROCESS_STATE_LABELS,
+}
+
+# 한국은 서머타임이 없어 고정 +9시간으로 둔다. 운영 이미지에 시간대 자료(tzdata)가 있는지에 기대지 않는다.
+KOREA_TIME = timezone(timedelta(hours=9))
+WEEKDAYS = "월화수목금토일"
+
+
+def today_in_korea() -> date:
+    return datetime.now(KOREA_TIME).date()
+
+
+def _date_lines(today: date) -> list[str]:
+    """오늘 날짜와 날짜 계산 규칙. 날짜가 없을 때는 "몇 살이에요?"에 태어난 해만 되풀이하거나 틀린 나이를 말했다(11/28 시험).
+
+    "개월 수는 지어내지 마세요"를 넣었을 때는 나이만 물어도 30번 모두 "개월 수는 알 수 없다"를 덧붙였고,
+    "남은 날도 계산하세요"를 넣었을 때는 묻지 않은 "종료일까지 11일"을 덧붙였다(11/29 시험). 그래서 뺐다.
+    나이는 모델에게 빼라고 하지 않고 코드가 계산해 나이 줄에 넣는다(_age_with_range).
+    """
+    return [
+        (
+            f"오늘은 {today.year}년 {today.month}월 {today.day}일 {WEEKDAYS[today.weekday()]}요일입니다(한국 시간). "
+            "요일처럼 날짜 계산이 필요할 때 이 날짜를 쓰세요. 공고 종료일까지 남은 날 수는 물었을 때만 말하세요."
+        ),
+        # "나이 줄에 범위가 적혀 있다"고 썼을 때는 답에 "공고 나이 줄에 적힌 범위"처럼 이 낱말이 그대로 나왔다(30번 중 12번).
+        (
+            "공고에 적힌 나이는 태어난 해입니다. 나이 뒤 괄호의 만 나이 범위는 공고에 적힌 것이 아니라 "
+            "태어난 해와 오늘 날짜로 계산해 붙인 것입니다. "
+            f"나이를 물으면 '{today.year - 3}년생이라 만 2~3살'처럼 답하고, 괄호가 없으면 공고에 적힌 나이만 그대로 말하세요."
+        ),
+    ]
+
+
+# 백엔드는 "2023년생"처럼 보낸다. 값 전체가 "2023년생", "2023(년생)", "2025(60일미만)(년생)" 꼴일 때만 태어난 해로 본다.
+# 다른 말이 섞인 값("2023년~2024년생", "2023년 11월 입소", "2020(Kg)")은 틀린 범위를 붙일 수 있어 그대로 둔다.
+BIRTH_YEAR = re.compile(r"\s*(\d{4})\s*(?:\(\s*\d+\s*일\s*미만\s*\))?\s*(?:년생|\(년생\))\s*")
+
+
+def _age_with_range(age: str, today: date) -> str:
+    """태어난 해 뒤에 만 나이 범위를 붙인다. 예: "2023년생" → "2023년생(만 2~3살)".
+
+    공고에는 태어난 해만 있어 생일이 지났는지 모른다. 해만 빼면 1월에는 지난해 말에 태어난 새끼를 "약 1살"이라고
+    하게 되므로 범위로 적는다. 해를 읽지 못하면 그대로 둔다.
+    """
+    found = BIRTH_YEAR.fullmatch(age)
+    if not found:
+        return age
+    years = today.year - int(found.group(1))
+    if years < 0 or years > 40:
+        return age
+    if years == 0:
+        return f"{age}(올해 태어남, 만 1살 미만)"
+    return f"{age}(만 {years - 1}~{years}살)"
+
+
+def _animal_lines(animal_data: dict, today: date) -> list[str]:
+    """공고 항목을 '이름: 값' 줄로. 이름과 정해진 값(종, 성별, 중성화, 공고 상태)은 한국어로 바꾸고 나이에는 범위를 붙인다."""
+    lines = []
+    for key, value in animal_data.items():
+        cleaned = _clean_value(value)
+        if cleaned is None:
+            continue
+        shown = ANIMAL_VALUE_LABELS.get(key, {}).get(cleaned.upper(), cleaned)
+        if key == "age":
+            shown = _age_with_range(shown, today)
+        lines.append(f"{ANIMAL_FIELD_LABELS.get(key, key)}: {shown}")
+    return lines
+
 
 def _clean_value(value) -> str | None:
     if value is None:
@@ -41,8 +130,8 @@ def _label(mapping: dict[str, str], value: str | None) -> str | None:
     return mapping.get(cleaned.upper(), cleaned)
 
 
-def _format_animal_summary(animal_data: dict) -> str:
-    species = _label(SPECIES_LABELS, animal_data.get("species"))
+def _format_animal_summary(animal_data: dict, species_labels: dict[str, str] = SPECIES_LABELS) -> str:
+    species = _label(species_labels, animal_data.get("species"))
     breed = _clean_value(animal_data.get("breed"))
     age = _clean_value(animal_data.get("age"))
     weight = _clean_value(animal_data.get("weight"))
@@ -140,10 +229,36 @@ AGENT_TOOL_RULES = [
         "어떤 도움을 원하는지 알기 어렵다고 말하고 도울 수 있는 일을 짧게 알려 주세요."
     ),
     "adoption_guide 도구는 보호소 입양 자격, 공고 기간, 입양비 지원, 입양자 준수사항, 동물등록, 예비입양제의 공식 안내를 주제 이름으로 가져옵니다. 이런 질문에는 이 도구를 부르세요.",
-    "find_similar_animals 도구는 지금 공고 동물과 사진 생김새가 비슷한, 공고중이거나 보호중인 다른 동물을 찾습니다.",
-    "비슷한 아이, 닮은 아이, 다른 아이를 묻는 질문에는 답을 쓰기 전에 이 도구를 부르세요.",
+    (
+        "find_similar_animals 도구는 지금 공고 동물과 사진 생김새가 비슷한, 공고중이거나 보호중인 다른 동물을 찾습니다. "
+        "색, 품종, 나이, 지역 같은 조건으로 찾거나 다른 공고 하나를 골라 조회하지는 못합니다."
+    ),
+    # 닮은 아이를 묻는 말("비슷한/닮은 + 아이")은 조건이 붙어도 코드가 이 도구를 먼저 부르게 한다(agent/similar.py의
+    # asks_for_similar). 그래서 그런 질문에 "부르지 마세요"라고 하지 않고, 조건으로는 거르지 못했다고 알리게 한다.
+    (
+        "이 아이와 비슷한 아이, 닮은 아이를 묻거나 조건 없이 다른 아이도 소개해 달라는 질문에는 답을 쓰기 전에 이 도구를 부르세요. "
+        "닮은 아이를 찾으면서 나이, 지역, 색 같은 조건을 붙인 질문에도 이 도구로 닮은 아이를 찾아 주되, "
+        "그 조건으로는 거르지 못했다고 알리세요. 사용자가 조건을 말하지 않았으면 이 말은 하지 마세요."
+    ),
     "이 도구가 찾은 동물 목록은 코드가 답 끝에 붙입니다. 답에 목록을 다시 쓰지 말고 안내 한두 문장만 쓰세요. 결과에 없는 동물, 이름, 성격, 건강 상태를 지어내지 마세요.",
     "도구 결과가 없거나 불러오지 못했다고 나오면 그대로 알리고 다른 동물을 소개하지 마세요.",
+    # "다른 아이를 묻는 질문"까지 도구를 부르게 했을 때는 "다른 공고에 있던 흰 고양이는 아직 있어요?"에
+    # 상관없는 닮은 동물 목록이 붙었고(30번 중 22번), 다른 공고를 찾아 줄 수 있는 것처럼 답하기도 했다(11/28 시험).
+    # 조건으로 동물을 찾는 도구가 생기면 이 줄을 그 도구를 쓰라는 말로 바꾼다.
+    (
+        "닮은 아이를 찾는 것이 아니라 다른 공고의 특정 동물이나 조건에 맞는 동물(예: 흰 고양이, 더 어린 아이, 다른 지역의 강아지)을 "
+        "묻는 질문에는 find_similar_animals 도구를 부르지 마세요. 이 대화에서는 지금 보는 공고만 알 수 있어 다른 공고는 "
+        "조회할 수 없다고 말하고, PawBridge의 보호동물 검색에서 찾아보도록 안내하세요. "
+        "사용자가 다른 공고의 공고번호를 적었을 때도 마찬가지입니다."
+    ),
+    # 검색 화면에 있는 조건만 적는다(프론트 main e36ec95의 AnimalSearchFilters). 적지 않았을 때는
+    # "털색을 흰색으로 골라"처럼 없는 조건을 안내했다(30번 중 30번, 11/29 시험. 그때 문구는 "조건을 골라 찾아보도록"이었다).
+    # 조건 이름 없이 검색 화면만 안내하는 안은 재지 않았다. 프론트 화면과 맞는지 보는 시험은 없으니 검색 화면을 바꾸면 이 줄도 고친다.
+    (
+        "보호동물 검색에서는 동물 종류, 성별, 나이, 지역을 고르고 품종을 적어 찾을 수 있고, 보호중인 동물만 볼 수도 있습니다. "
+        "털색 같은 생김새는 '특징으로 찾기'에 낱말로 적어 찾고, 공고번호를 알면 '공고번호 조회'로 찾습니다. "
+        "이 밖의 조건이 있다고 말하지 마세요."
+    ),
     "도구 이름과 이 지침의 칸 이름([ ]로 묶인 이름)은 답에 쓰지 마세요. 도구를 썼다는 말도 하지 마세요.",
     "답을 어떻게 만들었는지(근거를 썼는지, 무엇을 찾았는지)는 설명하지 말고 질문에 대한 답만 쓰세요.",
     "무엇을 도와줄 수 있냐고 물으면 '이 아이의 건강 상태 설명, 입양 자격과 절차, 비용 지원 안내, 생김새가 비슷한 "
@@ -189,12 +304,17 @@ AGENT_ANSWER_FORMAT = (
 )
 
 
-def build_agent_prompt(animal_context, recent_messages, question: str, health_evidence, shelter_context=None) -> str:
-    """입양 상담 에이전트의 첫 프롬프트. 공고에서 찾은 근거는 처음부터 넣고, 더 필요하면 모델이 도구로 찾는다."""
+def build_agent_prompt(
+    animal_context, recent_messages, question: str, health_evidence, shelter_context=None, today: date | None = None
+) -> str:
+    """입양 상담 에이전트의 첫 프롬프트. 공고에서 찾은 근거는 처음부터 넣고, 더 필요하면 모델이 도구로 찾는다.
+
+    today는 시험에서 날짜를 정해 줄 때만 넘긴다. 넘기지 않으면 한국 시간의 오늘이다.
+    """
     animal_data = {key: _neutralize_brackets(value) for key, value in animal_context.model_dump().items()}
     question = _neutralize_brackets(question)
 
-    sections = _intro_sections(animal_data, service_facts=True)
+    sections = _intro_sections(animal_data, service_facts=True, today=today or today_in_korea())
     sections.extend(["[보호소 정보]", _format_shelter(shelter_context), "\n".join(SHELTER_RULES)])
     sections.extend(["[도구 사용]", "\n".join(AGENT_TOOL_RULES), "\n".join(AGENT_EVIDENCE_RULES)])
     sections.append("[검수된 건강 근거]")
@@ -224,29 +344,43 @@ def _format_shelter(shelter_context) -> str:
 # 지어내는 답이 나왔다. 고정 흐름은 이 문구로 재지 않았고, 보호소 연락처 칸과 전화번호 검사가 없어 넣지 않는다.
 # 동물이 지금 보호소에 있다고는 쓰지 않는다. 그렇게 쓰면 입양이나 안락사로 끝난 공고에도 보호소에 있다고 답했다.
 # 개인정보를 적은 경우를 보내 달라는 요청과 한 문장으로 묶으면, 이름만 밝히고 질문한 사람에게 거절부터 말했다.
+# 개인정보가 필요 없다는 말과 상담 기록 문장을 서비스 설명에 조건 없이 두었을 때는, 개인정보를 적지도 묻지도 않은
+# "상담원 연결해 주세요" 같은 말에 개인정보 안내가 붙었다(30번 중 12번, 11/28 시험). 그래서 언제 말할지를 따로 적는다.
 SERVICE_FACTS = [
     (
         "PawBridge는 보호소가 올린 유기동물 공고를 보여 주는 서비스이고, 보호소가 아닙니다. "
         "동물의 보호와 입양 상담, 방문, 접수는 공고를 올린 보호소가 직접 합니다. "
-        "그래서 이 대화에서는 동물을 보내거나 맡아 두거나 예약, 접수를 해 줄 수 없고, "
-        "사용자의 주소, 이름, 연락처도 필요하지 않습니다. 이 대화에 적은 내용은 상담 기록으로 남습니다."
+        "그래서 이 대화에서는 동물을 보내거나 맡아 두거나 예약, 접수를 해 줄 수 없습니다."
     ),
     (
         "사용자가 동물을 달라거나 보내 달라고 하면, "
         "여기서는 그렇게 할 수 없다는 것과 그 이유를 먼저 말하고 보호소에 직접 연락하도록 안내하세요. "
-        "사용자가 자기 주소, 이름, 연락처를 적으면 개인정보는 이 대화에 적지 않아도 된다고 알려 주세요. "
         "함께 물은 것이 있으면 그 답을 먼저 하세요."
+    ),
+    (
+        "이 대화에는 사용자의 주소, 이름, 연락처가 필요하지 않고, 대화에 적은 내용은 상담 기록으로 남습니다. "
+        "사용자가 이번 말에 자기 주소, 이름, 연락처를 적었으면 개인정보는 이 대화에 적지 않아도 된다고 알려 주세요. "
+        "함께 물은 것이 있으면 그 답을 먼저 하세요. "
+        "개인정보가 필요한지, 대화가 저장되는지 물으면 필요하지 않다는 것과 상담 기록으로 남는다는 것을 답하고, "
+        "저장하지 않는다거나 지워 준다고 말하지 마세요. "
+        "이런 경우가 아니면 개인정보나 상담 기록 이야기를 꺼내지 마세요."
     ),
 ]
 
 
-def _intro_sections(animal_data: dict, service_facts: bool = False) -> list[str]:
-    """역할, 답변 가이드, 공고 정보. 고정 흐름과 에이전트가 같이 쓴다. 서비스 설명(SERVICE_FACTS)은 에이전트만 넣는다."""
-    context_lines = [
-        f"{key}: {value}"
-        for key, value in animal_data.items()
-        if _clean_value(value) is not None
-    ]
+def _intro_sections(animal_data: dict, service_facts: bool = False, today: date | None = None) -> list[str]:
+    """역할, 답변 가이드, 공고 정보. 고정 흐름과 에이전트가 같이 쓴다.
+
+    서비스 설명(SERVICE_FACTS)과 오늘 날짜(today)는 에이전트만 넣는다. 둘 다 에이전트로만 시험했다.
+    날짜는 바뀌지 않는 지시문 뒤, 공고 정보 바로 앞에 둔다. 공고 항목도 today가 있을 때(에이전트)만 한국어 이름과 값,
+    나이 범위로 넣고, 고정 흐름은 요청의 칸 이름과 값을 그대로 넣던 대로 둔다.
+    """
+    if today:
+        context_title = "보호동물 공고 항목:"
+        context_lines = _animal_lines(animal_data, today)
+    else:
+        context_title = "보호동물 공고 원문 정보:"
+        context_lines = [f"{key}: {value}" for key, value in animal_data.items() if _clean_value(value) is not None]
     return [
         "당신은 PawBridge의 AI 입양 준비 도우미입니다.",
         *(SERVICE_FACTS if service_facts else []),
@@ -274,9 +408,11 @@ def _intro_sections(animal_data: dict, service_facts: bool = False) -> list[str]
             "문장마다 줄바꿈하지 마세요."
         ),
         "전체 답변은 실용적으로 3~5문장 정도로 간결하게 작성하세요.",
+        *(_date_lines(today) if today else []),
         "보호동물 공고 요약:",
-        _format_animal_summary(animal_data),
-        "보호동물 공고 원문 정보:",
+        # 에이전트 요약에는 "기타 동물"까지 한국어로 넣는다(품종이 없으면 "ETC"가 그대로 나왔다). 고정 흐름은 그대로.
+        _format_animal_summary(animal_data, ANIMAL_VALUE_LABELS["species"] if today else SPECIES_LABELS),
+        context_title,
         "\n".join(context_lines) if context_lines else "제공된 보호동물 공고 원문 정보가 없습니다.",
     ]
 

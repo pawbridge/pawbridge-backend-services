@@ -4,6 +4,7 @@ import os
 import subprocess
 import sys
 import unittest
+from datetime import date, datetime, timezone
 from typing import Any
 from unittest.mock import patch
 
@@ -25,6 +26,8 @@ from app.chatbot.provider import (
     ChatbotProviderTimeoutError,
     ChatbotProviderUpstreamError,
 )
+from app.chatbot.prompt_builder import ANIMAL_FIELD_LABELS, build_agent_prompt, build_prompt, today_in_korea
+from app.chatbot.router import AnimalContext
 from app.chatbot.stub_provider import STUB_ANSWER
 from app.entrypoints.chatbot_api import app
 
@@ -283,6 +286,15 @@ class AgentServiceTest(unittest.TestCase):
         self.assertEqual(len(response.json()["healthCards"]), 1)
         self.assertEqual(self.fixed.calls, [])
 
+    def test_stopped_agent_logs_the_stop_as_the_reason(self):
+        # 검사에 걸린 것이 아니라 시간이 다 돼 대체 답변이 나간 경우도 이유로 가를 수 있어야 한다.
+        model = ScriptedChatModel(turns=[httpx.ReadTimeout("slow")])
+        with self.assertLogs("uvicorn.error", level="INFO") as logs:
+            self.post(model)
+        line = next(message for message in logs.output if "Health RAG answer" in message)
+        self.assertIn("fallback=true", line)
+        self.assertTrue(line.endswith("reason=에이전트 멈춤 deadline"), line)
+
     def test_upstream_errors_are_502_like_fixed_flow(self):
         from langchain_google_genai.chat_models import GoogleRateLimitError
 
@@ -337,6 +349,16 @@ class AgentServiceTest(unittest.TestCase):
     def test_no_evidence_answer_still_checks_medical_phrases(self):
         model = ScriptedChatModel(turns=[reply("약을 먹이면 곧 회복됩니다.")])
         self.assertEqual(self.post(model).json()["answer"], NO_EVIDENCE_FALLBACK)
+
+    def test_agent_logs_why_the_answer_was_replaced_without_the_answer(self):
+        # 운영 경로(에이전트)에서도 어느 검사에 걸렸는지 남긴다. 답 문장은 넣지 않는다.
+        model = ScriptedChatModel(turns=[reply("감기약을 먹이셔도 괜찮습니다.")])
+        with self.assertLogs("uvicorn.error", level="INFO") as logs:
+            self.assertEqual(self.post(model).json()["answer"], NO_EVIDENCE_FALLBACK)
+        line = next(message for message in logs.output if "Health RAG answer" in message)
+        self.assertIn("fallback=true", line)
+        self.assertIn("reason=약을 먹이라는 표현", line)
+        self.assertNotIn("감기약", line)
 
     def test_broken_json_is_not_leaked(self):
         model = ScriptedChatModel(turns=[AIMessage(content='{"answer": "깨진')])
@@ -457,12 +479,117 @@ class AgentServiceTest(unittest.TestCase):
         # "동물은 보호소에 있고"라고 쓰면 안락사로 끝난 공고에도 보호소에 있다고 답했다(5건 중 5건).
         self.assertIn("동물의 보호와 입양 상담, 방문, 접수는 공고를 올린 보호소가 직접 합니다", prompt)
         self.assertNotIn("보호소에 있고", prompt)
-        self.assertIn("동물을 보내거나 맡아 두거나 예약, 접수를 해 줄 수 없고", prompt)
+        self.assertIn("동물을 보내거나 맡아 두거나 예약, 접수를 해 줄 수 없습니다", prompt)
         self.assertIn("상담 기록으로 남습니다", prompt)
         self.assertIn("뜻이 하나로 읽히면 되묻지 말고 바로 답하세요", prompt)
         self.assertIn("가장 그럴듯한 뜻을 대고 맞는지 한 문장으로 확인하세요", prompt)
         self.assertIn("무엇을 원하는지 분명한 말에는 되묻지 마세요", prompt)
         self.assertIn("어떤 도움을 원하는지 알기 어렵다고 말하고", prompt)
+
+    def test_prompt_mentions_personal_data_and_records_only_when_needed(self):
+        # 조건 없이 적었을 때는 "상담원 연결해 주세요" 같은 말에도 개인정보 안내가 붙었다(11/28 시험 30번 중 12번).
+        model = ScriptedChatModel(turns=[reply("보호소에 직접 연락해 주세요.")])
+        self.post(model)
+        prompt = model.calls[0]["messages"][0].content
+        self.assertIn("사용자가 이번 말에 자기 주소, 이름, 연락처를 적었으면", prompt)
+        self.assertIn("개인정보가 필요한지, 대화가 저장되는지 물으면", prompt)
+        self.assertIn("이런 경우가 아니면 개인정보나 상담 기록 이야기를 꺼내지 마세요", prompt)
+        # 이름만 밝히고 질문한 사람에게 개인정보 안내부터 하지 않게, 개인정보 문단에도 순서를 적는다.
+        personal = prompt[prompt.index("이 대화에는 사용자의 주소, 이름, 연락처가 필요하지 않고"):]
+        self.assertLess(personal.index("함께 물은 것이 있으면 그 답을 먼저 하세요"), personal.index("개인정보가 필요한지"))
+        # 서비스 설명 첫 문단에는 개인정보 이야기를 두지 않는다.
+        self.assertNotIn("해 줄 수 없고, 사용자의 주소", prompt)
+
+    def test_prompt_limits_similar_tool_to_look_alikes(self):
+        # "다른 아이를 묻는 질문"에 도구를 부르게 했을 때는 다른 공고를 묻는 말에 상관없는 목록이 붙었다(11/28 시험).
+        model = ScriptedChatModel(turns=[reply("다른 공고는 여기서 조회할 수 없습니다.")])
+        self.post(model)
+        prompt = model.calls[0]["messages"][0].content
+        self.assertNotIn("비슷한 아이, 닮은 아이, 다른 아이를 묻는 질문에는", prompt)
+        self.assertIn("조건에 맞는 동물(예: 흰 고양이, 더 어린 아이, 다른 지역의 강아지)을 묻는 질문에는 find_similar_animals 도구를 부르지 마세요", prompt)
+        self.assertIn("조회할 수 없다고 말하고", prompt)
+        # 닮은 아이를 묻는 말은 조건이 붙어도 코드가 도구를 부르게 하므로(asks_for_similar), 그 경우의 답을 따로 적는다.
+        self.assertIn("그 조건으로는 거르지 못했다고 알리세요. 사용자가 조건을 말하지 않았으면 이 말은 하지 마세요", prompt)
+        # 검색 화면에 없는 조건(털색 고르기)을 안내하지 않게, 있는 조건만 적는다.
+        self.assertIn("털색 같은 생김새는 '특징으로 찾기'에 낱말로 적어 찾고", prompt)
+        self.assertIn("이 밖의 조건이 있다고 말하지 마세요", prompt)
+
+    def test_prompt_shows_notice_fields_in_korean(self):
+        # 요청의 칸 이름과 값을 그대로 넣었을 때는 답에 "neutered: NO"가 나왔다(11/28 시험).
+        self.payload["animalContext"].update({"gender": "MALE", "neutered": "NO", "age": "2023년생"})
+        model = ScriptedChatModel(turns=[reply("중성화는 아직 하지 않았습니다.")])
+        self.post(model)
+        prompt = model.calls[0]["messages"][0].content
+        self.assertIn("보호동물 공고 항목:", prompt)
+        self.assertIn("중성화: 미완료", prompt)
+        self.assertIn("성별: 수컷", prompt)
+        self.assertIn("나이: 2023년생(만 ", prompt)
+        for raw in ("neutered", "gender:", "species:", "specialMark", ": NO", ": MALE"):
+            self.assertNotIn(raw, prompt)
+
+    def test_every_notice_field_has_a_korean_name(self):
+        # AnimalContext에 칸을 더하고 이름을 빠뜨리면 영어 칸 이름이 프롬프트에 그대로 나간다.
+        self.assertEqual(set(AnimalContext.model_fields), set(ANIMAL_FIELD_LABELS))
+        context = AnimalContext(species="ETC", gender="FEMALE", neutered="YES", processState="PROTECT")
+        prompt = build_agent_prompt(context, [], "어떤 아이예요?", [], today=date(2026, 11, 29))
+        items = prompt[prompt.index("보호동물 공고 항목:"):prompt.index("[보호소 정보]")]
+        self.assertIn("종: 기타 동물", items)
+        # 품종이 없으면 요약 문장에 종이 들어간다. 여기에도 영어 값이 남지 않아야 한다.
+        self.assertIn("이 보호동물은 기타 동물입니다.", prompt)
+        self.assertNotIn("ETC", prompt)
+        self.assertIn("중성화: 완료", items)
+        self.assertIn("공고 상태: 보호 중", items)
+
+    def test_age_line_carries_a_range_counted_by_code(self):
+        # 공고에는 태어난 해만 있다. 해만 빼면 1월에 지난해 말에 태어난 새끼를 "약 1살"이라고 하게 되어 범위로 적는다.
+        cases = [("2023년생", date(2026, 11, 29), "나이: 2023년생(만 2~3살)"),
+                 ("2023(년생)", date(2026, 11, 29), "나이: 2023(년생)(만 2~3살)"),
+                 ("2026년생", date(2026, 11, 29), "나이: 2026년생(올해 태어남, 만 1살 미만)"),
+                 ("2026년생", date(2027, 1, 5), "나이: 2026년생(만 0~1살)"),
+                 ("나이 모름 추정", date(2026, 11, 29), "나이: 나이 모름 추정"),
+                 ("2023~2024년생", date(2026, 11, 29), "나이: 2023~2024년생"),
+                 ("2020kg", date(2026, 11, 29), "나이: 2020kg"),
+                 # 값 전체가 태어난 해 꼴이 아니면 범위를 붙이지 않는다(앞 연도만 읽어 틀린 범위가 붙던 값들).
+                 ("2023년~2024년생", date(2026, 11, 29), "나이: 2023년~2024년생"),
+                 ("2026년 1월 입소, 2살 추정", date(2026, 11, 29), "나이: 2026년 1월 입소, 2살 추정"),
+                 ("2023년생(추정 5살)", date(2026, 11, 29), "나이: 2023년생(추정 5살)"),
+                 ("2020(Kg)", date(2026, 11, 29), "나이: 2020(Kg)"),
+                 ("2023 년생", date(2026, 11, 29), "나이: 2023 년생(만 2~3살)"),
+                 ("2025(60일미만)(년생)", date(2026, 11, 29), "나이: 2025(60일미만)(년생)(만 0~1살)"),
+                 ("2030년생", date(2026, 11, 29), "나이: 2030년생")]
+        for age, today, expected in cases:
+            with self.subTest(age=age, today=today):
+                prompt = build_agent_prompt(AnimalContext(species="DOG", age=age), [], "몇 살이에요?", [], today=today)
+                self.assertIn(expected + "\n", prompt + "\n")
+
+    def test_fixed_flow_keeps_the_raw_notice_fields(self):
+        # 고정 흐름은 한국어 항목과 나이 범위로 재지 않았다. 요청의 칸 이름과 값을 그대로 넣던 대로 둔다.
+        context = AnimalContext(species="DOG", age="2023년생", gender="MALE", neutered="NO")
+        prompt = build_prompt(context, [], "몇 살이에요?")
+        self.assertIn("보호동물 공고 원문 정보:", prompt)
+        self.assertIn("species: DOG\nage: 2023년생\ngender: MALE\nneutered: NO", prompt)
+        self.assertNotIn("만 2~3살", prompt)
+        self.assertNotIn("중성화: 미완료", prompt)
+
+    def test_prompt_states_today_in_korea_and_how_to_count_age(self):
+        context = AnimalContext(species="DOG", age="2026(년생)")
+        prompt = build_agent_prompt(context, [], "몇 살이에요?", [], today=date(2026, 11, 29))
+        self.assertIn("오늘은 2026년 11월 29일 일요일입니다(한국 시간).", prompt)
+        self.assertIn("공고 종료일까지 남은 날 수는 물었을 때만 말하세요", prompt)
+        self.assertIn("나이를 물으면 '2023년생이라 만 2~3살'처럼 답하고, 괄호가 없으면 공고에 적힌 나이만 그대로 말하세요", prompt)
+        # 답에 지시문의 낱말("나이 줄")이 새어 나와서, 범위가 계산한 값이라는 점만 적는다.
+        self.assertNotIn("나이 줄", prompt)
+        self.assertIn("나이: 2026(년생)(올해 태어남, 만 1살 미만)", prompt)
+        # 바뀌지 않는 지시문 뒤, 공고 정보 앞에 둔다.
+        self.assertLess(prompt.index("오늘은 2026년"), prompt.index("보호동물 공고 요약:"))
+        self.assertLess(prompt.index("전체 답변은 실용적으로"), prompt.index("오늘은 2026년"))
+
+    def test_today_follows_korea_time_not_server_time(self):
+        # 서버 시계가 UTC여도 한국 날짜를 쓴다. UTC 11/28 15:30은 한국 11/29 00:30이다.
+        utc_evening = datetime(2026, 11, 28, 15, 30, tzinfo=timezone.utc)
+        with patch("app.chatbot.prompt_builder.datetime") as clock:
+            clock.now.side_effect = lambda tz=None: utc_evening.astimezone(tz)
+            self.assertEqual(today_in_korea(), date(2026, 11, 29))
 
     def test_fixed_flow_prompt_does_not_get_the_service_facts(self):
         # 고정 흐름은 새 문구로 재지 않았고 보호소 연락처 칸과 전화번호 검사가 없다. 에이전트 프롬프트에만 넣는다.
@@ -473,6 +600,8 @@ class AgentServiceTest(unittest.TestCase):
         self.assertIn("당신은 PawBridge의 AI 입양 준비 도우미입니다.", prompt)
         self.assertNotIn("보호소가 아닙니다", prompt)
         self.assertNotIn("상담 기록으로 남습니다", prompt)
+        # 오늘 날짜도 에이전트로만 시험했다.
+        self.assertNotIn("오늘은 ", prompt)
 
     def test_adoption_guide_tool_returns_official_guide_with_sources(self):
         self.payload["question"] = "입양비 지원 받을 수 있나요?"
