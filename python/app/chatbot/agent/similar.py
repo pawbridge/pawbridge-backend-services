@@ -126,6 +126,11 @@ def with_similar_list(answer: str, lines: list[str]) -> str:
     return "\n".join([answer.rstrip(), "", *lines])
 
 
+def notice_numbers_in(texts) -> set[str]:
+    """글 여러 개에 적힌 공고번호. 사용자가 적었거나 앞 대화에 나온 번호는 답에 다시 나와도 지어낸 것이 아니다."""
+    return {found for text in texts for found in NOTICE_NUMBER.findall(text or "")}
+
+
 def unknown_notice_numbers(answer: str, allowed: set[str]) -> list[str]:
     """답에 나온 공고번호 중 도구 결과에 없는 번호. 모델이 번호를 지어내거나 한 자리라도 틀리면 걸린다."""
     return [found for found in NOTICE_NUMBER.findall(answer) if found not in allowed]

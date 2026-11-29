@@ -40,7 +40,13 @@ from app.chatbot.agent.models import (
     provider_name,
     reasoning_level,
 )
-from app.chatbot.agent.similar import SIMILAR_FALLBACK, asks_for_similar, unknown_notice_numbers, with_similar_list
+from app.chatbot.agent.similar import (
+    SIMILAR_FALLBACK,
+    asks_for_similar,
+    notice_numbers_in,
+    unknown_notice_numbers,
+    with_similar_list,
+)
 from app.chatbot.agent.tools import FIND_SIMILAR_ANIMALS, ToolContext
 from app.chatbot.health.answer import (
     FALLBACK_ANSWER,
@@ -148,7 +154,10 @@ async def create_agent_message(req) -> dict:
             run,
             animal.species,
             req.shelterContext,
-            tools.similar_notice_numbers,
+            # 사용자가 적은 번호와 앞 대화에 나온 번호는 답에 다시 나와도 된다. "그 공고는 여기서 조회할 수 없다"처럼
+            # 번호를 되짚는 답이 비슷한 아이 대체 답변으로 바뀌지 않게 한다.
+            tools.similar_notice_numbers
+            | notice_numbers_in([req.question, *(message.content for message in req.recentMessages)]),
             tools.similar_lines,
         )
         log_agent_run(PATH_AGENT, None, ledger, started, model_provider)
