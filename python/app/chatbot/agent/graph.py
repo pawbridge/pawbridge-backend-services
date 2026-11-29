@@ -255,10 +255,23 @@ class _ModelPerRequest(BaseChatModel):
         raise RuntimeError("AgentLimits must replace the placeholder model for each request")
 
 
-@lru_cache(maxsize=1)
-def agent_graph():
-    """그래프는 한 번만 만든다. 대화 저장(checkpointer)은 쓰지 않는다(대화 원본은 백엔드 DB)."""
-    tools = [_langchain_tool(spec, function) for spec, function in TOOLS.values()]
+def agent_graph(include_similar: bool = True):
+    """그래프는 종류마다 한 번만 만든다. 대화 저장(checkpointer)은 쓰지 않는다(대화 원본은 백엔드 DB).
+
+    공고 없이 묻는 질문(include_similar=False)에는 기준 동물이 없어 비슷한 동물 도구를 붙이지 않는다.
+    부르는 방식(생략, 위치, 키워드)과 관계없이 같은 캐시를 쓰도록 값을 bool로 맞춰 넘긴다.
+    lru_cache는 부르는 방식마다 키를 따로 둬서, 기동 예열과 요청이 다른 그래프를 만들었다(#518 리뷰).
+    """
+    return _agent_graph(bool(include_similar))
+
+
+@lru_cache(maxsize=2)
+def _agent_graph(include_similar: bool):
+    tools = [
+        _langchain_tool(spec, function)
+        for name, (spec, function) in TOOLS.items()
+        if include_similar or name != "find_similar_animals"
+    ]
     return create_agent(_ModelPerRequest(), tools=tools, middleware=[AgentLimits()], context_schema=AgentContext)
 
 
@@ -276,7 +289,7 @@ async def run_agent(prompt: str, context: AgentContext) -> AgentRun:
         try:
             # 노드마다 남은 시간을 보지만, 도구 실행까지 포함해 마감에서 한 번 더 끊는다.
             state = await asyncio.wait_for(
-                agent_graph().ainvoke(
+                agent_graph(not context.tools.general).ainvoke(
                     {"messages": [HumanMessage(content=prompt)]},
                     context=context,
                     config={"recursion_limit": RECURSION_LIMIT},

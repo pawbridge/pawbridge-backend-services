@@ -15,6 +15,7 @@
 """
 
 import logging
+import re
 import time
 
 from fastapi import HTTPException, status
@@ -60,7 +61,7 @@ from app.chatbot.health.answer import (
     strip_citations,
     unknown_phone_numbers,
 )
-from app.chatbot.prompt_builder import build_agent_prompt
+from app.chatbot.prompt_builder import build_agent_prompt, build_general_agent_prompt
 from app.chatbot.provider import (
     ChatbotProviderConfigurationError,
     ChatbotProviderTimeoutError,
@@ -69,7 +70,9 @@ from app.chatbot.provider import (
     get_chatbot_provider,
 )
 from app.chatbot.service import (
+    GENERAL_INTERNALS_FALLBACK,
     answer_fixed,
+    answer_general,
     chatbot_response,
     agent_health_retriever,
     find_health_evidence,
@@ -100,17 +103,40 @@ PATH_SKIP = "skip"
 STOP_BREAKER_OPEN = "breaker_open"
 
 
+# 공고 없이 묻는 질문에서 어느 동물 이야기인지 질문과 최근 대화로 짐작한다. 건강 해설 검색이 개, 고양이 해설을
+# 섞지 않게 하려는 것이다. 둘 다 나오거나 둘 다 없으면 None(종으로 거르지 않고, 지시문이 어느 동물인지 묻게 한다).
+DOG_WORDS = re.compile(r"강아지|반려견|유기견|보호견|노견|개가|개는|개를|개도|개한테|개랑|댕댕이")
+CAT_WORDS = re.compile(r"고양이|냥이|반려묘|유기묘|보호묘|노묘|길냥이")
+
+
+def species_from_words(texts) -> str | None:
+    text = " ".join(t for t in texts if t)
+    dog, cat = bool(DOG_WORDS.search(text)), bool(CAT_WORDS.search(text))
+    if dog == cat:
+        return None
+    return "DOG" if dog else "CAT"
+
+
 async def create_agent_message(req) -> dict:
     started = time.monotonic()
     deadline = started + DEADLINE_SECONDS
     animal = req.animalContext
-    matches, evidence = find_health_evidence(animal, req.question)
+    # 공고 없이 묻는 질문(메인 화면)은 같은 에이전트로 답하되, 공고·보호소 칸과 비슷한 동물 도구 없이 푼다.
+    # 공고가 없어 미리 찾을 해설도 없다(근거는 도구로만 찾는다). 공고 있는 경로는 아래 else 그대로다.
+    general = animal is None
+    if general:
+        matches, evidence = [], []
+    else:
+        matches, evidence = find_health_evidence(animal, req.question)
     provider = provider_or_500()
     try:
         model = chat_model()
     except ChatbotProviderConfigurationError as exc:
         raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=str(exc)) from exc
-    prompt = build_agent_prompt(animal, req.recentMessages, req.question, evidence, req.shelterContext)
+    if general:
+        prompt = build_general_agent_prompt(req.recentMessages, req.question)
+    else:
+        prompt = build_agent_prompt(animal, req.recentMessages, req.question, evidence, req.shelterContext)
 
     model_provider = provider_name()
     # 예비 제공자가 없으면 차단기도 쓰지 않는다(건너뛸 곳이 없다).
@@ -152,13 +178,14 @@ async def create_agent_message(req) -> dict:
         response = finish_agent_answer(
             provider.name,
             run,
-            animal.species,
+            tools.species,
             req.shelterContext,
             # 사용자가 적은 번호와 앞 대화에 나온 번호는 답에 다시 나와도 된다. "그 공고는 여기서 조회할 수 없다"처럼
             # 번호를 되짚는 답이 비슷한 아이 대체 답변으로 바뀌지 않게 한다.
             tools.similar_notice_numbers
             | notice_numbers_in([req.question, *(message.content for message in req.recentMessages)]),
             tools.similar_lines,
+            internals_fallback=GENERAL_INTERNALS_FALLBACK if general else None,
         )
         log_agent_run(PATH_AGENT, None, ledger, started, model_provider)
         return response
@@ -166,7 +193,10 @@ async def create_agent_message(req) -> dict:
     remaining = deadline - time.monotonic()
     if stop not in NO_FIXED_FLOW_STOPS and remaining >= FIXED_FLOW_MIN_SECONDS:
         try:
-            response = await answer_fixed(provider, req, matches, evidence, timeout=remaining)
+            if general:
+                response = await answer_general(provider, req, timeout=remaining)
+            else:
+                response = await answer_fixed(provider, req, matches, evidence, timeout=remaining)
         except HTTPException as exc:
             if not isinstance(exc.__cause__, ChatbotProviderTimeoutError):
                 log_agent_run(PATH_ERROR, stop, ledger, started, model_provider, error=exc.__cause__)
@@ -178,22 +208,24 @@ async def create_agent_message(req) -> dict:
     # 대체 답변. 루프가 더 찾은 근거는 검사를 거치지 않았으므로 처음 찾은 해설만 카드로 보낸다.
     log_health_answer(matches, [], True, [f"에이전트 멈춤 {stop}"])
     log_agent_run(PATH_FALLBACK, stop, ledger, started, model_provider)
-    cards = health_cards(matches, animal.species) if evidence else []
+    cards = health_cards(matches, tools.species) if evidence else []
     return chatbot_response(provider.name, FALLBACK_ANSWER if evidence else NO_EVIDENCE_FALLBACK, [], cards)
 
 
 def agent_context(req, model, model_provider: str, deadline: float, matches, evidence) -> AgentContext:
     """시도 하나의 상태. 예비 모델로 다시 풀 때는 새로 만들어 호출 수, 토큰, 도구 결과를 처음부터 센다."""
+    general = req.animalContext is None
     tools = ToolContext(
         agent_health_retriever(),
-        req.animalContext.specialMark,
-        req.animalContext.species,
+        None if general else req.animalContext.specialMark,
+        species_from_words([req.question, *(m.content for m in req.recentMessages)]) if general else req.animalContext.species,
         matches=list(matches),
         evidence=list(evidence),
         animal_id=req.animalId,
         question=req.question,
         # 공고 id가 없으면 도구가 찾지 못하므로 강제하지 않는다.
         first_tool=FIND_SIMILAR_ANIMALS.name if req.animalId and asks_for_similar(req.question) else None,
+        general=general,
     )
     return AgentContext(
         model,
@@ -246,6 +278,7 @@ def finish_agent_answer(
     shelter,
     similar_notice_numbers: set[str] | frozenset[str] = frozenset(),
     similar_lines: list[str] | tuple[str, ...] = (),
+    internals_fallback: str | None = None,
 ) -> dict:
     """루프가 낸 답을 고정 흐름과 같은 검사에 통과시킨다. 도구로 더 찾은 근거도 검사 범위에 들어간다."""
     evidence = run.evidence
@@ -282,7 +315,7 @@ def finish_agent_answer(
     # 비슷한 동물 목록은 검사를 모두 통과한 답에만 붙인다. 대체 답에는 붙이지 않는다.
     if not checked.fallback:
         answer = with_similar_list(answer, list(similar_lines))
-    return chatbot_response(provider_name, answer, sources, cards)
+    return chatbot_response(provider_name, answer, sources, cards, internals_fallback)
 
 
 def log_agent_run(

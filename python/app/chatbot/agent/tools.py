@@ -41,6 +41,8 @@ class ToolContext:
     question: str | None = None
     # 질문만 보고 코드가 정한, 첫 모델 호출에서 반드시 부를 도구 이름. 없으면 graph.py의 기본 규칙을 따른다.
     first_tool: str | None = None
+    # 공고 없이 묻는 대화(메인 화면). 비슷한 동물 도구를 붙이지 않은 그래프를 쓴다.
+    general: bool = False
 
 
 class SearchHealthArgs(BaseModel):

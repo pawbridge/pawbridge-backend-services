@@ -258,6 +258,7 @@ def load_health_retriever_if_enabled() -> None:
         from app.chatbot.agent.models import chat_model, fallback_chat_model, fallback_provider_name
 
         agent_graph()
+        agent_graph(include_similar=False)
         chat_model()
         # 예비 제공자를 적었는데 키가 없으면 장애 때에야 드러나므로 기동에서 멈춘다.
         if fallback_provider_name():
@@ -292,7 +293,16 @@ def without_section_brackets(answer: str) -> str:
     return answer
 
 
-def chatbot_response(provider_name: str, answer: str, sources: list, cards: list) -> dict:
+# 공고 없이 묻는 질문(메인 화면)에서 내부 표기가 나왔을 때 대신 보내는 답. "이 아이"가 없는 화면이라 따로 둔다.
+GENERAL_INTERNALS_FALLBACK = (
+    "보호동물 입양 절차와 자격, 입양비 지원, 데려오기 전 준비와 데려온 뒤 적응, 건강 정보 안내를 도와드릴 수 있어요. "
+    "궁금한 점을 물어봐 주세요."
+)
+
+
+def chatbot_response(
+    provider_name: str, answer: str, sources: list, cards: list, internals_fallback: str | None = None
+) -> dict:
     """모든 답이 나가는 출구. 프롬프트 규칙을 모델이 어겨도 내부 표기가 화면에 나가지 않게 여기서 막는다.
 
     괄호만 빼면 평범한 말이 되는 칸 이름(PLAIN_SECTION_MARKERS)만 나온 답은 괄호를 빼고 그대로 보낸다.
@@ -309,7 +319,7 @@ def chatbot_response(provider_name: str, answer: str, sources: list, cards: list
     if leaked:
         # 답 내용은 남기지 않는다(질문과 답을 기록하지 않는다). 어떤 표기였는지만 남긴다.
         logger.warning("Chatbot answer replaced: internal markers=%s", ",".join(leaked))
-        answer = INTERNALS_FALLBACK
+        answer = internals_fallback or INTERNALS_FALLBACK
         sources = []
     return {
         "answer": answer,
@@ -368,22 +378,22 @@ async def answer_fixed(provider, req, matches, evidence, timeout: float | None =
     return chatbot_response(provider.name, answer, sources, cards)
 
 
-async def answer_general(provider, req) -> dict:
-    """특정 공고 없이 묻는 질문(메인 화면). 모델을 한 번 불러 일반 안내로 답하고 의학 표현을 검사한다.
+async def answer_general(provider, req, timeout: float | None = None) -> dict:
+    """특정 공고 없이 묻는 질문(메인 화면)의 고정 흐름. 모델을 한 번 불러 일반 안내로 답하고 의학 표현을 검사한다.
 
-    에이전트 모드여도 이 경로를 쓴다. 에이전트의 도구(건강 해설, 비슷한 동물)는 공고를 전제로 하고,
-    공고가 있는 경로의 지시문은 평가를 거쳐 정한 것이라 섞지 않는다.
+    에이전트 모드에서는 공고 없는 질문도 에이전트가 답하고(agent.service.create_agent_message), 이 함수는
+    고정 흐름 모드(CHATBOT_MODE=rag)와 에이전트가 멈췄을 때의 비상 경로로만 쓴다.
     """
     try:
         prompt = build_general_prompt(req.recentMessages, req.question)
-        answer = await provider.generate_answer(prompt, json_output=False)
+        answer = await provider.generate_answer(prompt, json_output=False, timeout=timeout)
     except ChatbotProviderConfigurationError as exc:
         raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=str(exc)) from exc
     except (ChatbotProviderTruncatedError, ChatbotProviderUpstreamError) as exc:
         raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=str(exc)) from exc
     plain = check_plain_answer(answer)
     logger.info("Chatbot general answer: fallback=%s reason=%s", str(plain.fallback).lower(), " / ".join(plain.problems))
-    return chatbot_response(provider.name, plain.answer, [], [])
+    return chatbot_response(provider.name, plain.answer, [], [], GENERAL_INTERNALS_FALLBACK)
 
 
 def provider_or_500():
@@ -396,13 +406,14 @@ def provider_or_500():
 class ChatbotService:
     async def create_message(self, req):
         settings = ChatbotSettings.load()
-        if req.animalContext is None:
-            return await answer_general(provider_or_500(), req)
+        # 에이전트 모드에서는 공고가 있든 없든 같은 상담 에이전트가 답한다(공고 없으면 공고 칸과 비슷한 동물 도구만 빠진다).
         if settings.chatbot_mode == "agent":
             # 에이전트 모드에서만 LangChain을 불러 고정 흐름의 기동 메모리를 늘리지 않는다.
             from app.chatbot.agent.service import create_agent_message
 
             return await create_agent_message(req)
+        if req.animalContext is None:
+            return await answer_general(provider_or_500(), req)
 
         matches = []
         evidence = None
