@@ -35,6 +35,13 @@ interface AnimalDiscovery {
 
     enum class ApiSource { APMS_ANIMAL, GYEONGGI, MANUAL, UNKNOWN }
 
+    /**
+     * 출생연도로 센 나이(올해 - 출생연도)의 구간.
+     * 고양이 생애 단계(AAHA/AAFP 2021: 새끼 0~1살, 청년 1~6살)에 맞췄다.
+     * 개는 크기마다 노령 시작이 달라 "노령"이라 부르지 않고 7살 이상으로만 묶는다.
+     */
+    enum class AgeGroup { UNDER_ONE, ONE_TO_SIX, SEVEN_PLUS }
+
     @JvmRecord
     data class Search(
         val species: Species?,
@@ -51,6 +58,10 @@ interface AnimalDiscovery {
         val shelterId: Long?,
         val intakeFrom: LocalDate?,
         val intakeTo: LocalDate?,
+        // 비어 있으면 나이 구간으로 거르지 않는다. 여러 개면 그중 하나에 들면 된다.
+        val ageGroups: List<AgeGroup> = listOf(),
+        // 오늘부터 이 날수 안에 공고가 끝나는 동물만. 1~30일.
+        val noticeEndWithinDays: Int? = null,
     ) {
         companion object {
             @JvmStatic
