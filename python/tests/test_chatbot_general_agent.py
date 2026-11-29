@@ -56,6 +56,23 @@ class GeneralAgentPromptTest(unittest.TestCase):
         self.assertTrue(prompt.endswith(AGENT_ANSWER_FORMAT))
 
 
+class AgentGraphCacheTest(unittest.TestCase):
+    def test_startup_warmup_and_request_calls_share_the_same_graphs(self):
+        # 기동 예열은 agent_graph(), agent_graph(include_similar=False)로, 요청은 agent_graph(bool)로 부른다.
+        # 부르는 방식이 달라도 그래프는 종류마다 한 번만 만들어져야 한다(#518 리뷰).
+        from app.chatbot.agent import graph
+
+        graph._agent_graph.cache_clear()
+        self.addCleanup(graph._agent_graph.cache_clear)
+        with patch.object(graph, "create_agent", side_effect=lambda *args, **kwargs: object()) as create:
+            warm_detail, warm_general = graph.agent_graph(), graph.agent_graph(include_similar=False)
+            self.assertIs(graph.agent_graph(True), warm_detail)
+            self.assertIs(graph.agent_graph(not True), warm_general)
+            self.assertIs(graph.agent_graph(include_similar=True), warm_detail)
+
+        self.assertEqual(create.call_count, 2)
+
+
 class SpeciesFromWordsTest(unittest.TestCase):
     def test_guesses_species_only_when_one_animal_is_named(self):
         cases = {
