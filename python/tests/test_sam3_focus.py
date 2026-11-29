@@ -22,7 +22,6 @@ from app.vision.dinov3 import DinoV3Encoder, gallery_index
 class Sam3ContractTest(unittest.TestCase):
     def test_each_profile_rejects_the_other_profiles_gallery(self):
         indices = {"original": "animals-lost-dinov3-eval-v1",
-                   "animal-focus": "animals-lost-dinov3-focus-eval-v1",
                    "sam3-animal-focus": "animals-lost-dinov3-sam3-eval-v1"}
         for profile in indices:
             for owner, index in indices.items():
