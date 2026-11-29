@@ -27,8 +27,9 @@ class ChatbotSession protected constructor() : BaseTimeEntity() {
     var anonymousSessionId: String? = null
         protected set
 
+    /** 대화를 시작한 공고의 동물. 메인 화면처럼 공고 없이 시작한 대화는 null이다. */
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "animal_id", nullable = false)
+    @JoinColumn(name = "animal_id")
     var animal: Animal? = null
         protected set
 

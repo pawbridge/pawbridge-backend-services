@@ -5,6 +5,7 @@ import com.pawbridge.backend.animal.internal.chatbot.infrastructure.client.Pytho
 import com.pawbridge.backend.animal.internal.chatbot.infrastructure.service.ChatbotRateLimitService
 import com.pawbridge.backend.animal.internal.chatbot.infrastructure.service.ChatbotService
 import com.pawbridge.backend.animal.internal.chatbot.web.ChatbotController
+import com.pawbridge.backend.animal.internal.chatbot.web.GeneralChatbotController
 import com.pawbridge.backend.animal.internal.chatbot.web.ChatbotExceptionHandler
 import io.mockk.confirmVerified
 import io.mockk.excludeRecords
@@ -56,6 +57,7 @@ class AnimalChatbotConfigurationTest {
             assertThat(context).hasNotFailed()
                 .doesNotHaveBean(ChatbotService::class.java)
                 .doesNotHaveBean(ChatbotController::class.java)
+                .doesNotHaveBean(GeneralChatbotController::class.java)
                 .doesNotHaveBean(PythonChatbotClient::class.java)
                 .doesNotHaveBean(RedissonClient::class.java)
                 .doesNotHaveBean(EntityManagerFactory::class.java)
@@ -116,6 +118,7 @@ class AnimalChatbotConfigurationTest {
             assertThat(context).hasNotFailed()
                 .hasSingleBean(ChatbotService::class.java)
                 .hasSingleBean(ChatbotController::class.java)
+                .hasSingleBean(GeneralChatbotController::class.java)
                 .hasSingleBean(ChatbotExceptionHandler::class.java)
                 .hasSingleBean(PythonChatbotClient::class.java)
                 .hasSingleBean(RedissonClient::class.java)

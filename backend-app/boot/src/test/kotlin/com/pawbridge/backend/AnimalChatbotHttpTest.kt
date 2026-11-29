@@ -6,6 +6,7 @@ import com.pawbridge.backend.animal.internal.chatbot.infrastructure.dto.ChatbotM
 import com.pawbridge.backend.animal.internal.chatbot.infrastructure.dto.ChatbotMessageResponse
 import com.pawbridge.backend.animal.internal.chatbot.infrastructure.service.ChatbotService
 import com.pawbridge.backend.animal.internal.chatbot.web.ChatbotController
+import com.pawbridge.backend.animal.internal.chatbot.web.GeneralChatbotController
 import com.pawbridge.backend.animal.internal.chatbot.web.ChatbotExceptionHandler
 import com.pawbridge.backend.boot.configuration.ReadSecurityConfiguration
 import io.mockk.confirmVerified
@@ -33,6 +34,7 @@ import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 @ContextConfiguration(
     classes = [
         ChatbotController::class,
+        GeneralChatbotController::class,
         ChatbotExceptionHandler::class,
         ReadSecurityConfiguration::class,
         F3TestInputs.SecurityInputs::class,
@@ -105,6 +107,37 @@ class AnimalChatbotHttpTest {
 
         // then
         verify(exactly = 1) { chatbot.createMessage(41L, input, 7L, any(), any()) }
+        confirmVerified(chatbot)
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["anonymous", "valid-token", "unrelated-invalid-bearer"])
+    fun `공고 없는 질문 경로__게시하면__동물 번호 없이 서비스를 부르고 유효한 토큰만 회원 번호로 넘긴다`(
+        authorization: String,
+    ) {
+        // given
+        val input = ChatbotMessageRequest(null, "입양 절차가 궁금해요")
+        val command = command("POST", "/api/v1/chat/messages")
+            .header("X-User-Id", "99")
+            .content(mapper.writeValueAsBytes(input))
+        if (authorization == "valid-token") {
+            command.header("Authorization", "Bearer " + F3TestInputs.token(7, "ROLE_USER"))
+        }
+        if (authorization == "unrelated-invalid-bearer") {
+            command.header("Authorization", "Bearer synthetic-invalid-token")
+        }
+        every { chatbot.createMessage(any(), any(), any(), any(), any()) } returns
+            ChatbotMessageResponse("general-session", "일반 안내", "안전 주의", "synthetic")
+
+        // when
+        val response = mvc.perform(command).andExpect(status().isOk()).andReturn().response
+
+        // then
+        val json = mapper.readTree(response.contentAsByteArray)
+        assertThat(json.path("sessionId").asText()).isEqualTo("general-session")
+        assertThat(json.path("answer").asText()).isEqualTo("일반 안내")
+        val member = if (authorization == "valid-token") 7L else null
+        verify(exactly = 1) { chatbot.createMessage(null, input, member, any(), any()) }
         confirmVerified(chatbot)
     }
 
