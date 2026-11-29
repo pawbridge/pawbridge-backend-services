@@ -558,6 +558,8 @@ class AgentServiceTest(unittest.TestCase):
         self.assertIn("오늘은 2026년 11월 29일 일요일입니다(한국 시간).", prompt)
         # 나이 예시의 연도는 오늘 날짜로 계산한다(문장 나머지는 공고 있는 지시문 해시가 지킨다).
         self.assertIn("'2023년생이라 만 2~3살'", prompt)
+        later = build_agent_prompt(context, [], "몇 살이에요?", [], today=date(2030, 3, 1))
+        self.assertIn("'2027년생이라 만 2~3살'", later)
         # 답에 지시문의 낱말("나이 줄")이 새어 나와서, 범위가 계산한 값이라는 점만 적는다.
         self.assertNotIn("나이 줄", prompt)
         self.assertIn("나이: 2026(년생)(올해 태어남, 만 1살 미만)", prompt)
@@ -585,7 +587,8 @@ class AgentServiceTest(unittest.TestCase):
         self.assertNotIn("오늘은 ", prompt)
 
     def test_adoption_guide_tool_returns_official_guide_with_sources(self):
-        # 금액과 기한은 자료(adoption_guides.json)에서 읽어 비교한다. 자료를 고치면 시험도 따라간다.
+        # 도구 결과가 자료의 금액·기한 문장을 그대로 옮기는지 본다. 수치 자체는
+        # test_chatbot_adoption_guide.test_official_figures_stay_as_reviewed가 지킨다.
         guides = load_guides()
         guide = next(item for item in guides["topics"] if item["id"] == "cost-support")
         numbered = [fact["text"] for fact in guide["facts"] if any(char.isdigit() for char in fact["text"])]
