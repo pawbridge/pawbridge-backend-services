@@ -324,6 +324,36 @@ def build_agent_prompt(
     return "\n\n".join(sections)
 
 
+# 공고 없이 묻는 질문(메인 화면)의 상담 에이전트 지시문. 공고 있는 경로(build_agent_prompt, AGENT_TOOL_RULES)는
+# 유료 평가를 거쳐 정한 문장이라 한 글자도 바꾸지 않고, 이 경로만 따로 둔다(시험이 공고 있는 지시문을 지킨다).
+# 쓸 수 있는 도구는 search_health, adoption_guide 둘이다. find_similar_animals는 그래프에 붙이지 않는다.
+GENERAL_AGENT_TOOL_RULES = [
+    "search_health 도구는 출처가 확인된 건강 해설을 병명이나 증상 낱말로 찾습니다.",
+    "질문이 병, 증상, 검사, 접종, 건강 관리에 관한 것이면 답을 쓰기 전에 반드시 이 도구를 먼저 부르세요. 도구를 부르지 않고 동물병원에 문의하라고만 답하지 마세요.",
+    "검색어는 질문 속 표현을 병명이나 증상 낱말로 바꿔 짧게 쓰세요. 예: '콜록거려요'는 '기침'.",
+    (
+        "개인지 고양이인지에 따라 답이 달라지는 건강 질문인데 사용자가 어느 동물인지 말하지 않았으면, "
+        "두 동물에 공통인 내용만 답하고 어느 동물인지 한 문장으로 물어보세요."
+    ),
+    "adoption_guide 도구는 보호소 입양 자격, 공고 기간, 입양비 지원, 입양자 준수사항, 동물등록, 예비입양제의 공식 안내를 주제 이름으로 가져옵니다. 이런 질문에는 이 도구를 부르세요.",
+    "도구 결과에 '이 보호소'라고 적혀 있으면 입양하려는 아이의 공고를 올린 보호소를 뜻합니다. 답에는 '공고를 올린 보호소'라고 쓰세요.",
+    "오타나 줄임말이 있어도 뜻이 하나로 읽히면 되묻지 말고 바로 답하세요. 무엇을 원하는지 분명한 말에는 되묻지 마세요.",
+    "무슨 말인지 알 수 없거나 입양, 반려동물과 관계없는 말이면 어떤 도움을 원하는지 알기 어렵다고 말하고 도울 수 있는 일을 짧게 알려 주세요.",
+    "이 대화에는 공고가 없으므로 '공고에 적힌 내용'을 근거로 들지 말고, 입양하려는 아이의 공고와 보호소에 확인하라고 안내하세요.",
+]
+
+
+def build_general_agent_prompt(recent_messages, question: str, today: date | None = None) -> str:
+    """공고 없이 묻는 질문의 상담 에이전트 첫 프롬프트. 공고와 보호소 칸이 없고, 근거는 도구로만 찾는다."""
+    question = _neutralize_brackets(question)
+    sections = ["\n".join([*GENERAL_RULES, *_date_lines(today or today_in_korea())])]
+    sections.extend(["[도구 사용]", "\n".join(GENERAL_AGENT_TOOL_RULES), "\n".join(AGENT_EVIDENCE_RULES)])
+    sections.extend(["[검수된 건강 근거]", "미리 찾은 건강 근거는 없습니다. 필요하면 search_health로 찾으세요."])
+    sections.extend(_conversation_sections(recent_messages, question))
+    sections.append(AGENT_ANSWER_FORMAT)
+    return "\n\n".join(sections)
+
+
 def _format_shelter(shelter_context) -> str:
     if shelter_context is None:
         return "제공된 보호소 정보가 없습니다."
