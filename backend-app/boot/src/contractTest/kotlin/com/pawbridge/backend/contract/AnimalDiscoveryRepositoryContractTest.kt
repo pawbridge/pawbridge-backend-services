@@ -199,6 +199,29 @@ class AnimalDiscoveryRepositoryContractTest : AnimalRepositoryContractBase() {
     }
 
     @Test
+    fun `색이 색 이름으로 적혀 있을 때__색을 꾸미는 말로 검색하면__같은 색 동물을 찾는다`() {
+        // given
+        seedAnimal(10, 1, breed = "푸들", color = "흰색")
+        seedAnimal(11, 1, breed = "푸들", color = "검은색")
+        seedAnimal(12, 1, breed = "푸들", color = "갈색")
+        seedAnimal(13, 1, breed = "믹스견", color = "갈색", specialMark = "흰 털이 섞임")
+        val projector = PostgresqlSearchProjector(JdbcTemplate(writeSource), TransactionTemplate(writeManager), analyzer)
+        projector.refreshShelters(10)
+        projector.refreshAnimals(10)
+        fun byKeyword(keyword: String) = ids(discovery.search(search(keyword = keyword), page())).sorted()
+
+        // when, then
+        assertThat(byKeyword("흰 푸들")).isEqualTo(listOf(10L))
+        assertThat(byKeyword("하얀 푸들")).isEqualTo(listOf(10L))
+        assertThat(byKeyword("흰색 푸들")).isEqualTo(listOf(10L))
+        assertThat(byKeyword("검은 푸들")).isEqualTo(listOf(11L))
+        assertThat(byKeyword("까만 푸들")).isEqualTo(listOf(11L))
+        assertThat(byKeyword("검정 푸들")).isEqualTo(listOf(11L))
+        assertThat(byKeyword("흰색")).`as`("색 이름으로 찾아도 꾸미는 말로 적힌 특징을 찾는다").isEqualTo(listOf(10L, 13L))
+        assertThat(byKeyword("갈색 푸들")).`as`("다른 색은 섞지 않는다").isEqualTo(listOf(12L))
+    }
+
+    @Test
     fun `동물과 APMS 번호가 있을 때__상세를 읽으면__모든 필드로 주고 없으면 없음 예외다`() {
         // given
         seedAnimal(10, 1, desertionNo = "D-10", description = "상세 설명", breed = "푸들", specialMark = "점", apmsUpdatedAt = "2026-03-02 03:04:05")

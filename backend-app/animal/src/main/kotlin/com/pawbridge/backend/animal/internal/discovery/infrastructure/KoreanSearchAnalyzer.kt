@@ -85,6 +85,13 @@ class KoreanSearchAnalyzer @Throws(IOException::class) constructor() : AutoClose
     @Throws(IOException::class)
     private fun join(text: String?): String = tokens(text).joinToString(" ")
 
+    /**
+     * 검색어 낱말 하나를 찾을 때 함께 찾을 낱말들. 색이 아니면 자기 자신 하나다.
+     * Nori는 "흰"을 "희"로, "흰색"을 "흰"으로, "하얀"을 "하얗"으로 내서 같은 색이 서로 다른 낱말이 된다.
+     * 문서 쪽 낱말은 그대로 두고 검색어 쪽에서만 넓히므로 검색 문서를 다시 만들 필요가 없다.
+     */
+    fun alternatives(token: String): List<String> = COLOR_GROUPS.firstOrNull { token in it } ?: listOf(token)
+
     @JvmRecord
     data class AnimalTerms(
         val mark: String,
@@ -232,6 +239,18 @@ class KoreanSearchAnalyzer @Throws(IOException::class) constructor() : AutoClose
         private val CLAUSE_ENDINGS: Set<String> =
             java.util.Set.of("고", "며", "지만", "는데", "음", "ㅁ", "다", "아요", "어요", "습니다")
         private val NEGATIVE_ADVERBS: Set<String> = java.util.Set.of("안", "못")
+
+        // 같은 색을 꾸미는 말, 색 이름, 다른 표기로 쓴 낱말 묶음(Nori가 내는 모양 그대로).
+        // 누런, 황토처럼 비슷하지만 다른 색은 섞지 않는다.
+        private val COLOR_GROUPS: List<List<String>> = listOf(
+            listOf("희", "흰", "하얗", "하얀", "하양", "새하얗", "백색", "화이트"),
+            listOf("검", "검은", "검정", "까맣", "까만", "블랙"),
+            listOf("노랗", "노란", "노랑", "황색"),
+            listOf("빨갛", "빨간", "빨강", "붉"),
+            listOf("파랗", "파란", "파랑"),
+            listOf("갈색", "브라운"),
+            listOf("회색", "그레이"),
+        )
 
         // Java String.isBlank(): empty or only Character.isWhitespace characters (Kotlin isBlank also accepts NBSP).
         private fun isBlank(value: String): Boolean = value.all { Character.isWhitespace(it) }
