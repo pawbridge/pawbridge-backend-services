@@ -109,6 +109,21 @@ class SimilarAnimalsTest(unittest.TestCase):
         model = ScriptedChatModel(turns=[similar_call(), reply("공고번호 경기-양평-2025-99999 아이가 비슷해요.")])
         self.assertEqual(self.post(model).json()["answer"], similar.SIMILAR_FALLBACK)
 
+    def test_notice_number_the_user_wrote_may_be_repeated(self):
+        # 사용자가 적은 번호를 되짚어 "여기서는 조회할 수 없다"고 한 답은 지어낸 동물이 아니다.
+        self.payload["question"] = "경기-양평-2025-00429 공고 아이는 아직 있어요?"
+        answer = "경기-양평-2025-00429 공고는 이 대화에서 조회할 수 없습니다. 보호동물 검색의 공고번호 조회로 찾아보세요."
+        body = self.post(ScriptedChatModel(turns=[reply(answer)])).json()
+        self.assertEqual(body["answer"], answer)
+        # 앞 대화에 나온 번호도 같다.
+        self.payload["question"] = "그 아이는 아직 있어요?"
+        self.payload["recentMessages"] = [{"role": "assistant", "content": "- 믹스견 (공고번호 경기-양평-2025-00429)"}]
+        body = self.post(ScriptedChatModel(turns=[reply(answer)])).json()
+        self.assertEqual(body["answer"], answer)
+        # 사용자가 적지 않은 번호는 여전히 걸린다.
+        body = self.post(ScriptedChatModel(turns=[reply("공고번호 경기-양평-2025-99999 아이가 있어요.")])).json()
+        self.assertEqual(body["answer"], similar.SIMILAR_FALLBACK)
+
     def test_notice_number_without_tool_call_is_replaced(self):
         # 도구를 부르지 않고 공고번호를 지어내도 걸린다.
         model = ScriptedChatModel(turns=[reply("공고번호 경기-양평-2025-00429 아이가 비슷해요.")])

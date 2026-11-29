@@ -99,7 +99,10 @@ def adoption_guide(args: AdoptionGuideArgs, context: ToolContext) -> str:
 
 FIND_SIMILAR_ANIMALS = ToolSpec(
     name="find_similar_animals",
-    description="지금 공고 동물과 사진 생김새가 비슷한, 공고중이거나 보호중인 다른 동물을 찾는다. 공고번호, 품종, 성별, 나이, 보호소를 돌려준다.",
+    description=(
+        "지금 공고 동물과 사진 생김새가 비슷한, 공고중이거나 보호중인 다른 동물을 찾는다. "
+        "색, 나이, 지역 같은 조건으로 고르거나 다른 공고를 조회하지는 못한다. 공고번호, 품종, 성별, 나이, 보호소를 돌려준다."
+    ),
     args_schema=FindSimilarArgs,
 )
 
