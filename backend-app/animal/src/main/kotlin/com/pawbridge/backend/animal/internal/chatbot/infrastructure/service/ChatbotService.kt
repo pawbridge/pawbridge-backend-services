@@ -45,6 +45,9 @@ class ChatbotService(
 ) {
 
     /**
+     * [animalId]가 null이면 메인 화면처럼 특정 공고 없이 묻는 대화다. 공고와 보호소 정보 없이 Python에 보내고
+     * 세션과 차단 기록의 동물도 비운다. 공고 없는 대화와 공고 있는 대화는 서로 이어 묻지 못한다.
+     *
      * [memberId]는 로그인한 요청의 회원 번호이고 비로그인이면 null이다. 새 대화를 시작할 때만 세션에 남기며,
      * 이어지는 질문에서는 기존 세션의 값을 바꾸지 않는다.
      */
@@ -59,10 +62,12 @@ class ChatbotService(
         val clientIp = chatbotClientIpResolver.resolve(httpRequest)
         val ipHash = chatbotIpHashService.hash(clientIp)
 
-        val animal = reads.execute {
-            animalRepository.findWithShelterById(animalId)
-                .orElseThrow { ChatbotAnimalNotFoundException() }
-        }!!
+        val animal = animalId?.let { id ->
+            reads.execute {
+                animalRepository.findWithShelterById(id)
+                    .orElseThrow { ChatbotAnimalNotFoundException() }
+            }!!
+        }
         val session = resolveSession(request.sessionId, anonymousSessionId, animal) {
             ChatbotSession(
                 anonymousSessionId,
@@ -95,9 +100,9 @@ class ChatbotService(
         val aiResponse = pythonAiServiceClient.createChatbotMessage(
             pythonAiInternalApiKey,
             PythonChatbotMessageRequest(
-                animal.id,
-                toAnimalContext(animal),
-                toShelterContext(animal),
+                animal?.id,
+                animal?.let(::toAnimalContext),
+                animal?.let(::toShelterContext),
                 recentMessages,
                 guardResult.questionForLlm,
             ),
@@ -138,7 +143,7 @@ class ChatbotService(
     }
 
     private fun saveBlockLog(
-        animal: Animal,
+        animal: Animal?,
         anonymousSessionId: String,
         ipHash: String,
         question: String?,
@@ -174,16 +179,17 @@ class ChatbotService(
     private fun resolveSession(
         sessionId: String?,
         anonymousSessionId: String,
-        animal: Animal,
+        animal: Animal?,
         newSession: () -> ChatbotSession,
     ): ChatbotSession {
         if (sessionId != null && !isBlank(sessionId)) {
             return reads.execute {
-                chatbotSessionRepository.findByIdAndAnonymousSessionIdAndAnimal_Id(
-                    sessionId,
-                    anonymousSessionId,
-                    animal.id,
-                ).orElseThrow { IllegalArgumentException("Invalid chatbot session") }
+                val found = if (animal == null) {
+                    chatbotSessionRepository.findByIdAndAnonymousSessionIdAndAnimalIsNull(sessionId, anonymousSessionId)
+                } else {
+                    chatbotSessionRepository.findByIdAndAnonymousSessionIdAndAnimal_Id(sessionId, anonymousSessionId, animal.id)
+                }
+                found.orElseThrow { IllegalArgumentException("Invalid chatbot session") }
             }!!
         }
         return writes.execute { chatbotSessionRepository.save(newSession()) }!!

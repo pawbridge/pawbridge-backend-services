@@ -379,6 +379,100 @@ class ChatbotServiceTest {
         assertNull(session.memberId)
     }
 
+    @Test
+    fun `공고 없이 새 대화를 시작할 때__질문하면__동물을 읽지 않고 동물 없는 세션을 만들어 공고와 보호소 칸을 비워 보낸다`() {
+        // given
+        request.addHeader("User-Agent", "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) Mobile/15E148")
+        commonAnswers()
+        every { sessions.save(any<ChatbotSession>()) } answers {
+            val entity = firstArg<ChatbotSession>()
+            ReflectionTestUtils.setField(entity, "id", SESSION)
+            inTransaction("session-save", false, entity)
+        }
+
+        // when
+        val result = service.createMessage(null, ChatbotMessageRequest(null, "입양 절차가 궁금해요"), 7L, request, response)
+
+        // then
+        assertEquals(SESSION, result.sessionId)
+        verify(exactly = 0) { animals.findWithShelterById(any()) }
+        val created = slot<ChatbotSession>()
+        verify(exactly = 1) { sessions.save(capture(created)) }
+        assertNull(created.captured.animal)
+        assertEquals(7L, created.captured.memberId)
+        assertEquals(ChatbotDeviceType.MOBILE, created.captured.deviceType)
+        val sent = slot<PythonChatbotMessageRequest>()
+        verify(exactly = 1) { ai.createChatbotMessage(KEY, capture(sent)) }
+        assertNull(sent.captured.animalId)
+        assertNull(sent.captured.animalContext)
+        assertNull(sent.captured.shelterContext)
+        assertEquals("입양 절차가 궁금해요", sent.captured.question)
+        assertEquals(2, saved.size)
+    }
+
+    @Test
+    fun `공고 없는 대화를 이어갈 때__질문하면__동물 없는 세션만 찾고 공고 있는 세션 조회는 하지 않는다`() {
+        // given
+        val general = ChatbotSession(ANON, null)
+        ReflectionTestUtils.setField(general, "id", SESSION)
+        commonAnswers()
+        every { sessions.findByIdAndAnonymousSessionIdAndAnimalIsNull(SESSION, ANON) } answers {
+            inTransaction("session-read", true, Optional.of(general))
+        }
+
+        // when
+        service.createMessage(null, ChatbotMessageRequest(SESSION, "준비물은요?"), null, request, response)
+
+        // then
+        verify(exactly = 0) { sessions.findByIdAndAnonymousSessionIdAndAnimal_Id(any(), any(), any()) }
+        verify(exactly = 0) { sessions.save(any<ChatbotSession>()) }
+        assertSame(general, saved.first().session)
+    }
+
+    @Test
+    fun `공고 있는 대화의 세션 ID로 공고 없이 이어 물을 때__질문하면__찾지 못해 거부하고 한도와 AI를 쓰지 않는다`() {
+        // given
+        commonAnswers()
+        every { sessions.findByIdAndAnonymousSessionIdAndAnimalIsNull(SESSION, ANON) } answers {
+            inTransaction("session-read", true, Optional.empty())
+        }
+
+        // when
+        assertThrows(IllegalArgumentException::class.java) {
+            service.createMessage(null, ChatbotMessageRequest(SESSION, "준비물은요?"), null, request, response)
+        }
+
+        // then
+        verify(exactly = 0) { quota.check(any(), any()) }
+        verify(exactly = 0) { ai.createChatbotMessage(any(), any()) }
+    }
+
+    @Test
+    fun `공고 없는 대화가 메시지 상한에 걸릴 때__질문하면__동물 없는 차단 기록을 남긴다`() {
+        // given
+        val general = ChatbotSession(ANON, null)
+        ReflectionTestUtils.setField(general, "id", SESSION)
+        commonAnswers()
+        every { sessions.findByIdAndAnonymousSessionIdAndAnimalIsNull(SESSION, ANON) } answers {
+            inTransaction("session-read", true, Optional.of(general))
+        }
+        every { messages.countBySession(any()) } answers { inTransaction("count", true, 20L) }
+        every { blocks.save(any<ChatbotBlockLog>()) } answers {
+            val row = firstArg<ChatbotBlockLog>()
+            rejected.add(row)
+            inTransaction("block-save", false, row)
+        }
+
+        // when
+        val result = service.createMessage(null, ChatbotMessageRequest(SESSION, "또 물어볼게요"), null, request, response)
+
+        // then
+        assertEquals("guard", result.provider)
+        assertEquals(1, rejected.size)
+        assertNull(rejected.single().animal)
+        verify(exactly = 0) { ai.createChatbotMessage(any(), any()) }
+    }
+
     /** 세션 조회·생성을 뺀 정상 질문 경로의 응답. */
     private fun commonAnswers() {
         every { cookies.resolveAnonymousSessionId(request, response) } answers { external("cookie", ANON) }

@@ -15,7 +15,7 @@ from app.chatbot.health.answer import (
 )
 from app.chatbot.health.knowledge import entries_version, load_entries
 from app.chatbot.health.retriever import HealthMatch, RuleHealthRetriever
-from app.chatbot.prompt_builder import INTERNAL_MARKERS, PLAIN_SECTION_MARKERS, build_prompt
+from app.chatbot.prompt_builder import INTERNAL_MARKERS, PLAIN_SECTION_MARKERS, build_general_prompt, build_prompt
 from app.chatbot.provider import (
     ChatbotProviderConfigurationError,
     ChatbotProviderTruncatedError,
@@ -368,6 +368,24 @@ async def answer_fixed(provider, req, matches, evidence, timeout: float | None =
     return chatbot_response(provider.name, answer, sources, cards)
 
 
+async def answer_general(provider, req) -> dict:
+    """특정 공고 없이 묻는 질문(메인 화면). 모델을 한 번 불러 일반 안내로 답하고 의학 표현을 검사한다.
+
+    에이전트 모드여도 이 경로를 쓴다. 에이전트의 도구(건강 해설, 비슷한 동물)는 공고를 전제로 하고,
+    공고가 있는 경로의 지시문은 평가를 거쳐 정한 것이라 섞지 않는다.
+    """
+    try:
+        prompt = build_general_prompt(req.recentMessages, req.question)
+        answer = await provider.generate_answer(prompt, json_output=False)
+    except ChatbotProviderConfigurationError as exc:
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=str(exc)) from exc
+    except (ChatbotProviderTruncatedError, ChatbotProviderUpstreamError) as exc:
+        raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=str(exc)) from exc
+    plain = check_plain_answer(answer)
+    logger.info("Chatbot general answer: fallback=%s reason=%s", str(plain.fallback).lower(), " / ".join(plain.problems))
+    return chatbot_response(provider.name, plain.answer, [], [])
+
+
 def provider_or_500():
     try:
         return get_chatbot_provider()
@@ -378,6 +396,8 @@ def provider_or_500():
 class ChatbotService:
     async def create_message(self, req):
         settings = ChatbotSettings.load()
+        if req.animalContext is None:
+            return await answer_general(provider_or_500(), req)
         if settings.chatbot_mode == "agent":
             # 에이전트 모드에서만 LangChain을 불러 고정 흐름의 기동 메모리를 늘리지 않는다.
             from app.chatbot.agent.service import create_agent_message

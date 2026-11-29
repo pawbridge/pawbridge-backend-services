@@ -191,6 +191,7 @@ object SecurityRoutes {
         add("POST", "/api/v1/orders/{orderId}/payment", Access.MEMBER, mockPayment)
         // Flag: chatbot.
         add("POST", "/api/v1/animals/{animalId}/chat/messages", Access.PUBLIC, chatbot)
+        add("POST", "/api/v1/chat/messages", Access.PUBLIC, chatbot)
         // Flag: lost gallery feed.
         add("GET", "/internal/animals/lost-gallery", Access.PUBLIC, galleryFeed)
         add("POST", "/internal/animals/lost-gallery/snapshots", Access.PUBLIC, galleryFeed)
