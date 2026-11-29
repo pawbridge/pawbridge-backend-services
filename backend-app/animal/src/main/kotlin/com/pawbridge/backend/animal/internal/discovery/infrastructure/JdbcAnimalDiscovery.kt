@@ -198,25 +198,37 @@ class JdbcAnimalDiscovery : AnimalDiscovery {
                 return
             }
             val vector = "(ad.tokens || sd.tokens)"
-            val query = "plainto_tsquery('simple',:" + name + "Tokens)"
-            conditions.parameters.addValue(name + "Tokens", analyzed.joinToString(" "))
+            val query: String
             if (relation == null) {
-                var tokenIndex = 0
-                for (token in java.util.LinkedHashSet(analyzed)) {
-                    val parameter = name + "Term" + tokenIndex++
-                    conditions.parameters.addValue(parameter, token)
-                    val termQuery = "plainto_tsquery('simple',:" + parameter + ")"
+                // 낱말마다 같은 뜻의 낱말(색)을 OR로 묶고, 묶음끼리는 AND다.
+                val groups = java.util.LinkedHashSet(analyzed.map { analyzer.alternatives(it) })
+                var alternativeIndex = 0
+                val groupQueries = groups.map { group ->
+                    group.joinToString(" || ", "(", ")") { word ->
+                        val parameter = name + "Word" + alternativeIndex++
+                        conditions.parameters.addValue(parameter, word)
+                        "plainto_tsquery('simple',:" + parameter + ")"
+                    }
+                }
+                query = groupQueries.joinToString(" && ", "(", ")")
+                for ((tokenIndex, group) in groups.withIndex()) {
+                    if (tokenIndex == 3) {
+                        break
+                    }
+                    val termQuery = groupQueries[tokenIndex]
+                    // 낱말 하나가 여러 낱말로 쪼개지거나 비면(numnode<>1) 미리 거르지 않는다. 색 묶음은 늘 낱말들의 OR라 거른다.
+                    val guard = if (group.size == 1) "numnode(" + termQuery + ")<>1 OR " else ""
                     conditions.where.add(
-                        "(numnode(" + termQuery + ")<>1 OR a.id IN (SELECT d.animal_id" +
+                        "(" + guard + "a.id IN (SELECT d.animal_id" +
                             " FROM pawbridge_animal.animal_search_documents d WHERE d.tokens @@ " + termQuery +
                             " UNION ALL SELECT resident.id FROM pawbridge_animal.shelter_search_documents shelter_doc" +
                             " JOIN pawbridge_animal.animals resident ON resident.shelter_id=shelter_doc.shelter_id" +
                             " WHERE shelter_doc.tokens @@ " + termQuery + "))",
                     )
-                    if (tokenIndex == 3) {
-                        break
-                    }
                 }
+            } else {
+                query = "plainto_tsquery('simple',:" + name + "Tokens)"
+                conditions.parameters.addValue(name + "Tokens", analyzed.joinToString(" "))
             }
             conditions.where.add(vector + " @@ " + query)
             conditions.scores.add("ts_rank_cd(" + vector + "," + query + ",32)")
