@@ -55,7 +55,7 @@ class RecentMessage(BaseModel):
 class ChatbotMessageRequest(BaseModel):
     # 지금 공고 동물 id. 비슷한 동물 도구가 쓴다. 백엔드가 아직 보내지 않아도 되도록 선택 필드다.
     animalId: int | None = Field(default=None, gt=0)
-    # 메인 화면처럼 특정 공고 없이 묻는 질문은 비운다. 비면 입양 일반 안내로 답한다(service.answer_general).
+    # 메인 화면처럼 특정 공고 없이 묻는 질문은 비운다. 비면 공고 칸과 비슷한 동물 도구 없이 같은 에이전트가 답한다.
     animalContext: AnimalContext | None = None
     shelterContext: ShelterContext | None = None
     recentMessages: list[RecentMessage] = Field(default_factory=list, max_length=6)

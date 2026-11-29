@@ -33,16 +33,17 @@ class GeneralChatbotApiTest(unittest.TestCase):
         self.assertEqual(body["sources"], [])
         self.assertEqual(body["healthCards"], [])
 
-    def test_agent_mode_still_uses_general_path_without_animal(self):
-        # 에이전트 그래프를 부르지 않고 일반 안내 한 번으로 답한다.
-        with patch("app.chatbot.agent.service.create_agent_message", new=AsyncMock()) as agent:
+    def test_agent_mode_without_animal_goes_to_the_same_agent(self):
+        # 공고가 없어도 에이전트 모드면 같은 상담 에이전트가 답한다(공고 칸과 비슷한 동물 도구만 빠진다).
+        answer = {"answer": "a", "safetyNotice": "s", "provider": "p", "sources": [], "healthCards": []}
+        with patch("app.chatbot.agent.service.create_agent_message", new=AsyncMock(return_value=answer)) as agent:
             response = self.post(
                 {"question": "입양 절차가 어떻게 되나요?"},
                 env={"CHATBOT_MODE": "agent", "HEALTH_RAG_ENABLED": "true"},
             )
 
         self.assertEqual(response.status_code, 200)
-        agent.assert_not_called()
+        agent.assert_awaited_once()
 
     def test_medical_answer_is_replaced(self):
         answer = "이 증상이면 하루 5mg을 투여하세요."
