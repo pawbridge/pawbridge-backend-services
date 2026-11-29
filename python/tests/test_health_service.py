@@ -172,6 +172,13 @@ class HealthRagServiceTest(unittest.TestCase):
         self.assertEqual(body["answer"], FALLBACK_ANSWER)
         self.assertEqual(len(body["healthCards"]), 1)
 
+    def test_truncated_reply_logs_the_reason(self):
+        truncated = AsyncMock(side_effect=ChatbotProviderTruncatedError("cut"))
+        with self.assertLogs("uvicorn.error", level="INFO") as logs:
+            self.post({"HEALTH_RAG_ENABLED": "true"}, truncated)
+        line = next(message for message in logs.output if "Health RAG answer" in message)
+        self.assertTrue(line.endswith("fallback=true knowledge=" + service.health_knowledge_version() + " reason=응답이 잘림"), line)
+
     def test_disabled_truncated_reply_is_still_502(self):
         truncated = AsyncMock(side_effect=ChatbotProviderTruncatedError("cut"))
         response, _ = self.post({"HEALTH_RAG_ENABLED": "false"}, truncated)
@@ -208,10 +215,24 @@ class HealthRagServiceTest(unittest.TestCase):
         with self.assertLogs("uvicorn.error", level="INFO") as logs:
             self.post({"HEALTH_RAG_ENABLED": "true"}, '{"answer": "운동을 줄이세요 [9].", "used": [9]}')
         self.assertTrue(any("entries=heartworm-positive:notice used=- fallback=true" in message for message in logs.output))
+        # 왜 바뀌었는지도 남긴다. 답 문장은 넣지 않는다.
+        line = next(message for message in logs.output if "fallback=true" in message)
+        self.assertIn("reason=없는 근거 번호 [9]", line)
+        self.assertNotIn("운동을 줄이세요", line)
         self.payload["animalContext"]["specialMark"] = "순함"
         with self.assertLogs("uvicorn.error", level="INFO") as logs:
             self.post({"HEALTH_RAG_ENABLED": "true"}, "보호소에 확인해 보세요.")
         self.assertTrue(any("entries=- used=- fallback=false" in message for message in logs.output))
+        self.assertTrue(any(message.endswith("reason=-") for message in logs.output if "Health RAG answer" in message))
+
+    def test_fallback_reason_names_the_rule_without_the_answer(self):
+        self.payload["animalContext"]["specialMark"] = "순함"
+        with self.assertLogs("uvicorn.error", level="INFO") as logs:
+            self.post({"HEALTH_RAG_ENABLED": "true"}, "하트가드를 먹이세요. 곧 회복됩니다.")
+        line = next(message for message in logs.output if "Health RAG answer" in message)
+        self.assertIn("fallback=true", line)
+        self.assertIn("reason=금지 표현 '회복(됩니다|될 거|할 거)'", line)
+        self.assertNotIn("하트가드", line)
 
     def test_disabled_does_not_log_health_answer(self):
         with self.assertNoLogs("uvicorn.error", level="INFO"):

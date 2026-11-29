@@ -167,7 +167,7 @@ async def create_agent_message(req) -> dict:
             return response
 
     # 대체 답변. 루프가 더 찾은 근거는 검사를 거치지 않았으므로 처음 찾은 해설만 카드로 보낸다.
-    log_health_answer(matches, [], True)
+    log_health_answer(matches, [], True, [f"에이전트 멈춤 {stop}"])
     log_agent_run(PATH_FALLBACK, stop, ledger, started, model_provider)
     cards = health_cards(matches, animal.species) if evidence else []
     return chatbot_response(provider.name, FALLBACK_ANSWER if evidence else NO_EVIDENCE_FALLBACK, [], cards)
@@ -266,7 +266,7 @@ def finish_agent_answer(
             fallback=True,
         )
 
-    log_health_answer(run.matches, checked.used, checked.fallback)
+    log_health_answer(run.matches, checked.used, checked.fallback, checked.problems)
     sources = sources_for(checked.used, evidence) if evidence else []
     cards = health_cards(run.matches, species) if evidence else []
     answer = strip_citations(checked.answer)

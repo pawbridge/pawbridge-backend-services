@@ -225,14 +225,22 @@ def health_knowledge_version() -> str:
     return entries_version()
 
 
-def log_health_answer(matches: list[HealthMatch], used: list[int], fallback: bool) -> None:
-    """어떤 해설을 찾았고 그중 몇 번 근거를 썼는지 남긴다. 질문과 답 내용은 대화 기록에 있으므로 넣지 않는다."""
+def log_health_answer(
+    matches: list[HealthMatch], used: list[int], fallback: bool, problems: list[str] | None = None
+) -> None:
+    """어떤 해설을 찾았고 그중 몇 번 근거를 썼는지 남긴다. 질문과 답 내용은 대화 기록에 있으므로 넣지 않는다.
+
+    대체 답변으로 바꿨으면 이유(어느 검사에 걸렸는지)도 남긴다. 이유가 없던 때는 답이 왜 바뀌었는지
+    로그로 알 수 없었다(11/29 "감기약 먹여도 돼요?" 질문). 이유는 검사 이름과 규칙이고 답 문장은 들어가지 않는다.
+    """
+    reason = " / ".join(problems or []) if fallback else ""
     logger.info(
-        "Health RAG answer: entries=%s used=%s fallback=%s knowledge=%s",
+        "Health RAG answer: entries=%s used=%s fallback=%s knowledge=%s reason=%s",
         ",".join(f"{match.entry.id}:{match.basis}" for match in matches) or "-",
         ",".join(str(number) for number in used) or "-",
         str(fallback).lower(),
         health_knowledge_version(),
+        reason or "-",
     )
 
 
@@ -344,13 +352,18 @@ async def answer_fixed(provider, req, matches, evidence, timeout: float | None =
         answer = checked.answer if checked else FALLBACK_ANSWER
         sources = sources_for(checked.used, evidence) if checked else []
         cards = health_cards(matches, animal.species)
-        log_health_answer(matches, checked.used if checked else [], checked.fallback if checked else True)
+        log_health_answer(
+            matches,
+            checked.used if checked else [],
+            checked.fallback if checked else True,
+            checked.problems if checked else ["응답이 잘림"],
+        )
         answer = strip_citations(answer)
     elif evidence is not None:
         # 설정은 켜졌지만 근거를 찾지 못한 답도 의학 표현을 검사한다.
         plain = check_plain_answer(answer)
         answer = plain.answer
-        log_health_answer([], [], plain.fallback)
+        log_health_answer([], [], plain.fallback, plain.problems)
 
     return chatbot_response(provider.name, answer, sources, cards)
 

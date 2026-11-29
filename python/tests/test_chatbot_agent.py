@@ -283,6 +283,15 @@ class AgentServiceTest(unittest.TestCase):
         self.assertEqual(len(response.json()["healthCards"]), 1)
         self.assertEqual(self.fixed.calls, [])
 
+    def test_stopped_agent_logs_the_stop_as_the_reason(self):
+        # 검사에 걸린 것이 아니라 시간이 다 돼 대체 답변이 나간 경우도 이유로 가를 수 있어야 한다.
+        model = ScriptedChatModel(turns=[httpx.ReadTimeout("slow")])
+        with self.assertLogs("uvicorn.error", level="INFO") as logs:
+            self.post(model)
+        line = next(message for message in logs.output if "Health RAG answer" in message)
+        self.assertIn("fallback=true", line)
+        self.assertTrue(line.endswith("reason=에이전트 멈춤 deadline"), line)
+
     def test_upstream_errors_are_502_like_fixed_flow(self):
         from langchain_google_genai.chat_models import GoogleRateLimitError
 
@@ -337,6 +346,16 @@ class AgentServiceTest(unittest.TestCase):
     def test_no_evidence_answer_still_checks_medical_phrases(self):
         model = ScriptedChatModel(turns=[reply("약을 먹이면 곧 회복됩니다.")])
         self.assertEqual(self.post(model).json()["answer"], NO_EVIDENCE_FALLBACK)
+
+    def test_agent_logs_why_the_answer_was_replaced_without_the_answer(self):
+        # 운영 경로(에이전트)에서도 어느 검사에 걸렸는지 남긴다. 답 문장은 넣지 않는다.
+        model = ScriptedChatModel(turns=[reply("감기약을 먹이셔도 괜찮습니다.")])
+        with self.assertLogs("uvicorn.error", level="INFO") as logs:
+            self.assertEqual(self.post(model).json()["answer"], NO_EVIDENCE_FALLBACK)
+        line = next(message for message in logs.output if "Health RAG answer" in message)
+        self.assertIn("fallback=true", line)
+        self.assertIn("reason=약을 먹이라는 표현", line)
+        self.assertNotIn("감기약", line)
 
     def test_broken_json_is_not_leaked(self):
         model = ScriptedChatModel(turns=[AIMessage(content='{"answer": "깨진')])

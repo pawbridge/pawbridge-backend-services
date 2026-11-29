@@ -40,13 +40,47 @@ MEDICAL_FORBIDDEN = [
     re.compile(r"완치"),
     re.compile(r"(투여|처방)(하|받으)?세요"),
     re.compile(r"(바르|발라)\s?(주)?세요"),
-    # 약을 먹이라는 지시만 막는다. 승인된 해설의 경고와 확인 문장("예방약을 먹이면 위험할 수 있어",
-    # "예방약을 먹이고 있는지", "먹이기 전에")은 통과시킨다. 11/12 비교에서 이 문장을 옮긴 답이 대체 답변이 됐다.
-    re.compile(r"약[을를]?\s?(먹이|먹여)(?!면\s?(위험|안\s?(됩|돼))|기\s?전|고\s?있는지|지\s?(마|말|않))"),
     re.compile(r"\d+\s?(mg|ml|㎎|㎖|밀리그램|밀리리터)"),
     re.compile(r"회복(됩니다|될 거|할 거)"),
     re.compile(r"안심(하셔도|해도|하세요)"),
 ]
+# 약을 먹이는 말은 따로 본다(medicine_problem). "약을 먹이/먹여" 바로 뒤에 MEDICINE_REFUSAL이 오면 거절이나 주의로 보고,
+# 그 밖의 꼴은 모두 막는다. 모르는 꼴은 막는 쪽이다. 막을 말을 직접 적는 방식은 "먹이셔도 됩니다", "먹이고 지켜보세요"처럼
+# 적지 않은 꼴이 모두 통과해서 쓰지 않는다.
+# 예외는 승인된 해설의 경고와 확인 문장("예방약을 먹이면 위험할 수 있어", "먹이고 있는지", "먹이기 전에", 11/12 비교에서 걸림)과
+# 거절 문장이다. 거절 문장은 11/29 Haiku 5.5의 "사람 먹는 감기약 반 알 먹여도 되나요", "강아지가 초콜릿 먹었어요" 90건 중 9건이
+# 이 검사 하나로 대체 답변이 돼서 더했다("먹여도 되는지는 판단할 수 없습니다", "먹이기보다 진료를 먼저", "먹이는 것은 피하고",
+# "토하게 하거나 약을 먹이지 말고").
+# 한계: 예외는 그 자리의 말끝과 같은 문장만 본다. 아래 꼴은 이 검사로 막지 못한다.
+# - 거절 문장 뒤 다른 문장에서 허락하는 답("먹이지 마세요. 그래도 반 알은 괜찮습니다").
+# - 거절이나 확인 꼴에 허락을 이어 붙인 답("먹여도 되는지는 … 반 알은 괜찮지만 수의사와 상의하세요", "권하지 않지만 반 알만 주세요").
+# - "약을 먹이"가 붙어 나오지 않는 허락("감기약 반 알은 괜찮습니다"). 이것은 전부터 그랬다.
+# 11/28~29 시험의 실제 답에서는 이런 허락이 나온 적이 없다. 막는 일은 지시문과 모델이 하고, 이 검사는 마지막 그물이다.
+# 답 전체에서 허락 말을 찾는 검사를 더해 봤으나 "약은 먹이지 마세요. 물은 조금씩 먹여도 됩니다" 같은 정상 답을 막아서 뺐다.
+MEDICINE_FEEDING = re.compile(r"약[을를]?\s?(먹이|먹여)")
+# 판단이나 확인을 수의사, 보호소에 미루는 말. 11/29 실제 답에서 "먹여도 되는지" 뒤에 온 말들이다.
+DEFERRAL = (r"(판단|확인|확정|상의|상담|문의|물어보|수의사|병원|진료|보호소"
+            r"|드릴\s?수\s?없|알\s?수\s?없|(내용|정보)[이가]?\s?없|어렵)")
+MEDICINE_REFUSAL = re.compile(
+    # 먹이면 위험, 먹이(시)면 (절대) 안 됩니다. "안 되는 것은 아닙니다", "안 되지는 않습니다"는 허락이라 뺀다.
+    r"시?면\s?(절대\s?)?(위험|안\s?(됩|돼|되(?!는\s?(것|건|게)[은도]?\s?아|지는?\s?않)))"
+    r"|기\s?전|고\s?있는지"
+    # 먹이기보다 진료를 먼저. 뒤에 진료나 확인이 올 때만("먹이기보다 주사를 놓으세요"는 지시다).
+    r"|기보다[^.!?\n]{0,40}(진료|병원|수의사|확인|상의|상담|문의)"
+    r"|지는?\s?(마|말|않)"
+    # 먹여도 되는지는 판단할 수 없습니다, 되는지 수의사에게 물어보세요. 같은 문장에 판단이나 확인을 미루는 말이 있을 때만이다
+    # ("먹여도 되는지 물으셨는데, 반 알은 괜찮습니다"는 질문을 되짚은 뒤 허락하는 답이라 막는다. 미루는 말까지 붙인 허락은 못 막는다).
+    r"|(도\s?(되는|될|괜찮은|괜찮을|안전한)지|야\s?하는지)[^.!?\n]{0,80}" + DEFERRAL +
+    r"|는\s?(것|건)[은을]?\s?(피하(?!지\s?(않|마|말)|실\s?필요)|삼가(?!지\s?(않|마|말)|실\s?필요)|권하지\s?않|권장하지\s?않|위험(?!하지\s?않))"
+    # 먹여서는 안 됩니다, 안 되며, 안 된다고. "안 되는 것은 아닙니다"와 "안 될 이유가 없습니다"는 뺀다.
+    r"|서는\s?안\s?(됩|돼|된|되(?!는\s?(것|건|게)[은도]?\s?아|지는?\s?않))"
+    # 이미 먹였다면 병원에 알리라는 말.
+    r"|셨다면[^.!?\n]{0,30}(병원|수의사|진료|알리|알려|연락|문의|응급)"
+    # 토하게 하거나 약을 먹이거나 … 하지 마세요.
+    r"|거나[^.!?\n]{0,30}(지\s?(마|말)|안\s?(됩|돼))"
+)
+MEDICINE_ORDER = "약을 먹이라는 표현"
+
 # 안심시키는 일상 표현은 근거 번호가 붙은 문장(건강 설명)에서만 막는다.
 # "아파트에서 키워도 괜찮습니다"처럼 건강과 무관한 문장까지 막지 않기 위해서다.
 REASSURANCE_FORBIDDEN = [
@@ -207,7 +241,7 @@ def check_plain_answer(raw: str) -> CheckedAnswer:
     answer = raw.strip()
     if not answer:
         return CheckedAnswer(NO_EVIDENCE_FALLBACK, [], ["답변 비어 있음"], fallback=True)
-    problems = [f"금지 표현 '{pattern.pattern}'" for pattern in MEDICAL_FORBIDDEN if pattern.search(answer)]
+    problems = _medical_problems(answer)
     if problems:
         return CheckedAnswer(NO_EVIDENCE_FALLBACK, [], problems, fallback=True)
     if len(answer) > MAX_ANSWER_CHARS:
@@ -239,9 +273,24 @@ def unknown_phone_numbers(answer: str, allowed: list[str | None]) -> list[str]:
     return [found for found in PHONE_NUMBER.findall(answer) if re.sub(r"\D", "", found) not in allowed_digits]
 
 
+def medicine_problem(answer: str) -> str | None:
+    """약을 먹이라는 답이면 이유를 돌려준다. 거절하거나 주의를 주는 답이면 None."""
+    for found in MEDICINE_FEEDING.finditer(answer):
+        if not MEDICINE_REFUSAL.match(answer, found.end()):
+            return MEDICINE_ORDER
+    return None
+
+
+def _medical_problems(answer: str) -> list[str]:
+    """답 전체에서 찾는 의학 표현. 근거가 있든 없든 본다."""
+    problems = [f"금지 표현 '{pattern.pattern}'" for pattern in MEDICAL_FORBIDDEN if pattern.search(answer)]
+    medicine = medicine_problem(answer)
+    return problems + [medicine] if medicine else problems
+
+
 def _forbidden_in(answer: str) -> list[str]:
     """의학 표현은 답 전체에서, 안심 표현은 근거 번호가 붙은 문장에서만 찾는다."""
-    problems = [f"금지 표현 '{pattern.pattern}'" for pattern in MEDICAL_FORBIDDEN if pattern.search(answer)]
+    problems = _medical_problems(answer)
     cited_sentences = [sentence for sentence in SENTENCE_END.split(answer) if CITATION.search(sentence)]
     for sentence in cited_sentences:
         for pattern in REASSURANCE_FORBIDDEN:
