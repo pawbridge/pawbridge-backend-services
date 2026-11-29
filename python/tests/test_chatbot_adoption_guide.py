@@ -21,10 +21,15 @@ class AdoptionGuideTest(unittest.TestCase):
                     self.assertTrue(guides["sources"][name]["url"].startswith("https://"))
 
     def test_text_has_title_facts_sources_and_closing(self):
+        # 문장과 숫자는 자료에서 읽어 비교한다. 자료를 고치면 시험도 따라간다.
+        guides = load_guides()
+        guide = next(item for item in guides["topics"] if item["id"] == "registration")
         text = adoption_guide_text("registration")
-        self.assertTrue(text.startswith("[입양 안내: 동물등록]"))
-        self.assertIn("월령 2개월 이상인 개", text)
-        self.assertIn("(출처: 법제처 찾기쉬운 생활법령정보", text)
+        self.assertTrue(text.startswith(f"[입양 안내: {guide['title']}]"))
+        for fact in guide["facts"]:
+            self.assertIn(f"- {fact['text']}", text)
+            for name in fact["sources"]:
+                self.assertIn(f"(출처: {guides['sources'][name]['publisher']}", text)
         self.assertTrue(text.endswith(CLOSING))
 
     def test_unknown_topic_is_not_an_error(self):

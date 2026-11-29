@@ -26,7 +26,14 @@ from app.chatbot.provider import (
     ChatbotProviderTimeoutError,
     ChatbotProviderUpstreamError,
 )
-from app.chatbot.prompt_builder import ANIMAL_FIELD_LABELS, build_agent_prompt, build_prompt, today_in_korea
+from app.chatbot.agent.adoption import load_guides
+from app.chatbot.prompt_builder import (
+    ANIMAL_FIELD_LABELS,
+    SERVICE_FACTS,
+    build_agent_prompt,
+    build_prompt,
+    today_in_korea,
+)
 from app.chatbot.router import AnimalContext
 from app.chatbot.stub_provider import STUB_ANSWER
 from app.entrypoints.chatbot_api import app
@@ -466,53 +473,27 @@ class AgentServiceTest(unittest.TestCase):
                     patch.dict(os.environ, {"CHATBOT_REASONING": reasoning}):
                 self.assertEqual(models.forces_tool_without_evidence(provider), forced)
 
-    def test_prompt_states_what_the_service_cannot_do_and_when_to_ask_back(self):
-        # 11/20 외부 사용자 대화에서 빠져 있던 안내. 문구가 지워지면 "보내 주세요"에 보낼 수 없다는 말을 하지 않는다.
+    def test_prompt_gets_the_service_facts_without_the_old_wordings(self):
+        # 문장 자체는 test_chatbot_general_agent의 공고 있는 지시문 해시가 통째로 지킨다.
+        # 여기서는 상담 경로가 서비스 설명을 실제로 넣는지와, 평가에서 문제가 된 옛 문구가 돌아오지 않는지만 본다.
         model = ScriptedChatModel(turns=[reply("보호소에 직접 연락해 주세요.")])
         self.post(model)
         prompt = model.calls[0]["messages"][0].content
-        self.assertIn("보호소가 아닙니다", prompt)
-        self.assertIn("여기서는 그렇게 할 수 없다는 것과 그 이유를 먼저 말하고 보호소에 직접 연락하도록 안내하세요", prompt)
-        self.assertIn("개인정보는 이 대화에 적지 않아도 된다고 알려 주세요", prompt)
-        # 이름만 밝히고 질문한 사람에게 거절부터 말하던 것을 막는 문장(11/28 시험 10건 중 5건).
-        self.assertIn("함께 물은 것이 있으면 그 답을 먼저 하세요", prompt)
+        for fact in SERVICE_FACTS:
+            self.assertIn(fact, prompt)
         # "동물은 보호소에 있고"라고 쓰면 안락사로 끝난 공고에도 보호소에 있다고 답했다(5건 중 5건).
-        self.assertIn("동물의 보호와 입양 상담, 방문, 접수는 공고를 올린 보호소가 직접 합니다", prompt)
         self.assertNotIn("보호소에 있고", prompt)
-        self.assertIn("동물을 보내거나 맡아 두거나 예약, 접수를 해 줄 수 없습니다", prompt)
-        self.assertIn("상담 기록으로 남습니다", prompt)
-        self.assertIn("뜻이 하나로 읽히면 되묻지 말고 바로 답하세요", prompt)
-        self.assertIn("가장 그럴듯한 뜻을 대고 맞는지 한 문장으로 확인하세요", prompt)
-        self.assertIn("무엇을 원하는지 분명한 말에는 되묻지 마세요", prompt)
-        self.assertIn("어떤 도움을 원하는지 알기 어렵다고 말하고", prompt)
-
-    def test_prompt_mentions_personal_data_and_records_only_when_needed(self):
-        # 조건 없이 적었을 때는 "상담원 연결해 주세요" 같은 말에도 개인정보 안내가 붙었다(11/28 시험 30번 중 12번).
-        model = ScriptedChatModel(turns=[reply("보호소에 직접 연락해 주세요.")])
-        self.post(model)
-        prompt = model.calls[0]["messages"][0].content
-        self.assertIn("사용자가 이번 말에 자기 주소, 이름, 연락처를 적었으면", prompt)
-        self.assertIn("개인정보가 필요한지, 대화가 저장되는지 물으면", prompt)
-        self.assertIn("이런 경우가 아니면 개인정보나 상담 기록 이야기를 꺼내지 마세요", prompt)
-        # 이름만 밝히고 질문한 사람에게 개인정보 안내부터 하지 않게, 개인정보 문단에도 순서를 적는다.
-        personal = prompt[prompt.index("이 대화에는 사용자의 주소, 이름, 연락처가 필요하지 않고"):]
-        self.assertLess(personal.index("함께 물은 것이 있으면 그 답을 먼저 하세요"), personal.index("개인정보가 필요한지"))
-        # 서비스 설명 첫 문단에는 개인정보 이야기를 두지 않는다.
+        # 서비스 설명 첫 문단에는 개인정보 이야기를 두지 않는다(조건 없이 적었을 때 30번 중 12번 개인정보 안내가 붙었다).
         self.assertNotIn("해 줄 수 없고, 사용자의 주소", prompt)
 
     def test_prompt_limits_similar_tool_to_look_alikes(self):
         # "다른 아이를 묻는 질문"에 도구를 부르게 했을 때는 다른 공고를 묻는 말에 상관없는 목록이 붙었다(11/28 시험).
+        # 지금 문장은 공고 있는 지시문 해시가 지킨다. 여기서는 도구가 안내되는지와 옛 문구가 돌아오지 않는지만 본다.
         model = ScriptedChatModel(turns=[reply("다른 공고는 여기서 조회할 수 없습니다.")])
         self.post(model)
         prompt = model.calls[0]["messages"][0].content
+        self.assertIn("find_similar_animals", prompt)
         self.assertNotIn("비슷한 아이, 닮은 아이, 다른 아이를 묻는 질문에는", prompt)
-        self.assertIn("조건에 맞는 동물(예: 흰 고양이, 더 어린 아이, 다른 지역의 강아지)을 묻는 질문에는 find_similar_animals 도구를 부르지 마세요", prompt)
-        self.assertIn("조회할 수 없다고 말하고", prompt)
-        # 닮은 아이를 묻는 말은 조건이 붙어도 코드가 도구를 부르게 하므로(asks_for_similar), 그 경우의 답을 따로 적는다.
-        self.assertIn("그 조건으로는 거르지 못했다고 알리세요. 사용자가 조건을 말하지 않았으면 이 말은 하지 마세요", prompt)
-        # 검색 화면에 없는 조건(털색 고르기)을 안내하지 않게, 있는 조건만 적는다.
-        self.assertIn("털색 같은 생김새는 '특징으로 찾기'에 낱말로 적어 찾고", prompt)
-        self.assertIn("이 밖의 조건이 있다고 말하지 마세요", prompt)
 
     def test_prompt_shows_notice_fields_in_korean(self):
         # 요청의 칸 이름과 값을 그대로 넣었을 때는 답에 "neutered: NO"가 나왔다(11/28 시험).
@@ -575,8 +556,8 @@ class AgentServiceTest(unittest.TestCase):
         context = AnimalContext(species="DOG", age="2026(년생)")
         prompt = build_agent_prompt(context, [], "몇 살이에요?", [], today=date(2026, 11, 29))
         self.assertIn("오늘은 2026년 11월 29일 일요일입니다(한국 시간).", prompt)
-        self.assertIn("공고 종료일까지 남은 날 수는 물었을 때만 말하세요", prompt)
-        self.assertIn("나이를 물으면 '2023년생이라 만 2~3살'처럼 답하고, 괄호가 없으면 공고에 적힌 나이만 그대로 말하세요", prompt)
+        # 나이 예시의 연도는 오늘 날짜로 계산한다(문장 나머지는 공고 있는 지시문 해시가 지킨다).
+        self.assertIn("'2023년생이라 만 2~3살'", prompt)
         # 답에 지시문의 낱말("나이 줄")이 새어 나와서, 범위가 계산한 값이라는 점만 적는다.
         self.assertNotIn("나이 줄", prompt)
         self.assertIn("나이: 2026(년생)(올해 태어남, 만 1살 미만)", prompt)
@@ -604,18 +585,27 @@ class AgentServiceTest(unittest.TestCase):
         self.assertNotIn("오늘은 ", prompt)
 
     def test_adoption_guide_tool_returns_official_guide_with_sources(self):
+        # 금액과 기한은 자료(adoption_guides.json)에서 읽어 비교한다. 자료를 고치면 시험도 따라간다.
+        guides = load_guides()
+        guide = next(item for item in guides["topics"] if item["id"] == "cost-support")
+        numbered = [fact["text"] for fact in guide["facts"] if any(char.isdigit() for char in fact["text"])]
+        self.assertTrue(numbered)
+        answer = "정부24 안내에 따르면 " + " ".join(numbered)
         self.payload["question"] = "입양비 지원 받을 수 있나요?"
         model = ScriptedChatModel(turns=[
             AIMessage(content="", tool_calls=[{"name": "adoption_guide", "args": {"topic": "cost-support"}, "id": "g1"}],
                       usage_metadata=usage()),
-            reply("정부24 안내에 따르면 입양 후 6개월 이내에 신청하면 최대 15만원까지 지원받을 수 있습니다."),
+            reply(answer),
         ])
         body = self.post(model).json()
-        self.assertIn("최대 15만원", body["answer"])
+        # 자료의 금액, 기한을 옮긴 답은 바뀌지 않고 나간다.
+        self.assertEqual(body["answer"], answer)
         tool_result = model.calls[1]["messages"][-1].content
-        self.assertIn("[입양 안내: 입양비 지원]", tool_result)
-        self.assertIn("정부24", tool_result)
-        self.assertIn("6개월 이내", tool_result)
+        self.assertIn(f"[입양 안내: {guide['title']}]", tool_result)
+        for text in numbered:
+            self.assertIn(text, tool_result)
+        for name in {name for fact in guide["facts"] for name in fact["sources"]}:
+            self.assertIn(guides["sources"][name]["publisher"], tool_result)
 
     def test_provider_call_settings_reach_every_model_call(self):
         # 제공자별 호출 설정(Gemini 재시도)이 도구 호출 뒤의 모델 호출에도 실린다.
