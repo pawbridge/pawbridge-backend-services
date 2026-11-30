@@ -1,0 +1,3122 @@
+{
+  "DELETE /api/v1/admin/posts/{postId} | 경로 값 형식 오류" : {
+    "request" : "DELETE /api/v1/admin/posts/abc",
+    "status" : 400,
+    "body" : {
+      "code" : 400,
+      "message" : "요청 경로의 식별자 형식이 올바르지 않습니다.",
+      "data" : null
+    }
+  },
+  "DELETE /api/v1/admin/posts/{postId} | 기본" : {
+    "request" : "DELETE /api/v1/admin/posts/999999999",
+    "status" : 404,
+    "body" : {
+      "code" : 404,
+      "message" : "게시글을 찾을 수 없습니다.",
+      "data" : null
+    }
+  },
+  "DELETE /api/v1/admin/users/{userId} | 경로 값 형식 오류" : {
+    "request" : "DELETE /api/v1/admin/users/abc",
+    "status" : 400,
+    "body" : {
+      "code" : 400,
+      "message" : "요청 경로의 식별자 형식이 올바르지 않습니다.",
+      "data" : null
+    }
+  },
+  "DELETE /api/v1/admin/users/{userId} | 기본" : {
+    "request" : "DELETE /api/v1/admin/users/999999999",
+    "status" : 400,
+    "body" : {
+      "code" : 400,
+      "message" : "존재하지 않는 회원입니다.",
+      "data" : null
+    }
+  },
+  "DELETE /api/v1/animals/{id} | 경로 값 형식 오류" : {
+    "request" : "DELETE /api/v1/animals/abc",
+    "status" : 500,
+    "body" : {
+      "code" : 500,
+      "message" : "서버 내부 오류가 발생했습니다.",
+      "data" : null
+    }
+  },
+  "DELETE /api/v1/animals/{id} | 기본" : {
+    "request" : "DELETE /api/v1/animals/999999999",
+    "status" : 500,
+    "body" : {
+      "code" : 500,
+      "message" : "서버 내부 오류가 발생했습니다.",
+      "data" : null
+    }
+  },
+  "DELETE /api/v1/carts/items/{skuId} | 경로 값 형식 오류" : {
+    "request" : "DELETE /api/v1/carts/items/abc",
+    "status" : 400,
+    "body" : {
+      "message" : "요청 값의 형식이 올바르지 않습니다.",
+      "code" : "C005",
+      "errors" : [ {
+        "field" : "skuId",
+        "value" : "abc",
+        "reason" : "typeMismatch"
+      } ]
+    }
+  },
+  "DELETE /api/v1/carts/items/{skuId} | 기본" : {
+    "request" : "DELETE /api/v1/carts/items/999999999",
+    "status" : 200,
+    "text" : ""
+  },
+  "DELETE /api/v1/categories/{categoryId} | 경로 값 형식 오류" : {
+    "request" : "DELETE /api/v1/categories/abc",
+    "status" : 400,
+    "body" : {
+      "message" : "요청 값의 형식이 올바르지 않습니다.",
+      "code" : "C005",
+      "errors" : [ {
+        "field" : "categoryId",
+        "value" : "abc",
+        "reason" : "typeMismatch"
+      } ]
+    }
+  },
+  "DELETE /api/v1/categories/{categoryId} | 기본" : {
+    "request" : "DELETE /api/v1/categories/999999999",
+    "status" : 400,
+    "body" : {
+      "message" : "입력값이 올바르지 않습니다.",
+      "code" : "C001",
+      "errors" : [ ]
+    }
+  },
+  "DELETE /api/v1/chats/{room:[0-9a-fA-F-]{36}}/visibility | 경로 값 형식 오류" : {
+    "request" : "DELETE /api/v1/chats/abc/visibility",
+    "status" : 403,
+    "body" : {
+      "code" : 403,
+      "message" : "접근할 수 없습니다.",
+      "data" : null
+    }
+  },
+  "DELETE /api/v1/chats/{room:[0-9a-fA-F-]{36}}/visibility | 기본" : {
+    "request" : "DELETE /api/v1/chats/00000000-0000-0000-0000-000000000000/visibility",
+    "status" : 404,
+    "body" : {
+      "code" : 404,
+      "message" : "대화를 찾을 수 없습니다.",
+      "data" : null
+    }
+  },
+  "DELETE /api/v1/comments/{commentId} | 경로 값 형식 오류" : {
+    "request" : "DELETE /api/v1/comments/abc",
+    "status" : 400,
+    "body" : {
+      "code" : 400,
+      "message" : "요청 경로의 식별자 형식이 올바르지 않습니다.",
+      "data" : null
+    }
+  },
+  "DELETE /api/v1/comments/{commentId} | 기본" : {
+    "request" : "DELETE /api/v1/comments/999999999",
+    "status" : 404,
+    "body" : {
+      "code" : 404,
+      "message" : "댓글을 찾을 수 없습니다.",
+      "data" : null
+    }
+  },
+  "DELETE /api/v1/favorites/{animalId} | 경로 값 형식 오류" : {
+    "request" : "DELETE /api/v1/favorites/abc",
+    "status" : 400,
+    "body" : {
+      "code" : 400,
+      "message" : "요청 경로의 식별자 형식이 올바르지 않습니다.",
+      "data" : null
+    }
+  },
+  "DELETE /api/v1/favorites/{animalId} | 기본" : {
+    "request" : "DELETE /api/v1/favorites/999999999",
+    "status" : 404,
+    "body" : {
+      "code" : 404,
+      "message" : "찜 내역을 찾을 수 없습니다.",
+      "data" : null
+    }
+  },
+  "DELETE /api/v1/notes/blocks/{member} | 경로 값 형식 오류" : {
+    "request" : "DELETE /api/v1/notes/blocks/abc",
+    "status" : 400,
+    "body" : {
+      "message" : "요청 형식과 로그인 정보를 확인해 주세요."
+    }
+  },
+  "DELETE /api/v1/notes/blocks/{member} | 기본" : {
+    "request" : "DELETE /api/v1/notes/blocks/999999999",
+    "status" : 200,
+    "text" : ""
+  },
+  "DELETE /api/v1/notes/{id} | 경로 값 형식 오류" : {
+    "request" : "DELETE /api/v1/notes/abc",
+    "status" : 400,
+    "body" : {
+      "message" : "요청 형식과 로그인 정보를 확인해 주세요."
+    }
+  },
+  "DELETE /api/v1/notes/{id} | 기본" : {
+    "request" : "DELETE /api/v1/notes/00000000-0000-0000-0000-000000000000",
+    "status" : 404,
+    "body" : {
+      "message" : "쪽지를 찾을 수 없습니다."
+    }
+  },
+  "DELETE /api/v1/option-groups/values/{valueId} | 경로 값 형식 오류" : {
+    "request" : "DELETE /api/v1/option-groups/values/abc",
+    "status" : 400,
+    "body" : {
+      "message" : "요청 값의 형식이 올바르지 않습니다.",
+      "code" : "C005",
+      "errors" : [ {
+        "field" : "valueId",
+        "value" : "abc",
+        "reason" : "typeMismatch"
+      } ]
+    }
+  },
+  "DELETE /api/v1/option-groups/values/{valueId} | 기본" : {
+    "request" : "DELETE /api/v1/option-groups/values/999999999",
+    "status" : 400,
+    "body" : {
+      "message" : "입력값이 올바르지 않습니다.",
+      "code" : "C001",
+      "errors" : [ ]
+    }
+  },
+  "DELETE /api/v1/option-groups/{groupId} | 경로 값 형식 오류" : {
+    "request" : "DELETE /api/v1/option-groups/abc",
+    "status" : 400,
+    "body" : {
+      "message" : "요청 값의 형식이 올바르지 않습니다.",
+      "code" : "C005",
+      "errors" : [ {
+        "field" : "groupId",
+        "value" : "abc",
+        "reason" : "typeMismatch"
+      } ]
+    }
+  },
+  "DELETE /api/v1/option-groups/{groupId} | 기본" : {
+    "request" : "DELETE /api/v1/option-groups/999999999",
+    "status" : 400,
+    "body" : {
+      "message" : "입력값이 올바르지 않습니다.",
+      "code" : "C001",
+      "errors" : [ ]
+    }
+  },
+  "DELETE /api/v1/posts/{postId} | 경로 값 형식 오류" : {
+    "request" : "DELETE /api/v1/posts/abc",
+    "status" : 400,
+    "body" : {
+      "code" : 400,
+      "message" : "요청 경로의 식별자 형식이 올바르지 않습니다.",
+      "data" : null
+    }
+  },
+  "DELETE /api/v1/posts/{postId} | 기본" : {
+    "request" : "DELETE /api/v1/posts/999999999",
+    "status" : 404,
+    "body" : {
+      "code" : 404,
+      "message" : "게시글을 찾을 수 없습니다.",
+      "data" : null
+    }
+  },
+  "DELETE /api/v1/products/{productId} | 경로 값 형식 오류" : {
+    "request" : "DELETE /api/v1/products/abc",
+    "status" : 400,
+    "body" : {
+      "message" : "요청 값의 형식이 올바르지 않습니다.",
+      "code" : "C005",
+      "errors" : [ {
+        "field" : "productId",
+        "value" : "abc",
+        "reason" : "typeMismatch"
+      } ]
+    }
+  },
+  "DELETE /api/v1/products/{productId} | 기본" : {
+    "request" : "DELETE /api/v1/products/999999999",
+    "status" : 400,
+    "body" : {
+      "message" : "입력값이 올바르지 않습니다.",
+      "code" : "C001",
+      "errors" : [ ]
+    }
+  },
+  "DELETE /api/v1/reports/{reportId} | 경로 값 형식 오류" : {
+    "request" : "DELETE /api/v1/reports/abc",
+    "status" : 400,
+    "body" : {
+      "code" : 400,
+      "message" : "제보 검색의 종류·날짜·페이지 형식을 확인해 주세요.",
+      "data" : null
+    }
+  },
+  "DELETE /api/v1/reports/{reportId} | 기본" : {
+    "request" : "DELETE /api/v1/reports/999999999",
+    "status" : 404,
+    "body" : {
+      "code" : 404,
+      "message" : "요청을 처리하지 못했습니다.",
+      "data" : null
+    }
+  },
+  "DELETE /api/v1/shelters/{id} | 경로 값 형식 오류" : {
+    "request" : "DELETE /api/v1/shelters/abc",
+    "status" : 500,
+    "body" : {
+      "code" : 500,
+      "message" : "서버 내부 오류가 발생했습니다.",
+      "data" : null
+    }
+  },
+  "DELETE /api/v1/shelters/{id} | 기본" : {
+    "request" : "DELETE /api/v1/shelters/999999999",
+    "status" : 500,
+    "body" : {
+      "code" : 500,
+      "message" : "서버 내부 오류가 발생했습니다.",
+      "data" : null
+    }
+  },
+  "DELETE /api/v1/wishlists | 기본" : {
+    "request" : "DELETE /api/v1/wishlists",
+    "status" : 500,
+    "body" : {
+      "message" : "서버 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.",
+      "code" : "C004",
+      "errors" : [ ]
+    }
+  },
+  "DELETE /api/v1/wishlists | 쿼리 값 형식 오류" : {
+    "request" : "DELETE /api/v1/wishlists?skuId=abc",
+    "status" : 400,
+    "body" : {
+      "message" : "요청 값의 형식이 올바르지 않습니다.",
+      "code" : "C005",
+      "errors" : [ {
+        "field" : "skuId",
+        "value" : "abc",
+        "reason" : "typeMismatch"
+      } ]
+    }
+  },
+  "DELETE /api/v1/wishlists/{wishlistId} | 경로 값 형식 오류" : {
+    "request" : "DELETE /api/v1/wishlists/abc",
+    "status" : 400,
+    "body" : {
+      "message" : "요청 값의 형식이 올바르지 않습니다.",
+      "code" : "C005",
+      "errors" : [ {
+        "field" : "wishlistId",
+        "value" : "abc",
+        "reason" : "typeMismatch"
+      } ]
+    }
+  },
+  "DELETE /api/v1/wishlists/{wishlistId} | 기본" : {
+    "request" : "DELETE /api/v1/wishlists/999999999",
+    "status" : 204,
+    "text" : ""
+  },
+  "GET /api/v1/admin/orders | 기본" : {
+    "request" : "GET /api/v1/admin/orders",
+    "status" : 200,
+    "body" : {
+      "content" : [ ],
+      "pageable" : {
+        "pageNumber" : 0,
+        "pageSize" : 20,
+        "sort" : {
+          "sorted" : true,
+          "unsorted" : false,
+          "empty" : false
+        },
+        "offset" : 0,
+        "paged" : true,
+        "unpaged" : false
+      },
+      "last" : true,
+      "totalElements" : 0,
+      "totalPages" : 0,
+      "first" : true,
+      "numberOfElements" : 0,
+      "size" : 20,
+      "number" : 0,
+      "sort" : {
+        "sorted" : true,
+        "unsorted" : false,
+        "empty" : false
+      },
+      "empty" : true
+    }
+  },
+  "GET /api/v1/admin/orders | 쿼리 값 형식 오류" : {
+    "request" : "GET /api/v1/admin/orders?deliveryStatus=abc&status=abc&userId=abc",
+    "status" : 400,
+    "body" : {
+      "message" : "요청 값의 형식이 올바르지 않습니다.",
+      "code" : "C005",
+      "errors" : [ {
+        "field" : "status",
+        "value" : "abc",
+        "reason" : "typeMismatch"
+      } ]
+    }
+  },
+  "GET /api/v1/admin/orders/{orderId} | 경로 값 형식 오류" : {
+    "request" : "GET /api/v1/admin/orders/abc",
+    "status" : 400,
+    "body" : {
+      "message" : "요청 값의 형식이 올바르지 않습니다.",
+      "code" : "C005",
+      "errors" : [ {
+        "field" : "orderId",
+        "value" : "abc",
+        "reason" : "typeMismatch"
+      } ]
+    }
+  },
+  "GET /api/v1/admin/orders/{orderId} | 기본" : {
+    "request" : "GET /api/v1/admin/orders/999999999",
+    "status" : 404,
+    "body" : {
+      "message" : "주문을 찾을 수 없습니다.",
+      "code" : "O001",
+      "errors" : [ ]
+    }
+  },
+  "GET /api/v1/admin/posts | 기본" : {
+    "request" : "GET /api/v1/admin/posts",
+    "status" : 200,
+    "body" : {
+      "code" : 200,
+      "message" : "요청이 성공적으로 처리되었습니다.",
+      "data" : {
+        "content" : [ ],
+        "pageable" : {
+          "pageNumber" : 0,
+          "pageSize" : 20,
+          "sort" : {
+            "sorted" : true,
+            "unsorted" : false,
+            "empty" : false
+          },
+          "offset" : 0,
+          "paged" : true,
+          "unpaged" : false
+        },
+        "last" : true,
+        "totalElements" : 0,
+        "totalPages" : 0,
+        "first" : true,
+        "numberOfElements" : 0,
+        "size" : 20,
+        "number" : 0,
+        "sort" : {
+          "sorted" : true,
+          "unsorted" : false,
+          "empty" : false
+        },
+        "empty" : true
+      }
+    }
+  },
+  "GET /api/v1/admin/posts/stats/period | 기본" : {
+    "request" : "GET /api/v1/admin/posts/stats/period",
+    "status" : 400,
+    "body" : {
+      "code" : 400,
+      "message" : "필수 요청 파라미터 'startDate'(이)가 누락되었습니다.",
+      "data" : null
+    }
+  },
+  "GET /api/v1/admin/posts/stats/period | 쿼리 값 형식 오류" : {
+    "request" : "GET /api/v1/admin/posts/stats/period?endDate=abc&startDate=abc",
+    "status" : 400,
+    "text" : ""
+  },
+  "GET /api/v1/admin/posts/stats/today | 기본" : {
+    "request" : "GET /api/v1/admin/posts/stats/today",
+    "status" : 200,
+    "body" : {
+      "code" : 200,
+      "message" : "요청이 성공적으로 처리되었습니다.",
+      "data" : 0
+    }
+  },
+  "GET /api/v1/admin/posts/{postId} | 경로 값 형식 오류" : {
+    "request" : "GET /api/v1/admin/posts/abc",
+    "status" : 400,
+    "body" : {
+      "code" : 400,
+      "message" : "요청 경로의 식별자 형식이 올바르지 않습니다.",
+      "data" : null
+    }
+  },
+  "GET /api/v1/admin/posts/{postId} | 기본" : {
+    "request" : "GET /api/v1/admin/posts/999999999",
+    "status" : 404,
+    "body" : {
+      "code" : 404,
+      "message" : "게시글을 찾을 수 없습니다.",
+      "data" : null
+    }
+  },
+  "GET /api/v1/admin/stats/daily-animals | 기본" : {
+    "request" : "GET /api/v1/admin/stats/daily-animals",
+    "status" : 400,
+    "body" : {
+      "code" : 400,
+      "message" : "필수 요청 파라미터 'startDate'(이)가 누락되었습니다.",
+      "data" : null
+    }
+  },
+  "GET /api/v1/admin/stats/daily-animals | 쿼리 값 형식 오류" : {
+    "request" : "GET /api/v1/admin/stats/daily-animals?endDate=abc&startDate=abc",
+    "status" : 400,
+    "text" : ""
+  },
+  "GET /api/v1/admin/stats/intake-trend | 기본" : {
+    "request" : "GET /api/v1/admin/stats/intake-trend",
+    "status" : 400,
+    "body" : {
+      "code" : 400,
+      "message" : "필수 요청 파라미터 'startDate'(이)가 누락되었습니다.",
+      "data" : null
+    }
+  },
+  "GET /api/v1/admin/stats/intake-trend | 쿼리 값 형식 오류" : {
+    "request" : "GET /api/v1/admin/stats/intake-trend?endDate=abc&startDate=abc",
+    "status" : 400,
+    "text" : ""
+  },
+  "GET /api/v1/admin/users | 기본" : {
+    "request" : "GET /api/v1/admin/users",
+    "status" : 200,
+    "body" : {
+      "code" : 200,
+      "message" : "요청이 성공적으로 처리되었습니다.",
+      "data" : {
+        "content" : [ {
+          "userId" : 990001,
+          "email" : "contract-990001@fixture.invalid",
+          "name" : "Contract 990001",
+          "nickname" : "오류기록관리자",
+          "provider" : "GOOGLE",
+          "role" : "ROLE_ADMIN",
+          "createdAt" : "2025-01-01T01:02:03.123456"
+        } ],
+        "pageable" : {
+          "pageNumber" : 0,
+          "pageSize" : 20,
+          "sort" : {
+            "sorted" : true,
+            "unsorted" : false,
+            "empty" : false
+          },
+          "offset" : 0,
+          "paged" : true,
+          "unpaged" : false
+        },
+        "last" : true,
+        "totalElements" : 1,
+        "totalPages" : 1,
+        "first" : true,
+        "numberOfElements" : 1,
+        "size" : 20,
+        "number" : 0,
+        "sort" : {
+          "sorted" : true,
+          "unsorted" : false,
+          "empty" : false
+        },
+        "empty" : false
+      }
+    }
+  },
+  "GET /api/v1/admin/users/search | 기본" : {
+    "request" : "GET /api/v1/admin/users/search",
+    "status" : 200,
+    "body" : {
+      "code" : 200,
+      "message" : "요청이 성공적으로 처리되었습니다.",
+      "data" : {
+        "content" : [ {
+          "userId" : 990001,
+          "email" : "contract-990001@fixture.invalid",
+          "name" : "Contract 990001",
+          "nickname" : "오류기록관리자",
+          "provider" : "GOOGLE",
+          "role" : "ROLE_ADMIN",
+          "createdAt" : "2025-01-01T01:02:03.123456"
+        } ],
+        "pageable" : {
+          "pageNumber" : 0,
+          "pageSize" : 20,
+          "sort" : {
+            "sorted" : true,
+            "unsorted" : false,
+            "empty" : false
+          },
+          "offset" : 0,
+          "paged" : true,
+          "unpaged" : false
+        },
+        "last" : true,
+        "totalElements" : 1,
+        "totalPages" : 1,
+        "first" : true,
+        "numberOfElements" : 1,
+        "size" : 20,
+        "number" : 0,
+        "sort" : {
+          "sorted" : true,
+          "unsorted" : false,
+          "empty" : false
+        },
+        "empty" : false
+      }
+    }
+  },
+  "GET /api/v1/admin/users/search | 쿼리 값 형식 오류" : {
+    "request" : "GET /api/v1/admin/users/search?role=abc",
+    "status" : 400,
+    "body" : {
+      "code" : 400,
+      "message" : "요청 값의 형식이 올바르지 않습니다.",
+      "data" : null
+    }
+  },
+  "GET /api/v1/admin/users/shelter-applications | 기본" : {
+    "request" : "GET /api/v1/admin/users/shelter-applications",
+    "status" : 200,
+    "body" : {
+      "code" : 200,
+      "message" : "요청이 성공적으로 처리되었습니다.",
+      "data" : {
+        "content" : [ ],
+        "pageable" : {
+          "pageNumber" : 0,
+          "pageSize" : 20,
+          "sort" : {
+            "sorted" : true,
+            "unsorted" : false,
+            "empty" : false
+          },
+          "offset" : 0,
+          "paged" : true,
+          "unpaged" : false
+        },
+        "last" : true,
+        "totalElements" : 0,
+        "totalPages" : 0,
+        "first" : true,
+        "numberOfElements" : 0,
+        "size" : 20,
+        "number" : 0,
+        "sort" : {
+          "sorted" : true,
+          "unsorted" : false,
+          "empty" : false
+        },
+        "empty" : true
+      }
+    }
+  },
+  "GET /api/v1/admin/users/shelter-applications | 쿼리 값 형식 오류" : {
+    "request" : "GET /api/v1/admin/users/shelter-applications?page=abc&size=abc&status=abc",
+    "status" : 400,
+    "text" : ""
+  },
+  "GET /api/v1/admin/users/shelter-applications/stats | 기본" : {
+    "request" : "GET /api/v1/admin/users/shelter-applications/stats",
+    "status" : 400,
+    "body" : {
+      "code" : 400,
+      "message" : "필수 요청 파라미터 'startDate'(이)가 누락되었습니다.",
+      "data" : null
+    }
+  },
+  "GET /api/v1/admin/users/shelter-applications/stats | 쿼리 값 형식 오류" : {
+    "request" : "GET /api/v1/admin/users/shelter-applications/stats?endDate=abc&startDate=abc",
+    "status" : 400,
+    "text" : ""
+  },
+  "GET /api/v1/admin/users/shelter-applications/{id} | 경로 값 형식 오류" : {
+    "request" : "GET /api/v1/admin/users/shelter-applications/abc",
+    "status" : 400,
+    "text" : ""
+  },
+  "GET /api/v1/admin/users/shelter-applications/{id} | 기본" : {
+    "request" : "GET /api/v1/admin/users/shelter-applications/999999999",
+    "status" : 404,
+    "body" : {
+      "code" : 404,
+      "message" : "보호소 신청을 찾을 수 없습니다.",
+      "data" : null
+    }
+  },
+  "GET /api/v1/admin/users/shelters/{careRegNo}/members | 기본" : {
+    "request" : "GET /api/v1/admin/users/shelters/contract-missing/members",
+    "status" : 200,
+    "body" : {
+      "code" : 200,
+      "message" : "요청이 성공적으로 처리되었습니다.",
+      "data" : {
+        "content" : [ ],
+        "pageable" : {
+          "pageNumber" : 0,
+          "pageSize" : 20,
+          "sort" : {
+            "sorted" : true,
+            "unsorted" : false,
+            "empty" : false
+          },
+          "offset" : 0,
+          "paged" : true,
+          "unpaged" : false
+        },
+        "last" : true,
+        "totalElements" : 0,
+        "totalPages" : 0,
+        "first" : true,
+        "numberOfElements" : 0,
+        "size" : 20,
+        "number" : 0,
+        "sort" : {
+          "sorted" : true,
+          "unsorted" : false,
+          "empty" : false
+        },
+        "empty" : true
+      }
+    }
+  },
+  "GET /api/v1/admin/users/shelters/{careRegNo}/members | 쿼리 값 형식 오류" : {
+    "request" : "GET /api/v1/admin/users/shelters/contract-missing/members?page=abc&size=abc",
+    "status" : 500,
+    "body" : {
+      "code" : 500,
+      "message" : "서버 에러!",
+      "data" : null
+    }
+  },
+  "GET /api/v1/admin/users/stats/daily-signups | 기본" : {
+    "request" : "GET /api/v1/admin/users/stats/daily-signups",
+    "status" : 400,
+    "body" : {
+      "code" : 400,
+      "message" : "필수 요청 파라미터 'startDate'(이)가 누락되었습니다.",
+      "data" : null
+    }
+  },
+  "GET /api/v1/admin/users/stats/daily-signups | 쿼리 값 형식 오류" : {
+    "request" : "GET /api/v1/admin/users/stats/daily-signups?endDate=abc&startDate=abc",
+    "status" : 500,
+    "body" : {
+      "code" : 500,
+      "message" : "서버 에러!",
+      "data" : null
+    }
+  },
+  "GET /api/v1/admin/users/stats/signup-periods | 기본" : {
+    "request" : "GET /api/v1/admin/users/stats/signup-periods",
+    "status" : 200,
+    "body" : {
+      "code" : 200,
+      "message" : "요청이 성공적으로 처리되었습니다.",
+      "data" : {
+        "today" : [ {
+          "date" : "2026-11-30",
+          "count" : 0
+        } ],
+        "last7Days" : [ {
+          "date" : "2026-11-24",
+          "count" : 0
+        }, {
+          "date" : "2026-11-25",
+          "count" : 0
+        }, {
+          "date" : "2026-11-26",
+          "count" : 0
+        }, {
+          "date" : "2026-11-27",
+          "count" : 0
+        }, {
+          "date" : "2026-11-28",
+          "count" : 0
+        }, {
+          "date" : "2026-11-29",
+          "count" : 0
+        }, {
+          "date" : "2026-11-30",
+          "count" : 0
+        } ],
+        "last30Days" : [ {
+          "date" : "2026-11-01",
+          "count" : 0
+        }, {
+          "date" : "2026-11-02",
+          "count" : 0
+        }, {
+          "date" : "2026-11-03",
+          "count" : 0
+        }, {
+          "date" : "2026-11-04",
+          "count" : 0
+        }, {
+          "date" : "2026-11-05",
+          "count" : 0
+        }, {
+          "date" : "2026-11-06",
+          "count" : 0
+        }, {
+          "date" : "2026-11-07",
+          "count" : 0
+        }, {
+          "date" : "2026-11-08",
+          "count" : 0
+        }, {
+          "date" : "2026-11-09",
+          "count" : 0
+        }, {
+          "date" : "2026-11-10",
+          "count" : 0
+        }, {
+          "date" : "2026-11-11",
+          "count" : 0
+        }, {
+          "date" : "2026-11-12",
+          "count" : 0
+        }, {
+          "date" : "2026-11-13",
+          "count" : 0
+        }, {
+          "date" : "2026-11-14",
+          "count" : 0
+        }, {
+          "date" : "2026-11-15",
+          "count" : 0
+        }, {
+          "date" : "2026-11-16",
+          "count" : 0
+        }, {
+          "date" : "2026-11-17",
+          "count" : 0
+        }, {
+          "date" : "2026-11-18",
+          "count" : 0
+        }, {
+          "date" : "2026-11-19",
+          "count" : 0
+        }, {
+          "date" : "2026-11-20",
+          "count" : 0
+        }, {
+          "date" : "2026-11-21",
+          "count" : 0
+        }, {
+          "date" : "2026-11-22",
+          "count" : 0
+        }, {
+          "date" : "2026-11-23",
+          "count" : 0
+        }, {
+          "date" : "2026-11-24",
+          "count" : 0
+        }, {
+          "date" : "2026-11-25",
+          "count" : 0
+        }, {
+          "date" : "2026-11-26",
+          "count" : 0
+        }, {
+          "date" : "2026-11-27",
+          "count" : 0
+        }, {
+          "date" : "2026-11-28",
+          "count" : 0
+        }, {
+          "date" : "2026-11-29",
+          "count" : 0
+        }, {
+          "date" : "2026-11-30",
+          "count" : 0
+        } ],
+        "thisMonth" : [ {
+          "date" : "2026-11-01",
+          "count" : 0
+        }, {
+          "date" : "2026-11-02",
+          "count" : 0
+        }, {
+          "date" : "2026-11-03",
+          "count" : 0
+        }, {
+          "date" : "2026-11-04",
+          "count" : 0
+        }, {
+          "date" : "2026-11-05",
+          "count" : 0
+        }, {
+          "date" : "2026-11-06",
+          "count" : 0
+        }, {
+          "date" : "2026-11-07",
+          "count" : 0
+        }, {
+          "date" : "2026-11-08",
+          "count" : 0
+        }, {
+          "date" : "2026-11-09",
+          "count" : 0
+        }, {
+          "date" : "2026-11-10",
+          "count" : 0
+        }, {
+          "date" : "2026-11-11",
+          "count" : 0
+        }, {
+          "date" : "2026-11-12",
+          "count" : 0
+        }, {
+          "date" : "2026-11-13",
+          "count" : 0
+        }, {
+          "date" : "2026-11-14",
+          "count" : 0
+        }, {
+          "date" : "2026-11-15",
+          "count" : 0
+        }, {
+          "date" : "2026-11-16",
+          "count" : 0
+        }, {
+          "date" : "2026-11-17",
+          "count" : 0
+        }, {
+          "date" : "2026-11-18",
+          "count" : 0
+        }, {
+          "date" : "2026-11-19",
+          "count" : 0
+        }, {
+          "date" : "2026-11-20",
+          "count" : 0
+        }, {
+          "date" : "2026-11-21",
+          "count" : 0
+        }, {
+          "date" : "2026-11-22",
+          "count" : 0
+        }, {
+          "date" : "2026-11-23",
+          "count" : 0
+        }, {
+          "date" : "2026-11-24",
+          "count" : 0
+        }, {
+          "date" : "2026-11-25",
+          "count" : 0
+        }, {
+          "date" : "2026-11-26",
+          "count" : 0
+        }, {
+          "date" : "2026-11-27",
+          "count" : 0
+        }, {
+          "date" : "2026-11-28",
+          "count" : 0
+        }, {
+          "date" : "2026-11-29",
+          "count" : 0
+        }, {
+          "date" : "2026-11-30",
+          "count" : 0
+        } ]
+      }
+    }
+  },
+  "GET /api/v1/admin/users/stats/total-users | 기본" : {
+    "request" : "GET /api/v1/admin/users/stats/total-users",
+    "status" : 200,
+    "body" : {
+      "code" : 200,
+      "message" : "요청이 성공적으로 처리되었습니다.",
+      "data" : 1
+    }
+  },
+  "GET /api/v1/admin/users/{userId} | 경로 값 형식 오류" : {
+    "request" : "GET /api/v1/admin/users/abc",
+    "status" : 400,
+    "body" : {
+      "code" : 400,
+      "message" : "요청 경로의 식별자 형식이 올바르지 않습니다.",
+      "data" : null
+    }
+  },
+  "GET /api/v1/admin/users/{userId} | 기본" : {
+    "request" : "GET /api/v1/admin/users/999999999",
+    "status" : 400,
+    "body" : {
+      "code" : 400,
+      "message" : "존재하지 않는 회원입니다.",
+      "data" : null
+    }
+  },
+  "GET /api/v1/admin/videos | 기본" : {
+    "request" : "GET /api/v1/admin/videos",
+    "status" : 200,
+    "body" : {
+      "code" : 200,
+      "message" : "요청이 성공적으로 처리되었습니다.",
+      "data" : {
+        "revision" : 0,
+        "videos" : [ ]
+      }
+    }
+  },
+  "GET /api/v1/admin/visits/stats/period | 기본" : {
+    "request" : "GET /api/v1/admin/visits/stats/period",
+    "status" : 400,
+    "body" : {
+      "code" : 400,
+      "message" : "필수 요청 파라미터 'startDate'(이)가 누락되었습니다.",
+      "data" : null
+    }
+  },
+  "GET /api/v1/admin/visits/stats/period | 쿼리 값 형식 오류" : {
+    "request" : "GET /api/v1/admin/visits/stats/period?endDate=abc&startDate=abc",
+    "status" : 400,
+    "body" : {
+      "code" : 400,
+      "message" : "날짜 형식을 확인해 주세요.",
+      "data" : null
+    }
+  },
+  "GET /api/v1/animals | 기본" : {
+    "request" : "GET /api/v1/animals",
+    "status" : 200,
+    "body" : {
+      "content" : [ ],
+      "number" : 0,
+      "size" : 20,
+      "totalElements" : 0,
+      "totalPages" : 0,
+      "first" : true,
+      "last" : true
+    }
+  },
+  "GET /api/v1/animals | 쿼리 값 형식 오류" : {
+    "request" : "GET /api/v1/animals?ageGroup=abc&gender=abc&intakeFrom=abc&intakeTo=abc&maxAge=abc&minAge=abc&neuterStatus=abc&noticeEndWithinDays=abc&shelterId=abc&species=abc&status=abc",
+    "status" : 400,
+    "body" : {
+      "code" : 400,
+      "message" : "검색 조건 값이 올바르지 않습니다: species, gender, neuterStatus, status, minAge, maxAge, shelterId, intakeFrom, intakeTo, ageGroup, noticeEndWithinDays",
+      "data" : null
+    }
+  },
+  "GET /api/v1/animals/apms/{apmsDesertionNo} | 기본" : {
+    "request" : "GET /api/v1/animals/apms/contract-missing",
+    "status" : 404,
+    "body" : {
+      "code" : 404,
+      "message" : "동물을 찾을 수 없습니다",
+      "data" : null
+    }
+  },
+  "GET /api/v1/animals/expiring-soon | 기본" : {
+    "request" : "GET /api/v1/animals/expiring-soon",
+    "status" : 200,
+    "body" : {
+      "content" : [ ],
+      "number" : 0,
+      "size" : 20,
+      "totalElements" : 0,
+      "totalPages" : 0,
+      "first" : true,
+      "last" : true
+    }
+  },
+  "GET /api/v1/animals/stats/regional | 기본" : {
+    "request" : "GET /api/v1/animals/stats/regional",
+    "status" : 200,
+    "body" : [ ]
+  },
+  "GET /api/v1/animals/stats/regional | 쿼리 값 형식 오류" : {
+    "request" : "GET /api/v1/animals/stats/regional?endDate=abc&startDate=abc",
+    "status" : 500,
+    "body" : {
+      "code" : 500,
+      "message" : "서버 내부 오류가 발생했습니다.",
+      "data" : null
+    }
+  },
+  "GET /api/v1/animals/stats/status | 기본" : {
+    "request" : "GET /api/v1/animals/stats/status",
+    "status" : 200,
+    "body" : [ ]
+  },
+  "GET /api/v1/animals/stats/status | 쿼리 값 형식 오류" : {
+    "request" : "GET /api/v1/animals/stats/status?endDate=abc&startDate=abc",
+    "status" : 500,
+    "body" : {
+      "code" : 500,
+      "message" : "서버 내부 오류가 발생했습니다.",
+      "data" : null
+    }
+  },
+  "GET /api/v1/animals/stats/today | 기본" : {
+    "request" : "GET /api/v1/animals/stats/today",
+    "status" : 200,
+    "body" : {
+      "date" : "2026-11-30",
+      "rescuedToday" : 0,
+      "adoptedToday" : 0
+    }
+  },
+  "GET /api/v1/animals/{id} | 경로 값 형식 오류" : {
+    "request" : "GET /api/v1/animals/abc",
+    "status" : 403,
+    "body" : {
+      "code" : 403,
+      "message" : "접근할 수 없습니다.",
+      "data" : null
+    }
+  },
+  "GET /api/v1/animals/{id} | 기본" : {
+    "request" : "GET /api/v1/animals/999999999",
+    "status" : 404,
+    "body" : {
+      "code" : 404,
+      "message" : "동물을 찾을 수 없습니다",
+      "data" : null
+    }
+  },
+  "GET /api/v1/animals/{id}/similar | 경로 값 형식 오류" : {
+    "request" : "GET /api/v1/animals/abc/similar",
+    "status" : 403,
+    "body" : {
+      "code" : 403,
+      "message" : "접근할 수 없습니다.",
+      "data" : null
+    }
+  },
+  "GET /api/v1/animals/{id}/similar | 기본" : {
+    "request" : "GET /api/v1/animals/999999999/similar",
+    "status" : 404,
+    "body" : {
+      "code" : 404,
+      "message" : "동물을 찾을 수 없습니다",
+      "data" : null
+    }
+  },
+  "GET /api/v1/carts | 기본" : {
+    "request" : "GET /api/v1/carts",
+    "status" : 200,
+    "body" : [ ]
+  },
+  "GET /api/v1/categories | 기본" : {
+    "request" : "GET /api/v1/categories",
+    "status" : 200,
+    "body" : [ ]
+  },
+  "GET /api/v1/chats | 기본" : {
+    "request" : "GET /api/v1/chats",
+    "status" : 200,
+    "body" : {
+      "code" : 200,
+      "message" : "요청이 성공적으로 처리되었습니다.",
+      "data" : {
+        "content" : [ ],
+        "nextCursor" : null
+      }
+    }
+  },
+  "GET /api/v1/chats | 쿼리 값 형식 오류" : {
+    "request" : "GET /api/v1/chats?cursor=abc",
+    "status" : 400,
+    "body" : {
+      "code" : 400,
+      "message" : "요청 경로의 식별자 형식이 올바르지 않습니다.",
+      "data" : null
+    }
+  },
+  "GET /api/v1/chats/notifications | 기본" : {
+    "request" : "GET /api/v1/chats/notifications",
+    "status" : 200,
+    "body" : {
+      "code" : 200,
+      "message" : "요청이 성공적으로 처리되었습니다.",
+      "data" : {
+        "content" : [ ],
+        "nextCursor" : null,
+        "unreadCount" : 0
+      }
+    }
+  },
+  "GET /api/v1/chats/notifications | 쿼리 값 형식 오류" : {
+    "request" : "GET /api/v1/chats/notifications?cursor=abc",
+    "status" : 400,
+    "body" : {
+      "code" : 400,
+      "message" : "요청 경로의 식별자 형식이 올바르지 않습니다.",
+      "data" : null
+    }
+  },
+  "GET /api/v1/chats/with/{member} | 경로 값 형식 오류" : {
+    "request" : "GET /api/v1/chats/with/abc",
+    "status" : 400,
+    "body" : {
+      "code" : 400,
+      "message" : "요청 경로의 식별자 형식이 올바르지 않습니다.",
+      "data" : null
+    }
+  },
+  "GET /api/v1/chats/with/{member} | 기본" : {
+    "request" : "GET /api/v1/chats/with/999999999",
+    "status" : 200,
+    "body" : {
+      "code" : 200,
+      "message" : "요청이 성공적으로 처리되었습니다.",
+      "data" : {
+        "roomId" : null
+      }
+    }
+  },
+  "GET /api/v1/chats/{room:[0-9a-fA-F-]{36}} | 경로 값 형식 오류" : {
+    "request" : "GET /api/v1/chats/abc",
+    "status" : 403,
+    "body" : {
+      "code" : 403,
+      "message" : "접근할 수 없습니다.",
+      "data" : null
+    }
+  },
+  "GET /api/v1/chats/{room:[0-9a-fA-F-]{36}} | 기본" : {
+    "request" : "GET /api/v1/chats/00000000-0000-0000-0000-000000000000",
+    "status" : 404,
+    "body" : {
+      "code" : 404,
+      "message" : "대화를 찾을 수 없습니다.",
+      "data" : null
+    }
+  },
+  "GET /api/v1/chats/{room:[0-9a-fA-F-]{36}}/messages | 경로 값 형식 오류" : {
+    "request" : "GET /api/v1/chats/abc/messages",
+    "status" : 403,
+    "body" : {
+      "code" : 403,
+      "message" : "접근할 수 없습니다.",
+      "data" : null
+    }
+  },
+  "GET /api/v1/chats/{room:[0-9a-fA-F-]{36}}/messages | 기본" : {
+    "request" : "GET /api/v1/chats/00000000-0000-0000-0000-000000000000/messages",
+    "status" : 404,
+    "body" : {
+      "code" : 404,
+      "message" : "대화를 찾을 수 없습니다.",
+      "data" : null
+    }
+  },
+  "GET /api/v1/chats/{room:[0-9a-fA-F-]{36}}/messages | 쿼리 값 형식 오류" : {
+    "request" : "GET /api/v1/chats/00000000-0000-0000-0000-000000000000/messages?after=abc&before=abc",
+    "status" : 400,
+    "body" : {
+      "code" : 400,
+      "message" : "요청 경로의 식별자 형식이 올바르지 않습니다.",
+      "data" : null
+    }
+  },
+  "GET /api/v1/comments/posts/read/{postId} | 경로 값 형식 오류" : {
+    "request" : "GET /api/v1/comments/posts/read/abc",
+    "status" : 400,
+    "body" : {
+      "code" : 400,
+      "message" : "요청 경로의 식별자 형식이 올바르지 않습니다.",
+      "data" : null
+    }
+  },
+  "GET /api/v1/comments/posts/read/{postId} | 기본" : {
+    "request" : "GET /api/v1/comments/posts/read/999999999",
+    "status" : 200,
+    "body" : {
+      "code" : 200,
+      "message" : "요청이 성공적으로 처리되었습니다.",
+      "data" : [ ]
+    }
+  },
+  "GET /api/v1/favorites/{animalId}/check | 경로 값 형식 오류" : {
+    "request" : "GET /api/v1/favorites/abc/check",
+    "status" : 500,
+    "body" : {
+      "code" : 500,
+      "message" : "서버 에러!",
+      "data" : null
+    }
+  },
+  "GET /api/v1/favorites/{animalId}/check | 기본" : {
+    "request" : "GET /api/v1/favorites/999999999/check",
+    "status" : 200,
+    "body" : {
+      "code" : 200,
+      "message" : "요청이 성공적으로 처리되었습니다.",
+      "data" : false
+    }
+  },
+  "GET /api/v1/home/videos | 기본" : {
+    "request" : "GET /api/v1/home/videos",
+    "status" : 200,
+    "body" : {
+      "code" : 200,
+      "message" : "요청이 성공적으로 처리되었습니다.",
+      "data" : [ ]
+    }
+  },
+  "GET /api/v1/notes | 기본" : {
+    "request" : "GET /api/v1/notes",
+    "status" : 200,
+    "body" : {
+      "code" : 200,
+      "message" : "요청이 성공적으로 처리되었습니다.",
+      "data" : {
+        "content" : [ ],
+        "totalElements" : 0,
+        "totalPages" : 0,
+        "number" : 0,
+        "size" : 10
+      }
+    }
+  },
+  "GET /api/v1/notes | 쿼리 값 형식 오류" : {
+    "request" : "GET /api/v1/notes?favorites=abc&page=abc",
+    "status" : 400,
+    "body" : {
+      "message" : "요청 형식과 로그인 정보를 확인해 주세요."
+    }
+  },
+  "GET /api/v1/notes/blocks | 기본" : {
+    "request" : "GET /api/v1/notes/blocks",
+    "status" : 200,
+    "body" : {
+      "code" : 200,
+      "message" : "요청이 성공적으로 처리되었습니다.",
+      "data" : {
+        "content" : [ ],
+        "totalElements" : 0,
+        "totalPages" : 0,
+        "number" : 0
+      }
+    }
+  },
+  "GET /api/v1/notes/blocks | 쿼리 값 형식 오류" : {
+    "request" : "GET /api/v1/notes/blocks?page=abc",
+    "status" : 400,
+    "body" : {
+      "message" : "요청 형식과 로그인 정보를 확인해 주세요."
+    }
+  },
+  "GET /api/v1/notes/blocks/status | 기본" : {
+    "request" : "GET /api/v1/notes/blocks/status",
+    "status" : 400,
+    "body" : {
+      "code" : 400,
+      "message" : "필수 요청 파라미터 'memberIds'(이)가 누락되었습니다.",
+      "data" : null
+    }
+  },
+  "GET /api/v1/notes/blocks/status | 쿼리 값 형식 오류" : {
+    "request" : "GET /api/v1/notes/blocks/status?memberIds=abc",
+    "status" : 400,
+    "body" : {
+      "message" : "요청 형식과 로그인 정보를 확인해 주세요."
+    }
+  },
+  "GET /api/v1/notes/notifications | 기본" : {
+    "request" : "GET /api/v1/notes/notifications",
+    "status" : 200,
+    "body" : {
+      "code" : 200,
+      "message" : "요청이 성공적으로 처리되었습니다.",
+      "data" : {
+        "content" : [ ],
+        "nextCursor" : null,
+        "unreadCount" : 0
+      }
+    }
+  },
+  "GET /api/v1/notes/notifications | 쿼리 값 형식 오류" : {
+    "request" : "GET /api/v1/notes/notifications?cursor=abc",
+    "status" : 400,
+    "body" : {
+      "message" : "요청 형식과 로그인 정보를 확인해 주세요."
+    }
+  },
+  "GET /api/v1/notes/recipients/{member} | 경로 값 형식 오류" : {
+    "request" : "GET /api/v1/notes/recipients/abc",
+    "status" : 400,
+    "body" : {
+      "message" : "요청 형식과 로그인 정보를 확인해 주세요."
+    }
+  },
+  "GET /api/v1/notes/recipients/{member} | 기본" : {
+    "request" : "GET /api/v1/notes/recipients/999999999",
+    "status" : 403,
+    "body" : {
+      "message" : "이용할 수 없는 회원입니다."
+    }
+  },
+  "GET /api/v1/notes/{id} | 경로 값 형식 오류" : {
+    "request" : "GET /api/v1/notes/abc",
+    "status" : 400,
+    "body" : {
+      "message" : "요청 형식과 로그인 정보를 확인해 주세요."
+    }
+  },
+  "GET /api/v1/notes/{id} | 기본" : {
+    "request" : "GET /api/v1/notes/00000000-0000-0000-0000-000000000000",
+    "status" : 404,
+    "body" : {
+      "message" : "쪽지를 찾을 수 없습니다."
+    }
+  },
+  "GET /api/v1/option-groups | 기본" : {
+    "request" : "GET /api/v1/option-groups",
+    "status" : 200,
+    "body" : [ ]
+  },
+  "GET /api/v1/option-groups/{groupId} | 경로 값 형식 오류" : {
+    "request" : "GET /api/v1/option-groups/abc",
+    "status" : 400,
+    "body" : {
+      "message" : "요청 값의 형식이 올바르지 않습니다.",
+      "code" : "C005",
+      "errors" : [ {
+        "field" : "groupId",
+        "value" : "abc",
+        "reason" : "typeMismatch"
+      } ]
+    }
+  },
+  "GET /api/v1/option-groups/{groupId} | 기본" : {
+    "request" : "GET /api/v1/option-groups/999999999",
+    "status" : 400,
+    "body" : {
+      "message" : "입력값이 올바르지 않습니다.",
+      "code" : "C001",
+      "errors" : [ ]
+    }
+  },
+  "GET /api/v1/orders | 기본" : {
+    "request" : "GET /api/v1/orders",
+    "status" : 200,
+    "body" : {
+      "content" : [ ],
+      "pageable" : {
+        "pageNumber" : 0,
+        "pageSize" : 10,
+        "sort" : {
+          "sorted" : false,
+          "unsorted" : true,
+          "empty" : true
+        },
+        "offset" : 0,
+        "paged" : true,
+        "unpaged" : false
+      },
+      "last" : true,
+      "totalElements" : 0,
+      "totalPages" : 0,
+      "first" : true,
+      "numberOfElements" : 0,
+      "size" : 10,
+      "number" : 0,
+      "sort" : {
+        "sorted" : false,
+        "unsorted" : true,
+        "empty" : true
+      },
+      "empty" : true
+    }
+  },
+  "GET /api/v1/orders | 쿼리 값 형식 오류" : {
+    "request" : "GET /api/v1/orders?status=abc",
+    "status" : 400,
+    "body" : {
+      "message" : "요청 값의 형식이 올바르지 않습니다.",
+      "code" : "C005",
+      "errors" : [ {
+        "field" : "status",
+        "value" : "abc",
+        "reason" : "typeMismatch"
+      } ]
+    }
+  },
+  "GET /api/v1/orders/{orderId} | 경로 값 형식 오류" : {
+    "request" : "GET /api/v1/orders/abc",
+    "status" : 400,
+    "body" : {
+      "message" : "요청 값의 형식이 올바르지 않습니다.",
+      "code" : "C005",
+      "errors" : [ {
+        "field" : "orderId",
+        "value" : "abc",
+        "reason" : "typeMismatch"
+      } ]
+    }
+  },
+  "GET /api/v1/orders/{orderId} | 기본" : {
+    "request" : "GET /api/v1/orders/999999999",
+    "status" : 400,
+    "body" : {
+      "message" : "입력값이 올바르지 않습니다.",
+      "code" : "C001",
+      "errors" : [ ]
+    }
+  },
+  "GET /api/v1/places | 기본" : {
+    "request" : "GET /api/v1/places",
+    "status" : 400,
+    "body" : {
+      "code" : "PET_TRAVEL_INVALID_REQUEST"
+    }
+  },
+  "GET /api/v1/places | 쿼리 값 형식 오류" : {
+    "request" : "GET /api/v1/places?page=abc",
+    "status" : 400,
+    "body" : {
+      "code" : "PET_TRAVEL_INVALID_REQUEST"
+    }
+  },
+  "GET /api/v1/places/regions | 기본" : {
+    "request" : "GET /api/v1/places/regions",
+    "status" : 200,
+    "body" : {
+      "items" : [ ],
+      "fetchedAt" : null,
+      "availability" : "PREPARING"
+    }
+  },
+  "GET /api/v1/places/{contentId} | 기본" : {
+    "request" : "GET /api/v1/places/contract-missing",
+    "status" : 400,
+    "body" : {
+      "code" : "PET_TRAVEL_INVALID_REQUEST"
+    }
+  },
+  "GET /api/v1/posts/read | 기본" : {
+    "request" : "GET /api/v1/posts/read",
+    "status" : 200,
+    "body" : {
+      "code" : 200,
+      "message" : "요청이 성공적으로 처리되었습니다.",
+      "data" : [ ]
+    }
+  },
+  "GET /api/v1/posts/read/{postId} | 경로 값 형식 오류" : {
+    "request" : "GET /api/v1/posts/read/abc",
+    "status" : 400,
+    "body" : {
+      "code" : 400,
+      "message" : "요청 경로의 식별자 형식이 올바르지 않습니다.",
+      "data" : null
+    }
+  },
+  "GET /api/v1/posts/read/{postId} | 기본" : {
+    "request" : "GET /api/v1/posts/read/999999999",
+    "status" : 404,
+    "body" : {
+      "code" : 404,
+      "message" : "게시글을 찾을 수 없습니다.",
+      "data" : null
+    }
+  },
+  "GET /api/v1/posts/search | 기본" : {
+    "request" : "GET /api/v1/posts/search",
+    "status" : 400,
+    "body" : {
+      "code" : 400,
+      "message" : "필수 요청 파라미터 'keyword'(이)가 누락되었습니다.",
+      "data" : null
+    }
+  },
+  "GET /api/v1/products | 기본" : {
+    "request" : "GET /api/v1/products",
+    "status" : 200,
+    "body" : {
+      "items" : [ ],
+      "totalCount" : 0,
+      "currentPage" : 0,
+      "totalPages" : 0,
+      "hasNext" : false
+    }
+  },
+  "GET /api/v1/products | 쿼리 값 형식 오류" : {
+    "request" : "GET /api/v1/products?categoryId=abc&inStockOnly=abc&maxPrice=abc&minPrice=abc&page=abc&size=abc",
+    "status" : 400,
+    "body" : {
+      "message" : "요청 값의 형식이 올바르지 않습니다.",
+      "code" : "C005",
+      "errors" : [ {
+        "field" : "minPrice",
+        "value" : "abc",
+        "reason" : "typeMismatch"
+      } ]
+    }
+  },
+  "GET /api/v1/products/{productId} | 경로 값 형식 오류" : {
+    "request" : "GET /api/v1/products/abc",
+    "status" : 400,
+    "body" : {
+      "message" : "요청 값의 형식이 올바르지 않습니다.",
+      "code" : "C005",
+      "errors" : [ {
+        "field" : "productId",
+        "value" : "abc",
+        "reason" : "typeMismatch"
+      } ]
+    }
+  },
+  "GET /api/v1/products/{productId} | 기본" : {
+    "request" : "GET /api/v1/products/999999999",
+    "status" : 400,
+    "body" : {
+      "message" : "입력값이 올바르지 않습니다.",
+      "code" : "C001",
+      "errors" : [ ]
+    }
+  },
+  "GET /api/v1/reports | 기본" : {
+    "request" : "GET /api/v1/reports",
+    "status" : 200,
+    "body" : {
+      "code" : 200,
+      "message" : "요청이 성공적으로 처리되었습니다.",
+      "data" : {
+        "content" : [ ],
+        "pageable" : {
+          "pageNumber" : 0,
+          "pageSize" : 12,
+          "sort" : {
+            "sorted" : true,
+            "unsorted" : false,
+            "empty" : false
+          },
+          "offset" : 0,
+          "paged" : true,
+          "unpaged" : false
+        },
+        "last" : true,
+        "totalElements" : 0,
+        "totalPages" : 0,
+        "first" : true,
+        "numberOfElements" : 0,
+        "size" : 12,
+        "number" : 0,
+        "sort" : {
+          "sorted" : true,
+          "unsorted" : false,
+          "empty" : false
+        },
+        "empty" : true
+      }
+    }
+  },
+  "GET /api/v1/reports | 쿼리 값 형식 오류" : {
+    "request" : "GET /api/v1/reports?animalType=abc&from=abc&kind=abc&page=abc&size=abc&to=abc",
+    "status" : 400,
+    "body" : {
+      "code" : 400,
+      "message" : "제보 검색의 종류·날짜·페이지 형식을 확인해 주세요.",
+      "data" : null
+    }
+  },
+  "GET /api/v1/reports/{reportId} | 경로 값 형식 오류" : {
+    "request" : "GET /api/v1/reports/abc",
+    "status" : 400,
+    "body" : {
+      "code" : 400,
+      "message" : "제보 검색의 종류·날짜·페이지 형식을 확인해 주세요.",
+      "data" : null
+    }
+  },
+  "GET /api/v1/reports/{reportId} | 기본" : {
+    "request" : "GET /api/v1/reports/999999999",
+    "status" : 404,
+    "body" : {
+      "code" : 404,
+      "message" : "요청을 처리하지 못했습니다.",
+      "data" : null
+    }
+  },
+  "GET /api/v1/shelters | 기본" : {
+    "request" : "GET /api/v1/shelters",
+    "status" : 200,
+    "body" : {
+      "content" : [ ],
+      "pageable" : {
+        "pageNumber" : 0,
+        "pageSize" : 20,
+        "sort" : {
+          "sorted" : true,
+          "unsorted" : false,
+          "empty" : false
+        },
+        "offset" : 0,
+        "paged" : true,
+        "unpaged" : false
+      },
+      "last" : true,
+      "totalElements" : 0,
+      "totalPages" : 0,
+      "first" : true,
+      "numberOfElements" : 0,
+      "size" : 20,
+      "number" : 0,
+      "sort" : {
+        "sorted" : true,
+        "unsorted" : false,
+        "empty" : false
+      },
+      "empty" : true
+    }
+  },
+  "GET /api/v1/shelters/by-care-reg-no/{careRegNo} | 기본" : {
+    "request" : "GET /api/v1/shelters/by-care-reg-no/contract-missing",
+    "status" : 404,
+    "body" : {
+      "code" : 404,
+      "message" : "보호소를 찾을 수 없습니다",
+      "data" : null
+    }
+  },
+  "GET /api/v1/shelters/count | 기본" : {
+    "request" : "GET /api/v1/shelters/count",
+    "status" : 200,
+    "text" : "0"
+  },
+  "GET /api/v1/shelters/discovery | 기본" : {
+    "request" : "GET /api/v1/shelters/discovery",
+    "status" : 200,
+    "body" : {
+      "content" : [ ],
+      "pageable" : {
+        "pageNumber" : 0,
+        "pageSize" : 12,
+        "sort" : {
+          "sorted" : false,
+          "unsorted" : true,
+          "empty" : true
+        },
+        "offset" : 0,
+        "paged" : true,
+        "unpaged" : false
+      },
+      "last" : true,
+      "totalElements" : 0,
+      "totalPages" : 0,
+      "first" : true,
+      "numberOfElements" : 0,
+      "size" : 12,
+      "number" : 0,
+      "sort" : {
+        "sorted" : false,
+        "unsorted" : true,
+        "empty" : true
+      },
+      "empty" : true
+    }
+  },
+  "GET /api/v1/shelters/discovery | 쿼리 값 형식 오류" : {
+    "request" : "GET /api/v1/shelters/discovery?intakeFrom=abc&intakeTo=abc&page=abc&size=abc",
+    "status" : 400,
+    "text" : ""
+  },
+  "GET /api/v1/shelters/{id} | 경로 값 형식 오류" : {
+    "request" : "GET /api/v1/shelters/abc",
+    "status" : 403,
+    "body" : {
+      "code" : 403,
+      "message" : "접근할 수 없습니다.",
+      "data" : null
+    }
+  },
+  "GET /api/v1/shelters/{id} | 기본" : {
+    "request" : "GET /api/v1/shelters/999999999",
+    "status" : 404,
+    "body" : {
+      "code" : 404,
+      "message" : "보호소를 찾을 수 없습니다",
+      "data" : null
+    }
+  },
+  "GET /api/v1/shelters/{id}/observations | 경로 값 형식 오류" : {
+    "request" : "GET /api/v1/shelters/abc/observations",
+    "status" : 403,
+    "body" : {
+      "code" : 403,
+      "message" : "접근할 수 없습니다.",
+      "data" : null
+    }
+  },
+  "GET /api/v1/shelters/{id}/observations | 기본" : {
+    "request" : "GET /api/v1/shelters/999999999/observations",
+    "status" : 400,
+    "body" : {
+      "code" : 400,
+      "message" : "필수 요청 파라미터 'from'(이)가 누락되었습니다.",
+      "data" : null
+    }
+  },
+  "GET /api/v1/shelters/{id}/observations | 쿼리 값 형식 오류" : {
+    "request" : "GET /api/v1/shelters/999999999/observations?from=abc&to=abc",
+    "status" : 400,
+    "text" : ""
+  },
+  "GET /api/v1/users/me | 기본" : {
+    "request" : "GET /api/v1/users/me",
+    "status" : 200,
+    "body" : {
+      "code" : 200,
+      "message" : "요청이 성공적으로 처리되었습니다.",
+      "data" : {
+        "userId" : 990001,
+        "email" : "contract-990001@fixture.invalid",
+        "name" : "Contract 990001",
+        "nickname" : "오류기록관리자",
+        "provider" : "GOOGLE",
+        "role" : "ROLE_ADMIN",
+        "createdAt" : "2025-01-01T01:02:03.123456"
+      }
+    }
+  },
+  "GET /api/v1/users/me/cart | 기본" : {
+    "request" : "GET /api/v1/users/me/cart",
+    "status" : 204,
+    "text" : ""
+  },
+  "GET /api/v1/users/me/favorite-animal-notifications | 기본" : {
+    "request" : "GET /api/v1/users/me/favorite-animal-notifications",
+    "status" : 200,
+    "body" : {
+      "code" : 200,
+      "message" : "요청이 성공적으로 처리되었습니다.",
+      "data" : {
+        "content" : [ ]
+      }
+    }
+  },
+  "GET /api/v1/users/me/favorite-animals | 기본" : {
+    "request" : "GET /api/v1/users/me/favorite-animals",
+    "status" : 200,
+    "body" : {
+      "code" : 200,
+      "message" : "요청이 성공적으로 처리되었습니다.",
+      "data" : {
+        "userId" : 990001,
+        "totalCount" : 0,
+        "favorites" : [ ]
+      }
+    }
+  },
+  "GET /api/v1/users/me/orders | 기본" : {
+    "request" : "GET /api/v1/users/me/orders",
+    "status" : 200,
+    "body" : {
+      "code" : 200,
+      "message" : "요청이 성공적으로 처리되었습니다.",
+      "data" : {
+        "content" : [ ],
+        "pageable" : {
+          "pageNumber" : 0,
+          "pageSize" : 20,
+          "sort" : {
+            "sorted" : true,
+            "unsorted" : false,
+            "empty" : false
+          },
+          "offset" : 0,
+          "paged" : true,
+          "unpaged" : false
+        },
+        "last" : true,
+        "totalElements" : 0,
+        "totalPages" : 0,
+        "first" : true,
+        "numberOfElements" : 0,
+        "size" : 20,
+        "number" : 0,
+        "sort" : {
+          "sorted" : true,
+          "unsorted" : false,
+          "empty" : false
+        },
+        "empty" : true
+      }
+    }
+  },
+  "GET /api/v1/users/me/registered-animals | 기본" : {
+    "request" : "GET /api/v1/users/me/registered-animals",
+    "status" : 403,
+    "body" : {
+      "code" : 403,
+      "message" : "보호소 회원만 등록한 동물을 조회할 수 있습니다.",
+      "data" : null
+    }
+  },
+  "GET /api/v1/users/me/shelter-applications | 기본" : {
+    "request" : "GET /api/v1/users/me/shelter-applications",
+    "status" : 200,
+    "body" : {
+      "code" : 200,
+      "message" : "요청이 성공적으로 처리되었습니다.",
+      "data" : {
+        "content" : [ ],
+        "pageable" : {
+          "pageNumber" : 0,
+          "pageSize" : 20,
+          "sort" : {
+            "sorted" : true,
+            "unsorted" : false,
+            "empty" : false
+          },
+          "offset" : 0,
+          "paged" : true,
+          "unpaged" : false
+        },
+        "last" : true,
+        "totalElements" : 0,
+        "totalPages" : 0,
+        "first" : true,
+        "numberOfElements" : 0,
+        "size" : 20,
+        "number" : 0,
+        "sort" : {
+          "sorted" : true,
+          "unsorted" : false,
+          "empty" : false
+        },
+        "empty" : true
+      }
+    }
+  },
+  "GET /api/v1/users/me/shelter-applications | 쿼리 값 형식 오류" : {
+    "request" : "GET /api/v1/users/me/shelter-applications?page=abc&size=abc",
+    "status" : 500,
+    "body" : {
+      "code" : 500,
+      "message" : "서버 에러!",
+      "data" : null
+    }
+  },
+  "GET /api/v1/users/me/wishlists | 기본" : {
+    "request" : "GET /api/v1/users/me/wishlists",
+    "status" : 200,
+    "body" : {
+      "code" : 200,
+      "message" : "요청이 성공적으로 처리되었습니다.",
+      "data" : {
+        "content" : [ ],
+        "pageable" : {
+          "pageNumber" : 0,
+          "pageSize" : 20,
+          "sort" : {
+            "sorted" : true,
+            "unsorted" : false,
+            "empty" : false
+          },
+          "offset" : 0,
+          "paged" : true,
+          "unpaged" : false
+        },
+        "last" : true,
+        "totalElements" : 0,
+        "totalPages" : 0,
+        "first" : true,
+        "numberOfElements" : 0,
+        "size" : 20,
+        "number" : 0,
+        "sort" : {
+          "sorted" : true,
+          "unsorted" : false,
+          "empty" : false
+        },
+        "empty" : true
+      }
+    }
+  },
+  "GET /api/v1/visits/today | 기본" : {
+    "request" : "GET /api/v1/visits/today",
+    "status" : 200,
+    "body" : {
+      "code" : 200,
+      "message" : "요청이 성공적으로 처리되었습니다.",
+      "data" : {
+        "date" : "2026-11-30",
+        "count" : 0
+      }
+    }
+  },
+  "PATCH /api/v1/admin/orders/{orderId}/delivery-status | 경로 값 형식 오류" : {
+    "request" : "PATCH /api/v1/admin/orders/abc/delivery-status",
+    "status" : 400,
+    "body" : {
+      "message" : "요청 값의 형식이 올바르지 않습니다.",
+      "code" : "C005",
+      "errors" : [ {
+        "field" : "orderId",
+        "value" : "abc",
+        "reason" : "typeMismatch"
+      } ]
+    }
+  },
+  "PATCH /api/v1/admin/orders/{orderId}/delivery-status | 기본" : {
+    "request" : "PATCH /api/v1/admin/orders/999999999/delivery-status",
+    "status" : 500,
+    "body" : {
+      "message" : "서버 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.",
+      "code" : "C004",
+      "errors" : [ ]
+    }
+  },
+  "PATCH /api/v1/admin/orders/{orderId}/delivery-status | 본문 깨짐" : {
+    "request" : "PATCH /api/v1/admin/orders/999999999/delivery-status body={",
+    "status" : 500,
+    "body" : {
+      "message" : "서버 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.",
+      "code" : "C004",
+      "errors" : [ ]
+    }
+  },
+  "PATCH /api/v1/admin/orders/{orderId}/status | 경로 값 형식 오류" : {
+    "request" : "PATCH /api/v1/admin/orders/abc/status",
+    "status" : 400,
+    "body" : {
+      "message" : "요청 값의 형식이 올바르지 않습니다.",
+      "code" : "C005",
+      "errors" : [ {
+        "field" : "orderId",
+        "value" : "abc",
+        "reason" : "typeMismatch"
+      } ]
+    }
+  },
+  "PATCH /api/v1/admin/orders/{orderId}/status | 기본" : {
+    "request" : "PATCH /api/v1/admin/orders/999999999/status",
+    "status" : 500,
+    "body" : {
+      "message" : "서버 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.",
+      "code" : "C004",
+      "errors" : [ ]
+    }
+  },
+  "PATCH /api/v1/admin/orders/{orderId}/status | 본문 깨짐" : {
+    "request" : "PATCH /api/v1/admin/orders/999999999/status body={",
+    "status" : 500,
+    "body" : {
+      "message" : "서버 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.",
+      "code" : "C004",
+      "errors" : [ ]
+    }
+  },
+  "PATCH /api/v1/animals/{id}/description | 경로 값 형식 오류" : {
+    "request" : "PATCH /api/v1/animals/abc/description",
+    "status" : 500,
+    "body" : {
+      "code" : 500,
+      "message" : "서버 내부 오류가 발생했습니다.",
+      "data" : null
+    }
+  },
+  "PATCH /api/v1/animals/{id}/description | 기본" : {
+    "request" : "PATCH /api/v1/animals/999999999/description",
+    "status" : 400,
+    "body" : {
+      "code" : 400,
+      "message" : "잘못된 요청 형식입니다.",
+      "data" : null
+    }
+  },
+  "PATCH /api/v1/animals/{id}/description | 본문 깨짐" : {
+    "request" : "PATCH /api/v1/animals/999999999/description body={",
+    "status" : 400,
+    "body" : {
+      "code" : 400,
+      "message" : "잘못된 요청 형식입니다.",
+      "data" : null
+    }
+  },
+  "PATCH /api/v1/animals/{id}/status | 경로 값 형식 오류" : {
+    "request" : "PATCH /api/v1/animals/abc/status",
+    "status" : 500,
+    "body" : {
+      "code" : 500,
+      "message" : "서버 내부 오류가 발생했습니다.",
+      "data" : null
+    }
+  },
+  "PATCH /api/v1/animals/{id}/status | 기본" : {
+    "request" : "PATCH /api/v1/animals/999999999/status",
+    "status" : 400,
+    "body" : {
+      "code" : 400,
+      "message" : "잘못된 요청 형식입니다.",
+      "data" : null
+    }
+  },
+  "PATCH /api/v1/animals/{id}/status | 본문 깨짐" : {
+    "request" : "PATCH /api/v1/animals/999999999/status body={",
+    "status" : 400,
+    "body" : {
+      "code" : 400,
+      "message" : "잘못된 요청 형식입니다.",
+      "data" : null
+    }
+  },
+  "PATCH /api/v1/carts/items/{skuId} | 경로 값 형식 오류" : {
+    "request" : "PATCH /api/v1/carts/items/abc",
+    "status" : 400,
+    "body" : {
+      "message" : "요청 값의 형식이 올바르지 않습니다.",
+      "code" : "C005",
+      "errors" : [ {
+        "field" : "skuId",
+        "value" : "abc",
+        "reason" : "typeMismatch"
+      } ]
+    }
+  },
+  "PATCH /api/v1/carts/items/{skuId} | 기본" : {
+    "request" : "PATCH /api/v1/carts/items/999999999",
+    "status" : 400,
+    "body" : {
+      "message" : "입력값이 올바르지 않습니다.",
+      "code" : "C001",
+      "errors" : [ ]
+    }
+  },
+  "PATCH /api/v1/carts/items/{skuId} | 쿼리 값 형식 오류" : {
+    "request" : "PATCH /api/v1/carts/items/999999999?quantity=abc",
+    "status" : 400,
+    "body" : {
+      "message" : "요청 값의 형식이 올바르지 않습니다.",
+      "code" : "C005",
+      "errors" : [ {
+        "field" : "quantity",
+        "value" : "abc",
+        "reason" : "typeMismatch"
+      } ]
+    }
+  },
+  "PATCH /api/v1/products/{productId} | 경로 값 형식 오류" : {
+    "request" : "PATCH /api/v1/products/abc",
+    "status" : 400,
+    "body" : {
+      "message" : "요청 값의 형식이 올바르지 않습니다.",
+      "code" : "C005",
+      "errors" : [ {
+        "field" : "productId",
+        "value" : "abc",
+        "reason" : "typeMismatch"
+      } ]
+    }
+  },
+  "PATCH /api/v1/products/{productId} | 기본" : {
+    "request" : "PATCH /api/v1/products/999999999",
+    "status" : 500,
+    "body" : {
+      "message" : "서버 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.",
+      "code" : "C004",
+      "errors" : [ ]
+    }
+  },
+  "PATCH /api/v1/products/{productId} | 본문 깨짐" : {
+    "request" : "PATCH /api/v1/products/999999999 body={",
+    "status" : 500,
+    "body" : {
+      "message" : "서버 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.",
+      "code" : "C004",
+      "errors" : [ ]
+    }
+  },
+  "POST /api/v1/admin/users/shelter-applications/{id}/approve | 경로 값 형식 오류" : {
+    "request" : "POST /api/v1/admin/users/shelter-applications/abc/approve",
+    "status" : 400,
+    "text" : ""
+  },
+  "POST /api/v1/admin/users/shelter-applications/{id}/approve | 기본" : {
+    "request" : "POST /api/v1/admin/users/shelter-applications/999999999/approve",
+    "status" : 400,
+    "body" : {
+      "code" : 400,
+      "message" : "요청 본문 형식이 올바르지 않습니다.",
+      "data" : null
+    }
+  },
+  "POST /api/v1/admin/users/shelter-applications/{id}/approve | 본문 깨짐" : {
+    "request" : "POST /api/v1/admin/users/shelter-applications/999999999/approve body={",
+    "status" : 400,
+    "body" : {
+      "code" : 400,
+      "message" : "요청 본문 형식이 올바르지 않습니다.",
+      "data" : null
+    }
+  },
+  "POST /api/v1/admin/users/shelter-applications/{id}/reject | 경로 값 형식 오류" : {
+    "request" : "POST /api/v1/admin/users/shelter-applications/abc/reject",
+    "status" : 400,
+    "text" : ""
+  },
+  "POST /api/v1/admin/users/shelter-applications/{id}/reject | 기본" : {
+    "request" : "POST /api/v1/admin/users/shelter-applications/999999999/reject",
+    "status" : 400,
+    "body" : {
+      "code" : 400,
+      "message" : "요청 본문 형식이 올바르지 않습니다.",
+      "data" : null
+    }
+  },
+  "POST /api/v1/admin/users/shelter-applications/{id}/reject | 본문 깨짐" : {
+    "request" : "POST /api/v1/admin/users/shelter-applications/999999999/reject body={",
+    "status" : 400,
+    "body" : {
+      "code" : 400,
+      "message" : "요청 본문 형식이 올바르지 않습니다.",
+      "data" : null
+    }
+  },
+  "POST /api/v1/admin/videos | 기본" : {
+    "request" : "POST /api/v1/admin/videos",
+    "status" : 400,
+    "body" : {
+      "code" : 400,
+      "message" : "영상 주소와 요청 형식을 확인해 주세요.",
+      "data" : null
+    }
+  },
+  "POST /api/v1/admin/videos | 본문 깨짐" : {
+    "request" : "POST /api/v1/admin/videos body={",
+    "status" : 400,
+    "body" : {
+      "code" : 400,
+      "message" : "영상 주소와 요청 형식을 확인해 주세요.",
+      "data" : null
+    }
+  },
+  "POST /api/v1/admin/videos/preview | 기본" : {
+    "request" : "POST /api/v1/admin/videos/preview",
+    "status" : 400,
+    "body" : {
+      "code" : 400,
+      "message" : "영상 주소와 요청 형식을 확인해 주세요.",
+      "data" : null
+    }
+  },
+  "POST /api/v1/admin/videos/preview | 본문 깨짐" : {
+    "request" : "POST /api/v1/admin/videos/preview body={",
+    "status" : 400,
+    "body" : {
+      "code" : 400,
+      "message" : "영상 주소와 요청 형식을 확인해 주세요.",
+      "data" : null
+    }
+  },
+  "POST /api/v1/admin/videos/{id}/recheck | 경로 값 형식 오류" : {
+    "request" : "POST /api/v1/admin/videos/abc/recheck",
+    "status" : 400,
+    "body" : {
+      "code" : 400,
+      "message" : "영상 주소와 요청 형식을 확인해 주세요.",
+      "data" : null
+    }
+  },
+  "POST /api/v1/admin/videos/{id}/recheck | 기본" : {
+    "request" : "POST /api/v1/admin/videos/00000000-0000-0000-0000-000000000000/recheck",
+    "status" : 400,
+    "body" : {
+      "code" : 400,
+      "message" : "영상 주소와 요청 형식을 확인해 주세요.",
+      "data" : null
+    }
+  },
+  "POST /api/v1/admin/videos/{id}/recheck | 본문 깨짐" : {
+    "request" : "POST /api/v1/admin/videos/00000000-0000-0000-0000-000000000000/recheck body={",
+    "status" : 400,
+    "body" : {
+      "code" : 400,
+      "message" : "영상 주소와 요청 형식을 확인해 주세요.",
+      "data" : null
+    }
+  },
+  "POST /api/v1/animals | 기본" : {
+    "request" : "POST /api/v1/animals",
+    "status" : 400,
+    "body" : {
+      "code" : 400,
+      "message" : "잘못된 요청 형식입니다.",
+      "data" : null
+    }
+  },
+  "POST /api/v1/animals | 본문 깨짐" : {
+    "request" : "POST /api/v1/animals body={",
+    "status" : 400,
+    "body" : {
+      "code" : 400,
+      "message" : "잘못된 요청 형식입니다.",
+      "data" : null
+    }
+  },
+  "POST /api/v1/animals/images | 기본" : {
+    "request" : "POST /api/v1/animals/images",
+    "status" : 500,
+    "body" : {
+      "code" : 500,
+      "message" : "서버 에러!",
+      "data" : null
+    }
+  },
+  "POST /api/v1/animals/images/multiple | 기본" : {
+    "request" : "POST /api/v1/animals/images/multiple",
+    "status" : 500,
+    "body" : {
+      "code" : 500,
+      "message" : "서버 에러!",
+      "data" : null
+    }
+  },
+  "POST /api/v1/animals/lost-candidates | 기본" : {
+    "request" : "POST /api/v1/animals/lost-candidates",
+    "status" : 415,
+    "body" : {
+      "message" : "사진 업로드 형식을 확인해 주세요"
+    }
+  },
+  "POST /api/v1/animals/lost-candidates | 쿼리 값 형식 오류" : {
+    "request" : "POST /api/v1/animals/lost-candidates?includeAdoptedOrReturned=abc&includeDeceased=abc&lostDate=abc&species=abc",
+    "status" : 415,
+    "body" : {
+      "message" : "사진 업로드 형식을 확인해 주세요"
+    }
+  },
+  "POST /api/v1/animals/{animalId}/chat/messages | 경로 값 형식 오류" : {
+    "request" : "POST /api/v1/animals/abc/chat/messages",
+    "status" : 500,
+    "body" : {
+      "code" : 500,
+      "message" : "서버 내부 오류가 발생했습니다.",
+      "data" : null
+    }
+  },
+  "POST /api/v1/animals/{animalId}/chat/messages | 기본" : {
+    "request" : "POST /api/v1/animals/999999999/chat/messages",
+    "status" : 400,
+    "body" : {
+      "code" : 400,
+      "message" : "요청 본문 형식이 올바르지 않습니다.",
+      "data" : null
+    }
+  },
+  "POST /api/v1/animals/{animalId}/chat/messages | 본문 깨짐" : {
+    "request" : "POST /api/v1/animals/999999999/chat/messages body={",
+    "status" : 400,
+    "body" : {
+      "code" : 400,
+      "message" : "요청 본문 형식이 올바르지 않습니다.",
+      "data" : null
+    }
+  },
+  "POST /api/v1/carts/items | 기본" : {
+    "request" : "POST /api/v1/carts/items",
+    "status" : 400,
+    "body" : {
+      "message" : "입력값이 올바르지 않습니다.",
+      "code" : "C001",
+      "errors" : [ ]
+    }
+  },
+  "POST /api/v1/carts/items | 본문 깨짐" : {
+    "request" : "POST /api/v1/carts/items body={",
+    "status" : 400,
+    "body" : {
+      "message" : "입력값이 올바르지 않습니다.",
+      "code" : "C001",
+      "errors" : [ ]
+    }
+  },
+  "POST /api/v1/categories | 기본" : {
+    "request" : "POST /api/v1/categories",
+    "status" : 500,
+    "body" : {
+      "message" : "서버 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.",
+      "code" : "C004",
+      "errors" : [ ]
+    }
+  },
+  "POST /api/v1/categories | 본문 깨짐" : {
+    "request" : "POST /api/v1/categories body={",
+    "status" : 500,
+    "body" : {
+      "message" : "서버 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.",
+      "code" : "C004",
+      "errors" : [ ]
+    }
+  },
+  "POST /api/v1/chat/messages | 기본" : {
+    "request" : "POST /api/v1/chat/messages",
+    "status" : 400,
+    "body" : {
+      "code" : 400,
+      "message" : "요청 본문 형식이 올바르지 않습니다.",
+      "data" : null
+    }
+  },
+  "POST /api/v1/chat/messages | 본문 깨짐" : {
+    "request" : "POST /api/v1/chat/messages body={",
+    "status" : 400,
+    "body" : {
+      "code" : 400,
+      "message" : "요청 본문 형식이 올바르지 않습니다.",
+      "data" : null
+    }
+  },
+  "POST /api/v1/comments/posts/{postId} | 경로 값 형식 오류" : {
+    "request" : "POST /api/v1/comments/posts/abc",
+    "status" : 400,
+    "body" : {
+      "code" : 400,
+      "message" : "요청 경로의 식별자 형식이 올바르지 않습니다.",
+      "data" : null
+    }
+  },
+  "POST /api/v1/comments/posts/{postId} | 기본" : {
+    "request" : "POST /api/v1/comments/posts/999999999",
+    "status" : 400,
+    "body" : {
+      "code" : 400,
+      "message" : "요청 본문 형식이 올바르지 않습니다.",
+      "data" : null
+    }
+  },
+  "POST /api/v1/comments/posts/{postId} | 본문 깨짐" : {
+    "request" : "POST /api/v1/comments/posts/999999999 body={",
+    "status" : 400,
+    "body" : {
+      "code" : 400,
+      "message" : "요청 본문 형식이 올바르지 않습니다.",
+      "data" : null
+    }
+  },
+  "POST /api/v1/favorites/{animalId} | 경로 값 형식 오류" : {
+    "request" : "POST /api/v1/favorites/abc",
+    "status" : 400,
+    "body" : {
+      "code" : 400,
+      "message" : "요청 경로의 식별자 형식이 올바르지 않습니다.",
+      "data" : null
+    }
+  },
+  "POST /api/v1/favorites/{animalId} | 기본" : {
+    "request" : "POST /api/v1/favorites/999999999",
+    "status" : 404,
+    "body" : {
+      "code" : 404,
+      "message" : "동물을 찾을 수 없습니다",
+      "data" : null
+    }
+  },
+  "POST /api/v1/images | 기본" : {
+    "request" : "POST /api/v1/images",
+    "status" : 500,
+    "body" : {
+      "code" : 500,
+      "message" : "서버 에러!",
+      "data" : null
+    }
+  },
+  "POST /api/v1/notes | 기본" : {
+    "request" : "POST /api/v1/notes",
+    "status" : 400,
+    "body" : {
+      "message" : "요청 형식과 로그인 정보를 확인해 주세요."
+    }
+  },
+  "POST /api/v1/notes | 본문 깨짐" : {
+    "request" : "POST /api/v1/notes body={",
+    "status" : 400,
+    "body" : {
+      "message" : "요청 형식과 로그인 정보를 확인해 주세요."
+    }
+  },
+  "POST /api/v1/option-groups | 기본" : {
+    "request" : "POST /api/v1/option-groups",
+    "status" : 500,
+    "body" : {
+      "message" : "서버 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.",
+      "code" : "C004",
+      "errors" : [ ]
+    }
+  },
+  "POST /api/v1/option-groups | 본문 깨짐" : {
+    "request" : "POST /api/v1/option-groups body={",
+    "status" : 500,
+    "body" : {
+      "message" : "서버 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.",
+      "code" : "C004",
+      "errors" : [ ]
+    }
+  },
+  "POST /api/v1/option-groups/{groupId}/values | 경로 값 형식 오류" : {
+    "request" : "POST /api/v1/option-groups/abc/values",
+    "status" : 400,
+    "body" : {
+      "message" : "요청 값의 형식이 올바르지 않습니다.",
+      "code" : "C005",
+      "errors" : [ {
+        "field" : "groupId",
+        "value" : "abc",
+        "reason" : "typeMismatch"
+      } ]
+    }
+  },
+  "POST /api/v1/option-groups/{groupId}/values | 기본" : {
+    "request" : "POST /api/v1/option-groups/999999999/values",
+    "status" : 500,
+    "body" : {
+      "message" : "서버 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.",
+      "code" : "C004",
+      "errors" : [ ]
+    }
+  },
+  "POST /api/v1/option-groups/{groupId}/values | 본문 깨짐" : {
+    "request" : "POST /api/v1/option-groups/999999999/values body={",
+    "status" : 500,
+    "body" : {
+      "message" : "서버 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.",
+      "code" : "C004",
+      "errors" : [ ]
+    }
+  },
+  "POST /api/v1/orders | 기본" : {
+    "request" : "POST /api/v1/orders",
+    "status" : 500,
+    "body" : {
+      "message" : "서버 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.",
+      "code" : "C004",
+      "errors" : [ ]
+    }
+  },
+  "POST /api/v1/orders | 본문 깨짐" : {
+    "request" : "POST /api/v1/orders body={",
+    "status" : 500,
+    "body" : {
+      "message" : "서버 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.",
+      "code" : "C004",
+      "errors" : [ ]
+    }
+  },
+  "POST /api/v1/orders/direct | 기본" : {
+    "request" : "POST /api/v1/orders/direct",
+    "status" : 500,
+    "body" : {
+      "message" : "서버 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.",
+      "code" : "C004",
+      "errors" : [ ]
+    }
+  },
+  "POST /api/v1/orders/direct | 본문 깨짐" : {
+    "request" : "POST /api/v1/orders/direct body={",
+    "status" : 500,
+    "body" : {
+      "message" : "서버 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.",
+      "code" : "C004",
+      "errors" : [ ]
+    }
+  },
+  "POST /api/v1/orders/{orderId}/payment | 경로 값 형식 오류" : {
+    "request" : "POST /api/v1/orders/abc/payment",
+    "status" : 400,
+    "body" : {
+      "message" : "요청 값의 형식이 올바르지 않습니다.",
+      "code" : "C005",
+      "errors" : [ {
+        "field" : "orderId",
+        "value" : "abc",
+        "reason" : "typeMismatch"
+      } ]
+    }
+  },
+  "POST /api/v1/orders/{orderId}/payment | 기본" : {
+    "request" : "POST /api/v1/orders/999999999/payment",
+    "status" : 400,
+    "body" : {
+      "message" : "입력값이 올바르지 않습니다.",
+      "code" : "C001",
+      "errors" : [ ]
+    }
+  },
+  "POST /api/v1/payments/confirm | 기본" : {
+    "request" : "POST /api/v1/payments/confirm",
+    "status" : 400,
+    "body" : {
+      "timestamp" : "<가변>",
+      "status" : 400,
+      "error" : "Bad Request",
+      "path" : "/api/v1/payments/confirm"
+    }
+  },
+  "POST /api/v1/payments/confirm | 본문 깨짐" : {
+    "request" : "POST /api/v1/payments/confirm body={",
+    "status" : 400,
+    "body" : {
+      "timestamp" : "<가변>",
+      "status" : 400,
+      "error" : "Bad Request",
+      "path" : "/api/v1/payments/confirm"
+    }
+  },
+  "POST /api/v1/posts | 기본" : {
+    "request" : "POST /api/v1/posts",
+    "status" : 415,
+    "body" : {
+      "timestamp" : "<가변>",
+      "status" : 415,
+      "error" : "Unsupported Media Type",
+      "path" : "/api/v1/posts"
+    }
+  },
+  "POST /api/v1/posts | 쿼리 값 형식 오류" : {
+    "request" : "POST /api/v1/posts?boardType=abc",
+    "status" : 415,
+    "body" : {
+      "timestamp" : "<가변>",
+      "status" : 415,
+      "error" : "Unsupported Media Type",
+      "path" : "/api/v1/posts"
+    }
+  },
+  "POST /api/v1/products | 기본" : {
+    "request" : "POST /api/v1/products",
+    "status" : 500,
+    "body" : {
+      "message" : "서버 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.",
+      "code" : "C004",
+      "errors" : [ ]
+    }
+  },
+  "POST /api/v1/products | 본문 깨짐" : {
+    "request" : "POST /api/v1/products body={",
+    "status" : 500,
+    "body" : {
+      "message" : "서버 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.",
+      "code" : "C004",
+      "errors" : [ ]
+    }
+  },
+  "POST /api/v1/reports | 기본" : {
+    "request" : "POST /api/v1/reports",
+    "status" : 415,
+    "body" : {
+      "timestamp" : "<가변>",
+      "status" : 415,
+      "error" : "Unsupported Media Type",
+      "path" : "/api/v1/reports"
+    }
+  },
+  "POST /api/v1/shelters | 기본" : {
+    "request" : "POST /api/v1/shelters",
+    "status" : 400,
+    "body" : {
+      "code" : 400,
+      "message" : "잘못된 요청 형식입니다.",
+      "data" : null
+    }
+  },
+  "POST /api/v1/shelters | 본문 깨짐" : {
+    "request" : "POST /api/v1/shelters body={",
+    "status" : 400,
+    "body" : {
+      "code" : 400,
+      "message" : "잘못된 요청 형식입니다.",
+      "data" : null
+    }
+  },
+  "POST /api/v1/users/me/shelter-applications | 기본" : {
+    "request" : "POST /api/v1/users/me/shelter-applications",
+    "status" : 400,
+    "body" : {
+      "code" : 400,
+      "message" : "요청 본문 형식이 올바르지 않습니다.",
+      "data" : null
+    }
+  },
+  "POST /api/v1/users/me/shelter-applications | 본문 깨짐" : {
+    "request" : "POST /api/v1/users/me/shelter-applications body={",
+    "status" : 400,
+    "body" : {
+      "code" : 400,
+      "message" : "요청 본문 형식이 올바르지 않습니다.",
+      "data" : null
+    }
+  },
+  "POST /api/v1/wishlists | 기본" : {
+    "request" : "POST /api/v1/wishlists",
+    "status" : 500,
+    "body" : {
+      "message" : "서버 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.",
+      "code" : "C004",
+      "errors" : [ ]
+    }
+  },
+  "POST /api/v1/wishlists | 본문 깨짐" : {
+    "request" : "POST /api/v1/wishlists body={",
+    "status" : 500,
+    "body" : {
+      "message" : "서버 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.",
+      "code" : "C004",
+      "errors" : [ ]
+    }
+  },
+  "PUT /api/v1/admin/posts/{postId} | 경로 값 형식 오류" : {
+    "request" : "PUT /api/v1/admin/posts/abc",
+    "status" : 415,
+    "body" : {
+      "timestamp" : "<가변>",
+      "status" : 415,
+      "error" : "Unsupported Media Type",
+      "path" : "/api/v1/admin/posts/abc"
+    }
+  },
+  "PUT /api/v1/admin/posts/{postId} | 기본" : {
+    "request" : "PUT /api/v1/admin/posts/999999999",
+    "status" : 415,
+    "body" : {
+      "timestamp" : "<가변>",
+      "status" : 415,
+      "error" : "Unsupported Media Type",
+      "path" : "/api/v1/admin/posts/999999999"
+    }
+  },
+  "PUT /api/v1/admin/users/{userId} | 경로 값 형식 오류" : {
+    "request" : "PUT /api/v1/admin/users/abc",
+    "status" : 400,
+    "body" : {
+      "code" : 400,
+      "message" : "요청 경로의 식별자 형식이 올바르지 않습니다.",
+      "data" : null
+    }
+  },
+  "PUT /api/v1/admin/users/{userId} | 기본" : {
+    "request" : "PUT /api/v1/admin/users/999999999",
+    "status" : 400,
+    "body" : {
+      "code" : 400,
+      "message" : "요청 본문 형식이 올바르지 않습니다.",
+      "data" : null
+    }
+  },
+  "PUT /api/v1/admin/users/{userId} | 본문 깨짐" : {
+    "request" : "PUT /api/v1/admin/users/999999999 body={",
+    "status" : 400,
+    "body" : {
+      "code" : 400,
+      "message" : "요청 본문 형식이 올바르지 않습니다.",
+      "data" : null
+    }
+  },
+  "PUT /api/v1/admin/videos/order | 기본" : {
+    "request" : "PUT /api/v1/admin/videos/order",
+    "status" : 400,
+    "body" : {
+      "code" : 400,
+      "message" : "영상 주소와 요청 형식을 확인해 주세요.",
+      "data" : null
+    }
+  },
+  "PUT /api/v1/admin/videos/order | 본문 깨짐" : {
+    "request" : "PUT /api/v1/admin/videos/order body={",
+    "status" : 400,
+    "body" : {
+      "code" : 400,
+      "message" : "영상 주소와 요청 형식을 확인해 주세요.",
+      "data" : null
+    }
+  },
+  "PUT /api/v1/admin/videos/{id} | 경로 값 형식 오류" : {
+    "request" : "PUT /api/v1/admin/videos/abc",
+    "status" : 400,
+    "body" : {
+      "code" : 400,
+      "message" : "영상 주소와 요청 형식을 확인해 주세요.",
+      "data" : null
+    }
+  },
+  "PUT /api/v1/admin/videos/{id} | 기본" : {
+    "request" : "PUT /api/v1/admin/videos/00000000-0000-0000-0000-000000000000",
+    "status" : 400,
+    "body" : {
+      "code" : 400,
+      "message" : "영상 주소와 요청 형식을 확인해 주세요.",
+      "data" : null
+    }
+  },
+  "PUT /api/v1/admin/videos/{id} | 본문 깨짐" : {
+    "request" : "PUT /api/v1/admin/videos/00000000-0000-0000-0000-000000000000 body={",
+    "status" : 400,
+    "body" : {
+      "code" : 400,
+      "message" : "영상 주소와 요청 형식을 확인해 주세요.",
+      "data" : null
+    }
+  },
+  "PUT /api/v1/admin/videos/{id}/publication | 경로 값 형식 오류" : {
+    "request" : "PUT /api/v1/admin/videos/abc/publication",
+    "status" : 400,
+    "body" : {
+      "code" : 400,
+      "message" : "영상 주소와 요청 형식을 확인해 주세요.",
+      "data" : null
+    }
+  },
+  "PUT /api/v1/admin/videos/{id}/publication | 기본" : {
+    "request" : "PUT /api/v1/admin/videos/00000000-0000-0000-0000-000000000000/publication",
+    "status" : 400,
+    "body" : {
+      "code" : 400,
+      "message" : "영상 주소와 요청 형식을 확인해 주세요.",
+      "data" : null
+    }
+  },
+  "PUT /api/v1/admin/videos/{id}/publication | 본문 깨짐" : {
+    "request" : "PUT /api/v1/admin/videos/00000000-0000-0000-0000-000000000000/publication body={",
+    "status" : 400,
+    "body" : {
+      "code" : 400,
+      "message" : "영상 주소와 요청 형식을 확인해 주세요.",
+      "data" : null
+    }
+  },
+  "PUT /api/v1/animals/{id} | 경로 값 형식 오류" : {
+    "request" : "PUT /api/v1/animals/abc",
+    "status" : 500,
+    "body" : {
+      "code" : 500,
+      "message" : "서버 내부 오류가 발생했습니다.",
+      "data" : null
+    }
+  },
+  "PUT /api/v1/animals/{id} | 기본" : {
+    "request" : "PUT /api/v1/animals/999999999",
+    "status" : 400,
+    "body" : {
+      "code" : 400,
+      "message" : "잘못된 요청 형식입니다.",
+      "data" : null
+    }
+  },
+  "PUT /api/v1/animals/{id} | 본문 깨짐" : {
+    "request" : "PUT /api/v1/animals/999999999 body={",
+    "status" : 400,
+    "body" : {
+      "code" : 400,
+      "message" : "잘못된 요청 형식입니다.",
+      "data" : null
+    }
+  },
+  "PUT /api/v1/categories/{categoryId} | 경로 값 형식 오류" : {
+    "request" : "PUT /api/v1/categories/abc",
+    "status" : 400,
+    "body" : {
+      "message" : "요청 값의 형식이 올바르지 않습니다.",
+      "code" : "C005",
+      "errors" : [ {
+        "field" : "categoryId",
+        "value" : "abc",
+        "reason" : "typeMismatch"
+      } ]
+    }
+  },
+  "PUT /api/v1/categories/{categoryId} | 기본" : {
+    "request" : "PUT /api/v1/categories/999999999",
+    "status" : 500,
+    "body" : {
+      "message" : "서버 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.",
+      "code" : "C004",
+      "errors" : [ ]
+    }
+  },
+  "PUT /api/v1/categories/{categoryId} | 본문 깨짐" : {
+    "request" : "PUT /api/v1/categories/999999999 body={",
+    "status" : 500,
+    "body" : {
+      "message" : "서버 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.",
+      "code" : "C004",
+      "errors" : [ ]
+    }
+  },
+  "PUT /api/v1/chats/{room:[0-9a-fA-F-]{36}}/read | 경로 값 형식 오류" : {
+    "request" : "PUT /api/v1/chats/abc/read",
+    "status" : 403,
+    "body" : {
+      "code" : 403,
+      "message" : "접근할 수 없습니다.",
+      "data" : null
+    }
+  },
+  "PUT /api/v1/chats/{room:[0-9a-fA-F-]{36}}/read | 기본" : {
+    "request" : "PUT /api/v1/chats/00000000-0000-0000-0000-000000000000/read",
+    "status" : 400,
+    "body" : {
+      "code" : 400,
+      "message" : "요청 본문 형식이 올바르지 않습니다.",
+      "data" : null
+    }
+  },
+  "PUT /api/v1/chats/{room:[0-9a-fA-F-]{36}}/read | 본문 깨짐" : {
+    "request" : "PUT /api/v1/chats/00000000-0000-0000-0000-000000000000/read body={",
+    "status" : 400,
+    "body" : {
+      "code" : 400,
+      "message" : "요청 본문 형식이 올바르지 않습니다.",
+      "data" : null
+    }
+  },
+  "PUT /api/v1/comments/{commentId} | 경로 값 형식 오류" : {
+    "request" : "PUT /api/v1/comments/abc",
+    "status" : 400,
+    "body" : {
+      "code" : 400,
+      "message" : "요청 경로의 식별자 형식이 올바르지 않습니다.",
+      "data" : null
+    }
+  },
+  "PUT /api/v1/comments/{commentId} | 기본" : {
+    "request" : "PUT /api/v1/comments/999999999",
+    "status" : 400,
+    "body" : {
+      "code" : 400,
+      "message" : "요청 본문 형식이 올바르지 않습니다.",
+      "data" : null
+    }
+  },
+  "PUT /api/v1/comments/{commentId} | 본문 깨짐" : {
+    "request" : "PUT /api/v1/comments/999999999 body={",
+    "status" : 400,
+    "body" : {
+      "code" : 400,
+      "message" : "요청 본문 형식이 올바르지 않습니다.",
+      "data" : null
+    }
+  },
+  "PUT /api/v1/notes/blocks/{member} | 경로 값 형식 오류" : {
+    "request" : "PUT /api/v1/notes/blocks/abc",
+    "status" : 400,
+    "body" : {
+      "message" : "요청 형식과 로그인 정보를 확인해 주세요."
+    }
+  },
+  "PUT /api/v1/notes/blocks/{member} | 기본" : {
+    "request" : "PUT /api/v1/notes/blocks/999999999",
+    "status" : 403,
+    "body" : {
+      "message" : "이용할 수 없는 회원입니다."
+    }
+  },
+  "PUT /api/v1/notes/{id}/favorite | 경로 값 형식 오류" : {
+    "request" : "PUT /api/v1/notes/abc/favorite",
+    "status" : 400,
+    "body" : {
+      "message" : "요청 형식과 로그인 정보를 확인해 주세요."
+    }
+  },
+  "PUT /api/v1/notes/{id}/favorite | 기본" : {
+    "request" : "PUT /api/v1/notes/00000000-0000-0000-0000-000000000000/favorite",
+    "status" : 400,
+    "body" : {
+      "message" : "요청 형식과 로그인 정보를 확인해 주세요."
+    }
+  },
+  "PUT /api/v1/notes/{id}/favorite | 본문 깨짐" : {
+    "request" : "PUT /api/v1/notes/00000000-0000-0000-0000-000000000000/favorite body={",
+    "status" : 400,
+    "body" : {
+      "message" : "요청 형식과 로그인 정보를 확인해 주세요."
+    }
+  },
+  "PUT /api/v1/notes/{id}/read | 경로 값 형식 오류" : {
+    "request" : "PUT /api/v1/notes/abc/read",
+    "status" : 400,
+    "body" : {
+      "message" : "요청 형식과 로그인 정보를 확인해 주세요."
+    }
+  },
+  "PUT /api/v1/notes/{id}/read | 기본" : {
+    "request" : "PUT /api/v1/notes/00000000-0000-0000-0000-000000000000/read",
+    "status" : 404,
+    "body" : {
+      "message" : "쪽지를 찾을 수 없습니다."
+    }
+  },
+  "PUT /api/v1/option-groups/values/{valueId} | 경로 값 형식 오류" : {
+    "request" : "PUT /api/v1/option-groups/values/abc",
+    "status" : 400,
+    "body" : {
+      "message" : "요청 값의 형식이 올바르지 않습니다.",
+      "code" : "C005",
+      "errors" : [ {
+        "field" : "valueId",
+        "value" : "abc",
+        "reason" : "typeMismatch"
+      } ]
+    }
+  },
+  "PUT /api/v1/option-groups/values/{valueId} | 기본" : {
+    "request" : "PUT /api/v1/option-groups/values/999999999",
+    "status" : 500,
+    "body" : {
+      "message" : "서버 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.",
+      "code" : "C004",
+      "errors" : [ ]
+    }
+  },
+  "PUT /api/v1/option-groups/values/{valueId} | 본문 깨짐" : {
+    "request" : "PUT /api/v1/option-groups/values/999999999 body={",
+    "status" : 500,
+    "body" : {
+      "message" : "서버 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.",
+      "code" : "C004",
+      "errors" : [ ]
+    }
+  },
+  "PUT /api/v1/option-groups/{groupId} | 경로 값 형식 오류" : {
+    "request" : "PUT /api/v1/option-groups/abc",
+    "status" : 400,
+    "body" : {
+      "message" : "요청 값의 형식이 올바르지 않습니다.",
+      "code" : "C005",
+      "errors" : [ {
+        "field" : "groupId",
+        "value" : "abc",
+        "reason" : "typeMismatch"
+      } ]
+    }
+  },
+  "PUT /api/v1/option-groups/{groupId} | 기본" : {
+    "request" : "PUT /api/v1/option-groups/999999999",
+    "status" : 500,
+    "body" : {
+      "message" : "서버 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.",
+      "code" : "C004",
+      "errors" : [ ]
+    }
+  },
+  "PUT /api/v1/option-groups/{groupId} | 본문 깨짐" : {
+    "request" : "PUT /api/v1/option-groups/999999999 body={",
+    "status" : 500,
+    "body" : {
+      "message" : "서버 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.",
+      "code" : "C004",
+      "errors" : [ ]
+    }
+  },
+  "PUT /api/v1/posts/{postId} | 경로 값 형식 오류" : {
+    "request" : "PUT /api/v1/posts/abc",
+    "status" : 415,
+    "body" : {
+      "timestamp" : "<가변>",
+      "status" : 415,
+      "error" : "Unsupported Media Type",
+      "path" : "/api/v1/posts/abc"
+    }
+  },
+  "PUT /api/v1/posts/{postId} | 기본" : {
+    "request" : "PUT /api/v1/posts/999999999",
+    "status" : 415,
+    "body" : {
+      "timestamp" : "<가변>",
+      "status" : 415,
+      "error" : "Unsupported Media Type",
+      "path" : "/api/v1/posts/999999999"
+    }
+  },
+  "PUT /api/v1/reports/{reportId} | 경로 값 형식 오류" : {
+    "request" : "PUT /api/v1/reports/abc",
+    "status" : 415,
+    "body" : {
+      "timestamp" : "<가변>",
+      "status" : 415,
+      "error" : "Unsupported Media Type",
+      "path" : "/api/v1/reports/abc"
+    }
+  },
+  "PUT /api/v1/reports/{reportId} | 기본" : {
+    "request" : "PUT /api/v1/reports/999999999",
+    "status" : 415,
+    "body" : {
+      "timestamp" : "<가변>",
+      "status" : 415,
+      "error" : "Unsupported Media Type",
+      "path" : "/api/v1/reports/999999999"
+    }
+  },
+  "PUT /api/v1/shelters/{id} | 경로 값 형식 오류" : {
+    "request" : "PUT /api/v1/shelters/abc",
+    "status" : 500,
+    "body" : {
+      "code" : 500,
+      "message" : "서버 내부 오류가 발생했습니다.",
+      "data" : null
+    }
+  },
+  "PUT /api/v1/shelters/{id} | 기본" : {
+    "request" : "PUT /api/v1/shelters/999999999",
+    "status" : 400,
+    "body" : {
+      "code" : 400,
+      "message" : "잘못된 요청 형식입니다.",
+      "data" : null
+    }
+  },
+  "PUT /api/v1/shelters/{id} | 본문 깨짐" : {
+    "request" : "PUT /api/v1/shelters/999999999 body={",
+    "status" : 400,
+    "body" : {
+      "code" : 400,
+      "message" : "잘못된 요청 형식입니다.",
+      "data" : null
+    }
+  },
+  "PUT /api/v1/users/me/nickname | 기본" : {
+    "request" : "PUT /api/v1/users/me/nickname",
+    "status" : 400,
+    "body" : {
+      "code" : 400,
+      "message" : "요청 본문 형식이 올바르지 않습니다.",
+      "data" : null
+    }
+  },
+  "PUT /api/v1/users/me/nickname | 본문 깨짐" : {
+    "request" : "PUT /api/v1/users/me/nickname body={",
+    "status" : 400,
+    "body" : {
+      "code" : 400,
+      "message" : "요청 본문 형식이 올바르지 않습니다.",
+      "data" : null
+    }
+  }
+}
