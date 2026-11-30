@@ -135,7 +135,7 @@ ANSWER_JSON_SCHEMA = {
 
 def anthropic_output_config(reasoning: str, json_output: bool = True) -> dict:
     """Claude의 추론 단계와 답 형식. minimal은 Claude에 없어 low로 보내고 생각을 끈다(anthropic_thinking)."""
-    config = {"effort": "low" if reasoning == "minimal" else reasoning}
+    config: dict[str, object] = {"effort": "low" if reasoning == "minimal" else reasoning}
     if json_output:
         config["format"] = {"type": "json_schema", "schema": ANSWER_JSON_SCHEMA}
     return config
@@ -170,9 +170,9 @@ def _anthropic(settings: ChatbotSettings, reasoning: str):
     if thinking is not None:
         options["thinking"] = thinking
     return PawbridgeChatAnthropic(
-        model=model,
+        model_name=model,
         api_key=api_key,
-        max_tokens=MAX_OUTPUT_TOKENS[reasoning],
+        max_tokens=MAX_OUTPUT_TOKENS[reasoning],  # pyright: ignore[reportCallIssue]  # populate_by_name=True라 필드 이름도 받는다
         # 추론 단계와 최종 답 JSON 스키마. 도구 강제 호출과도 같이 쓸 수 있다(11/12 확인).
         output_config=anthropic_output_config(reasoning),
         # SDK 재시도 한 번(0이 재시도 없음). 429, 5xx, 연결 실패, 시간 초과를 다시 보낸다.

@@ -14,11 +14,13 @@
 import asyncio
 import inspect
 import time
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from functools import lru_cache
+from typing import Any, cast
 
 from langchain.agents import create_agent
-from langchain.agents.middleware import AgentMiddleware, hook_config
+from langchain.agents.middleware import AgentMiddleware, AgentState, hook_config
 from langchain_core.language_models.chat_models import BaseChatModel
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 from langchain_core.tools import StructuredTool
@@ -75,7 +77,7 @@ class AgentLedger:
     def total_tokens(self) -> int:
         return self.input_tokens + self.output_tokens
 
-    def add_usage(self, usage: dict | None) -> None:
+    def add_usage(self, usage: Mapping[str, Any] | None) -> None:
         """LangChain 공통 usage_metadata를 더한다. output_tokens에는 생각 토큰이 들어 있다."""
         if not usage:
             return
@@ -113,7 +115,7 @@ class AgentRun:
         return self.ledger.stop
 
 
-class AgentLimits(AgentMiddleware):
+class AgentLimits(AgentMiddleware[AgentState, AgentContext]):
     """에이전트의 모든 상한과 모델 오류 분류를 한 곳에서 맡는다. 비동기 실행(ainvoke)만 지원한다."""
 
     @hook_config(can_jump_to=["end"])
@@ -176,7 +178,8 @@ class AgentLimits(AgentMiddleware):
         return response
 
     async def awrap_tool_call(self, request, handler):
-        ledger = request.runtime.context.ledger
+        # ToolCallRequest.runtime은 문맥 타입을 싣지 않는다. 그래프는 context_schema=AgentContext로 만든다.
+        ledger = cast(AgentContext, request.runtime.context).ledger
         call = request.tool_call
         known = request.tool is not None
         if known and ledger.tool_calls >= MAX_TOOL_CALLS:

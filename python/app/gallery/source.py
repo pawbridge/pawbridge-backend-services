@@ -145,18 +145,19 @@ class GallerySource:
             path = Path(directory) / (sha + '.image')
             for attempt in range(2):
                 with self.client.stream('GET', photo['url']) as response:
-                    if (response.status_code == 403 and attempt == 0
-                            and time.monotonic() - self.urls_refreshed_at >= 60):
-                        renew = True
-                    else:
+                    renew = (response.status_code == 403 and attempt == 0
+                             and time.monotonic() - self.urls_refreshed_at >= 60)
+                    if not renew:
                         response.raise_for_status()
                         image = read_bounded(response, photo['bytes'], stopped)
                         mime = response.headers.get('content-type', '').split(';')[0].strip()
-                        renew = False
-                if not renew:
-                    break
+                        break
+                # Renew only after the 403 response is closed.
                 self.renew_urls(stopped)
                 photo = self.inventory[sha]
+            else:
+                # Unreachable: the second attempt never renews, so it breaks or raises.
+                raise RuntimeError('Photo download retry exhausted')
             if (len(image) != photo['bytes'] or hashlib.sha256(image).hexdigest() != sha
                     or mime != photo['mime']):
                 raise ValueError('Photo integrity check failed')
