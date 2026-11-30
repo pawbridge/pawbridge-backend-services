@@ -348,7 +348,9 @@ async def answer_fixed(provider, req, matches, evidence, timeout: float | None =
         # 근거 답변이 잘렸으면 오류 대신 대체 답변을 보낸다.
         if not evidence:
             raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=str(exc)) from exc
-        answer = None
+        cards = health_cards(matches, animal.species)
+        log_health_answer(matches, [], True, ["응답이 잘림"])
+        return chatbot_response(provider.name, strip_citations(FALLBACK_ANSWER), [], cards)
     except ChatbotProviderUpstreamError as exc:
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,
@@ -358,17 +360,11 @@ async def answer_fixed(provider, req, matches, evidence, timeout: float | None =
     sources = []
     cards = []
     if evidence:
-        checked = check_answer(answer, evidence, expect_json=True) if answer is not None else None
-        answer = checked.answer if checked else FALLBACK_ANSWER
-        sources = sources_for(checked.used, evidence) if checked else []
+        checked = check_answer(answer, evidence, expect_json=True)
+        sources = sources_for(checked.used, evidence)
         cards = health_cards(matches, animal.species)
-        log_health_answer(
-            matches,
-            checked.used if checked else [],
-            checked.fallback if checked else True,
-            checked.problems if checked else ["응답이 잘림"],
-        )
-        answer = strip_citations(answer)
+        log_health_answer(matches, checked.used, checked.fallback, checked.problems)
+        answer = strip_citations(checked.answer)
     elif evidence is not None:
         # 설정은 켜졌지만 근거를 찾지 못한 답도 의학 표현을 검사한다.
         plain = check_plain_answer(answer)

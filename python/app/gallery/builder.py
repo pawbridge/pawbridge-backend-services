@@ -145,8 +145,12 @@ def _build_gallery(store, encoder, manifest_path, photo_root, alias, progress=No
     processed = stream.processed if stream is not None else 0
     reused = processed
     encoded = color_processed = color_available = 0
-    batches = (stream.pages(cancelled or (lambda: False)) if stream is not None else
-               (records[offset:offset+100] for offset in range(0, total, 100)))
+    if stream is not None:
+        batches = stream.pages(cancelled or (lambda: False))
+    elif records is not None:
+        batches = (records[offset:offset+100] for offset in range(0, total, 100))
+    else:
+        raise RuntimeError("Gallery build has neither a manifest nor a page stream")
     for batch in batches:
         if not 1 <= len(batch) <= 100 or processed + len(batch) > total:
             raise ValueError("Gallery batch exceeds its declared bounds")
@@ -169,6 +173,10 @@ def _build_gallery(store, encoder, manifest_path, photo_root, alias, progress=No
         downloads = (GalleryInputPrefetch(to_fetch, provider, root, check_cancelled)
                      if to_fetch else nullcontext())
         with downloads as prefetch:
+            def photo(row):
+                if prefetch is None:
+                    raise RuntimeError("Gallery photo was not scheduled for download")
+                return prefetch.photo(row)
             documents = []
             for row, cached, reuse_vector, needs_color in planned:
                 check_cancelled()
@@ -178,22 +186,23 @@ def _build_gallery(store, encoder, manifest_path, photo_root, alias, progress=No
                     reused += 1
                     if reusable_color(cached):
                         color = cached.get("coat_color")
-                if not reuse_vector or needs_color:
-                    with prefetch.photo(row) as prepared:
-                        if reuse_vector:
+                    if needs_color:
+                        with photo(row) as prepared:
                             color = encoder.describe_coat_color(prepared.original, row["species"],
                                                                 prepared_focus_image=prepared.focus)
-                        else:
-                            embedding = encoder.encode_with_metadata(prepared.original, row["species"],
-                                                                     prepared_focus_image=prepared.focus)
-                            if embedding.model_version != encoder.model_version:
-                                raise RuntimeError("Encoder changed model during the build")
-                            vector, animal, status = embedding.vector, embedding.animal_vector, embedding.focus_status
-                            color = embedding.coat_color
-                            validate_vector(vector)
-                            if animal is not None:
-                                validate_vector(animal)
-                            encoded += 1
+                        color_processed += 1
+                else:
+                    with photo(row) as prepared:
+                        embedding = encoder.encode_with_metadata(prepared.original, row["species"],
+                                                                 prepared_focus_image=prepared.focus)
+                        if embedding.model_version != encoder.model_version:
+                            raise RuntimeError("Encoder changed model during the build")
+                        vector, animal, status = embedding.vector, embedding.animal_vector, embedding.focus_status
+                        color = embedding.coat_color
+                        validate_vector(vector)
+                        if animal is not None:
+                            validate_vector(animal)
+                        encoded += 1
                     color_processed += 1
                 if color is not None:
                     if not valid_color(color):

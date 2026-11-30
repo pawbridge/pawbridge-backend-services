@@ -7,7 +7,8 @@ LLM에는 번호와 문장만 넘기고, 출처 이름과 링크는 코드가 �
 import json
 import re
 from dataclasses import dataclass, field
-from typing import Literal
+from enum import Enum, auto
+from typing import Final, Literal
 
 from app.chatbot.health.knowledge import HealthEntry, HealthFact
 from app.chatbot.health.retriever import HealthMatch, normalize_species
@@ -151,7 +152,8 @@ def build_evidence(
         summary, cautions = match.entry.facts_for(wanted_species)
         if max_summary_per_entry is not None:
             summary = summary[:max_summary_per_entry]
-        for section, facts in (("summary", summary), ("cautions", cautions)):
+        sections: tuple[tuple[Section, list[HealthFact]], ...] = (("summary", summary), ("cautions", cautions))
+        for section, facts in sections:
             for fact in facts:
                 evidence.append(Evidence(start + len(evidence), match.entry, fact, section, match.basis))
     return evidence
@@ -343,11 +345,16 @@ def health_cards(matches: list[HealthMatch], species: str | None) -> list[dict]:
     return cards
 
 
+class _Broken(Enum):
+    JSON = auto()
+
+
 # JSON처럼 시작하는데 해석이 안 되는 응답. 원문을 사용자에게 내보내면 안 된다.
-BROKEN_JSON = object()
+# 열거형 값이라 is 비교로 dict, None과 타입이 갈린다.
+BROKEN_JSON: Final = _Broken.JSON
 
 
-def _parse_json(raw: str):
+def _parse_json(raw: str) -> dict | Literal[_Broken.JSON] | None:
     """JSON 객체면 dict, 평범한 글이면 None, JSON처럼 시작하는데 깨졌으면 BROKEN_JSON."""
     text = raw.strip()
     looks_like_json = text.startswith(("{", "[", "```"))

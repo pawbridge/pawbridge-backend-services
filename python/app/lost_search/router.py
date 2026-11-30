@@ -66,7 +66,7 @@ async def lost_candidates(request: Request):
                 photo = form.get("image")
                 if not isinstance(photo, UploadFile):
                     raise HTTPException(422, "사진을 선택해 주세요")
-                conditions = SearchConditions(**{k: (v or None) for k, v in form.items() if k != "image"})
+                conditions = SearchConditions.model_validate({k: (v or None) for k, v in form.items() if k != "image"})
                 data = await photo.read(MAX_IMAGE_BYTES + 1)
                 if len(data) > MAX_IMAGE_BYTES:
                     raise HTTPException(413, "사진은 5MiB 이하이어야 합니다")

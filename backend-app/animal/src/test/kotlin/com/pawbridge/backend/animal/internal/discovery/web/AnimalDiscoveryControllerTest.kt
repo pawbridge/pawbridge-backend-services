@@ -118,21 +118,22 @@ class AnimalDiscoveryControllerTest {
     }
 
     @Test
-    fun `잘못된 열거형과 날짜일 때__목록을 조회하면__질의 전에 바인딩 400을 돌려준다`() {
+    fun `잘못된 열거형과 날짜와 숫자일 때__목록을 조회하면__질의 전에 어느 조건인지만 적은 한국어 400을 돌려준다`() {
         // given
 
         // when
         val wrongSpecies = mvc.perform(get("/api/v1/animals").param("species", "dog")).andReturn().response
         val wrongDate = mvc.perform(get("/api/v1/animals").param("intakeFrom", "2026-02-30")).andReturn().response
         val wrongAgeGroup = mvc.perform(get("/api/v1/animals").param("ageGroup", "PUPPY")).andReturn().response
+        val wrongNumbers = mvc.perform(get("/api/v1/animals").param("minAge", "abc").param("noticeEndWithinDays", "x"))
+            .andReturn().response
 
         // then
-        assertThat(wrongSpecies.status).isEqualTo(400)
-        assertThat(wrongDate.status).isEqualTo(400)
-        assertThat(json.readTree(wrongSpecies.contentAsString).path("message").asText()).startsWith("species: ")
-        assertThat(json.readTree(wrongDate.contentAsString).path("message").asText()).startsWith("intakeFrom: ")
-        assertThat(wrongAgeGroup.status).isEqualTo(400)
-        assertThat(json.readTree(wrongAgeGroup.contentAsString).path("message").asText()).startsWith("ageGroup")
+        // Spring 변환 문구(영어, 내부 타입 이름)와 넣은 값은 응답에 싣지 않는다.
+        assertError(wrongSpecies, 400, "검색 조건 값이 올바르지 않습니다: species")
+        assertError(wrongDate, 400, "검색 조건 값이 올바르지 않습니다: intakeFrom")
+        assertError(wrongAgeGroup, 400, "검색 조건 값이 올바르지 않습니다: ageGroup")
+        assertError(wrongNumbers, 400, "검색 조건 값이 올바르지 않습니다: minAge, noticeEndWithinDays")
         confirmVerified(animals)
     }
 

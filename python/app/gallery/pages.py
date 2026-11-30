@@ -5,6 +5,7 @@ import re
 import struct
 import time
 import uuid
+from typing import Any
 from urllib.parse import urlsplit
 
 import httpx
@@ -35,8 +36,8 @@ class PagedGallerySource(GallerySource):
         super().__init__(url.rstrip('/') + '/snapshots', key, r2_host, state_dir, photo_root, client)
         self.checkpoint_path = self.state_dir / 'paged-gallery-checkpoint.json'
         self.creation_path = self.state_dir / 'paged-gallery-creation.json'
-        self.checkpoint = None
-        self.pending = None
+        self.checkpoint: dict[str, Any] | None = None
+        self.pending: dict[str, Any] | None = None
         self.current_page = None
         self.current_cursor = None
 
@@ -81,7 +82,12 @@ class PagedGallerySource(GallerySource):
             raise ValueError('Invalid paged snapshot descriptor')
         return value
 
-    def load_checkpoint(self):
+    def loaded(self) -> dict[str, Any]:
+        if self.checkpoint is None:
+            raise RuntimeError('Paged gallery snapshot is not loaded')
+        return self.checkpoint
+
+    def load_checkpoint(self) -> dict[str, Any] | None:
         if not self.checkpoint_path.exists():
             return None
         if self.checkpoint_path.is_symlink() or self.checkpoint_path.stat().st_size > 16384:
@@ -143,20 +149,20 @@ class PagedGallerySource(GallerySource):
         self.downloaded = 0
         self.inventory = {}
         self.pending = self.current_page = self.current_cursor = None
-        descriptor = self.checkpoint['descriptor']
+        descriptor = self.loaded()['descriptor']
         return {'paged': True, 'stream': self, 'snapshot_sha256': descriptor['snapshotSha256'],
                 'etag': '"' + descriptor['snapshotSha256'] + '"'}
 
     @property
     def total(self):
-        return self.checkpoint['descriptor']['count']
+        return self.loaded()['descriptor']['count']
 
     @property
     def processed(self):
-        return self.checkpoint['processed']
+        return self.loaded()['processed']
 
     def reset_resume(self):
-        descriptor = self.checkpoint['descriptor']
+        descriptor = self.loaded()['descriptor']
         self.checkpoint = {'descriptor': descriptor, 'processed': 0, 'last_id': 0,
                            'chain': INITIAL_CHAIN, 'cursor': descriptor['cursor'], 'complete': False}
         self.pending = None
@@ -189,7 +195,7 @@ class PagedGallerySource(GallerySource):
         return row, photo
 
     def get_page(self, cursor, stopped):
-        descriptor = self.checkpoint['descriptor']
+        descriptor = self.loaded()['descriptor']
         return self.request('GET', '/' + descriptor['snapshotId'] + '/pages', stopped,
                             params={'cursor': cursor, 'limit': PAGE_SIZE})
 
@@ -197,8 +203,8 @@ class PagedGallerySource(GallerySource):
         while self.processed < self.total:
             if self.pending is not None:
                 raise RuntimeError('Previous page must be acknowledged after its gallery write')
-            descriptor = self.checkpoint['descriptor']
-            cursor = self.checkpoint['cursor']
+            descriptor = self.loaded()['descriptor']
+            cursor = self.loaded()['cursor']
             page = self.get_page(cursor, stopped)
             if (not isinstance(page, dict) or page.get('protocol') != PROTOCOL
                     or page.get('snapshotId') != descriptor['snapshotId']
@@ -215,7 +221,7 @@ class PagedGallerySource(GallerySource):
                         or not 1 <= len(page['nextCursor']) <= 256 or page['nextCursor'] == cursor))):
                 raise ValueError('Invalid terminal page or cursor')
             rows, inventory = [], {}
-            last_id, chain = self.checkpoint['last_id'], self.checkpoint['chain']
+            last_id, chain = self.loaded()['last_id'], self.loaded()['chain']
             for item in page['items']:
                 row, photo = self.validate_item(item)
                 if row['id'] <= last_id:
@@ -245,7 +251,7 @@ class PagedGallerySource(GallerySource):
         self.checkpoint, self.pending = self.pending, None
 
     def verify_complete(self):
-        if self.processed != self.total or self.checkpoint['chain'] != self.checkpoint['descriptor']['snapshotSha256']:
+        if self.processed != self.total or self.loaded()['chain'] != self.loaded()['descriptor']['snapshotSha256']:
             raise ValueError('Snapshot has not been completely verified')
 
     def renew_urls(self, stopped):
@@ -268,10 +274,11 @@ class PagedGallerySource(GallerySource):
         self.urls_refreshed_at = time.monotonic()
 
     def finish(self, stopped):
-        self.checkpoint['complete'] = True
-        atomic_json(self.checkpoint_path, self.checkpoint)
+        checkpoint = self.loaded()
+        checkpoint['complete'] = True
+        atomic_json(self.checkpoint_path, checkpoint)
         try:
-            self.request('DELETE', '/' + self.checkpoint['descriptor']['snapshotId'], stopped, limit=16384)
+            self.request('DELETE', '/' + checkpoint['descriptor']['snapshotId'], stopped, limit=16384)
         except httpx.HTTPStatusError as error:
             if error.response.status_code != 410:
                 raise

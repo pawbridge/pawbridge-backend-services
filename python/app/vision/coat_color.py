@@ -41,7 +41,11 @@ def describe(image, foreground, *, source="single_mask"):
         selected = selected[np.linspace(0, count - 1, MAX_SAMPLES, dtype=int)]
     pixels = np.asarray(image).reshape(-1, 3)[selected]
     with Image.fromarray(pixels.reshape(1, -1, 3), "RGB") as sample:
-        with ImageCms.applyTransform(sample, _transform()) as converted:
+        converted = ImageCms.applyTransform(sample, _transform())
+        # None is returned only for in-place transforms.
+        if converted is None:
+            raise RuntimeError("Lab color transform returned no image")
+        with converted:
             # LAB raw array export wraps negative a/b values around zero.
             # Read individual bands to keep neutral chroma centered at 128.
             bands = converted.split()
