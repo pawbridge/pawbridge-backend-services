@@ -508,7 +508,7 @@ def find_gaps(
                     found = joined
                     end = following.end
                     consumed = 2
-            if (not found or is_generic) and following_generic and _is_qualifier(token.word):
+            if (not found or is_generic) and following and following_generic and _is_qualifier(token.word):
                 # '근육 손상', '기생충 감염'은 붙여서 한 후보로 센다.
                 found = (token.word + following_generic, "shape")
                 end = following.end
@@ -517,7 +517,7 @@ def find_gaps(
                 name = _strip_trailing_words(token.word)
                 if _is_cue_name(name):
                     found = (name, "cue")
-            if found and consumed == 1 and not is_generic and following_generic:
+            if found and consumed == 1 and not is_generic and following and following_generic:
                 # '구더기증 감염'의 '감염'은 앞 후보에 딸린 말이다.
                 end = following.end
                 consumed = 2

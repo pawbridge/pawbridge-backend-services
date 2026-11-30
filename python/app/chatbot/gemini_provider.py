@@ -109,6 +109,9 @@ class GeminiChatbotProvider(ChatbotProvider):
                         await asyncio.sleep(RETRY_DELAY_SECONDS)
                         continue
                     raise _provider_error(exc) from exc
+            else:
+                # 시도는 한 번 이상이고 마지막 시도는 break 아니면 raise로 끝나 여기에 오지 않는다.
+                raise RuntimeError("retry loop ended without a response")
 
         try:
             response_body = response.json()

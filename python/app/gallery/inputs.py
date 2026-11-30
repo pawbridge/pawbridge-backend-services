@@ -72,8 +72,8 @@ class GalleryInputPrefetch:
         if path.stat().st_size > 10 * 1024 * 1024:
             raise ValueError("Gallery photo exceeds 10MiB")
         digest = hashlib.sha256()
-        with path.open("rb") as source:
-            for chunk in iter(lambda: source.read(1024 * 1024), b""):
+        with path.open("rb") as file:
+            for chunk in iter(lambda: file.read(1024 * 1024), b""):
                 self._check()
                 digest.update(chunk)
         if digest.hexdigest() != row["source_sha256"]:

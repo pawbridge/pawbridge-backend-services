@@ -7,6 +7,7 @@
 
 import logging
 import re
+from collections.abc import Set as AbstractSet
 
 import httpx
 from pydantic import BaseModel, Field
@@ -29,8 +30,9 @@ SIMILAR_QUESTION = re.compile(r"(비슷|닮)\S*\s*(생긴\s*)?(다른\s*)?(아�
 # 경기-양평-2025-00429 같은 공고번호. 답 검사에서 도구 결과에 없는 번호를 찾는 데 쓴다.
 NOTICE_NUMBER = re.compile(r"[가-힣]{1,10}-[가-힣]{1,10}-\d{4}-\d{3,6}")
 
-SPECIES_NAMES = {"DOG": "개", "CAT": "고양이"}
-GENDER_NAMES = {"MALE": "수컷", "FEMALE": "암컷"}
+# 카드에 값이 없으면 None 키로 찾는다(없는 키라 None이 나온다).
+SPECIES_NAMES: dict[str | None, str] = {"DOG": "개", "CAT": "고양이"}
+GENDER_NAMES: dict[str | None, str] = {"MALE": "수컷", "FEMALE": "암컷"}
 
 NO_ANIMAL = "지금 보는 공고 번호를 몰라 비슷한 동물을 찾지 못했습니다. 동물 이름이나 공고번호를 지어내지 말고, 공고 목록에서 찾아보도록 안내하세요."
 NOTHING_SIMILAR = "지금 공고중이거나 보호중인 동물 가운데 사진이 비슷한 동물을 찾지 못했습니다. 비슷한 동물이 없다고 답하고, 동물을 지어내지 마세요."
@@ -131,6 +133,6 @@ def notice_numbers_in(texts) -> set[str]:
     return {found for text in texts for found in NOTICE_NUMBER.findall(text or "")}
 
 
-def unknown_notice_numbers(answer: str, allowed: set[str]) -> list[str]:
+def unknown_notice_numbers(answer: str, allowed: AbstractSet[str]) -> list[str]:
     """답에 나온 공고번호 중 도구 결과에 없는 번호. 모델이 번호를 지어내거나 한 자리라도 틀리면 걸린다."""
     return [found for found in NOTICE_NUMBER.findall(answer) if found not in allowed]
