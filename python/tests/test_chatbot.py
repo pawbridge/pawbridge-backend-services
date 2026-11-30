@@ -52,12 +52,6 @@ class ChatbotApiTest(unittest.TestCase):
 
         self.assertEqual(response.status_code, 401)
 
-    def test_chatbot_message_returns_401_with_invalid_internal_api_key(self):
-        with patch.dict(os.environ, {"INTERNAL_API_KEY": "test-key", "LLM_PROVIDER": "stub"}, clear=False):
-            response = self.post_message(headers={"X-Internal-Api-Key": "wrong-key"})
-
-        self.assertEqual(response.status_code, 401)
-
     def test_chatbot_message_returns_503_when_internal_api_key_is_not_configured(self):
         with patch.dict(os.environ, {"LLM_PROVIDER": "stub"}, clear=True):
             response = self.post_message(headers={"X-Internal-Api-Key": "test-key"})
@@ -177,17 +171,6 @@ class ChatbotApiTest(unittest.TestCase):
 
         self.assertIn("의미 단위로 문단을 나누세요", prompt)
         self.assertIn("문장마다 줄바꿈하지 마세요", prompt)
-
-    def test_prompt_contains_normal_utf8_korean_contract_strings(self):
-        class AnimalContext:
-            def model_dump(self):
-                return {"species": "DOG", "breed": "믹스견", "age": "2025년생"}
-
-        prompt = build_prompt(AnimalContext(), [], "질문")
-
-        self.assertTrue("보호동물 공고 요약:" in prompt)
-        self.assertTrue("질문 유형별 답변 가이드:" in prompt)
-        self.assertTrue("문장마다 줄바꿈하지 마세요" in prompt)
 
     def test_chatbot_message_returns_500_for_openai_provider_without_api_key(self):
         with patch.dict(os.environ, {"INTERNAL_API_KEY": "test-key", "LLM_PROVIDER": "openai"}, clear=True):

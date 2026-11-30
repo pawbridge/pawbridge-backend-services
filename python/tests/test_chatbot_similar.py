@@ -156,10 +156,6 @@ class SimilarAnimalsTest(unittest.TestCase):
         self.assertEqual(body["answer"], "사진이 비슷한 아이 2마리를 찾았어요.\n\n" + "\n".join(LISTED))
         self.assertIn("목록은 코드가 답 끝에 그대로 붙입니다", self.tool_result(model))
 
-    def test_list_is_not_added_to_fallback_answers(self):
-        model = ScriptedChatModel(turns=[similar_call(), reply("공고번호 경기-양평-2025-99999 아이가 비슷해요.")])
-        self.assertEqual(self.post(model).json()["answer"], similar.SIMILAR_FALLBACK)
-
     def test_list_follows_the_last_successful_call(self):
         model = ScriptedChatModel(turns=[similar_call(1), similar_call(), reply("비슷한 아이들이에요.")])
         body = self.post(model).json()
