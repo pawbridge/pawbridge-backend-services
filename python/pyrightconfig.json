@@ -1,0 +1,6 @@
+{
+  "include": ["app"],
+  "pythonVersion": "3.11",
+  // python/typings의 빈 타입 파일(vision 전용 패키지)은 소스가 없다는 경고를 낸다.
+  "reportMissingModuleSource": "none"
+}
