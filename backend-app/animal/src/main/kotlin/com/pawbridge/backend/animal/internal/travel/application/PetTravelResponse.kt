@@ -5,7 +5,8 @@ import java.time.Instant
 class PetTravelResponse private constructor() {
 
     @JvmRecord
-    data class Region(val code: String?, val name: String?)
+    // placeCount counts the places the region's public list shows (same visibility and content types as places()).
+    data class Region(val code: String?, val name: String?, val placeCount: Long)
 
     @JvmRecord
     data class Regions(val items: List<Region>, val fetchedAt: Instant?, val availability: String?) {
