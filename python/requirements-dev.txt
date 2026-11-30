@@ -1,4 +1,8 @@
 # 개발 검사 도구. 운영 이미지와 Mac 네이티브 가상환경에는 설치하지 않는다.
-# pyright는 다른 패키지가 없는 가상환경에서 돌린다(CI와 같은 조건). Node.js는 nodejs-wheel-binaries가 함께 받는다.
+# pyright는 운영 python-api 의존성(-c constraints.txt -r requirements.txt)과 함께 설치한 환경에서 돌린다(CI와 같은 조건).
+# Node.js는 nodejs-wheel-binaries가 함께 받는다.
 pyright[nodejs]==1.1.414
 nodejs-wheel-binaries==24.19.0
+nodeenv==1.12.0
+# 운영 이미지는 packaging을 기반 이미지에서 받는다(Dockerfile). 검사 환경도 같은 판으로 고정한다.
+packaging==26.3
