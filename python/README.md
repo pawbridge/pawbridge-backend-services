@@ -93,7 +93,15 @@ python -m app.entrypoints.health_gap_cli --notices /path/to/notices.csv --output
 
 ## 로컬 시험
 
-GitHub Actions는 `python/` 전체가 컴파일되는지만 확인합니다. 시험은 병합 전에 로컬에서 돌립니다. 의존성을 새로 설치하지 않도록 운영 중인 `python-ai-service` 이미지 안에서 네트워크 없이, 소스는 읽기 전용으로 붙여 실행합니다. 이 이미지에는 사진 서비스 시험에 필요한 의존성도 들어 있습니다.
+GitHub Actions는 `python/` 전체가 컴파일되는지와 `python/app`의 pyright 타입 검사(운영 python-api 판, 오류 0건)만 확인합니다. 같은 검사를 로컬에서 돌리려면 `python/`에서 다음을 실행합니다. `venv/`는 커밋하지 않습니다(.gitignore). 처음 한 번 가상환경을 만들고, 판 파일이 바뀌면 설치만 다시 합니다.
+
+```bash
+uv venv --python 3.11 venv
+uv pip install --python venv/bin/python -c constraints.txt -r requirements.txt -r requirements-dev.txt
+venv/bin/pyright --pythonpath venv/bin/python
+```
+
+시험은 병합 전에 로컬에서 돌립니다. 의존성을 새로 설치하지 않도록 운영 중인 `python-ai-service` 이미지 안에서 네트워크 없이, 소스는 읽기 전용으로 붙여 실행합니다. 이 이미지에는 사진 서비스 시험에 필요한 의존성도 들어 있습니다.
 
 ```bash
 docker run --rm --network none --read-only --tmpfs /tmp -e PYTHONDONTWRITEBYTECODE=1 \
