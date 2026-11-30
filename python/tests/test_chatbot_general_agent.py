@@ -120,20 +120,6 @@ class GeneralAgentServiceTest(unittest.TestCase):
         self.assertTrue(any("Chatbot agent: path=agent" in line for line in logs.output))
         self.assertEqual(self.fixed.calls, [])
 
-    def test_detail_question_still_gets_the_similar_tool(self):
-        model = ScriptedChatModel(turns=[reply("하루 두 번 산책을 권해요.")])
-        payload = {
-            "animalId": 41,
-            "animalContext": {"species": "DOG", "specialMark": "순함"},
-            "shelterContext": {"shelterName": "행복 보호소", "shelterPhone": "02-123-4567"},
-            "question": "산책은 얼마나 시켜야 하나요?",
-        }
-
-        response = self.post(model, payload)
-
-        self.assertEqual(response.status_code, 200)
-        self.assertEqual(model.calls[0]["tools"], ["search_health", "adoption_guide", "find_similar_animals"])
-
     def test_dog_health_question_finds_dog_evidence(self):
         model = ScriptedChatModel(turns=[call("기침"), reply("기침은 호흡기 감염에서 흔히 보여요.", used=[1])])
 

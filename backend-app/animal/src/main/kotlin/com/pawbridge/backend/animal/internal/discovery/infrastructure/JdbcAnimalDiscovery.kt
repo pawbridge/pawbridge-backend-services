@@ -1,6 +1,7 @@
 package com.pawbridge.backend.animal.internal.discovery.infrastructure
 
 import com.pawbridge.backend.animal.internal.discovery.application.AnimalDiscovery
+import com.pawbridge.backend.animal.internal.discovery.application.AnimalDiscovery.AgeGroup
 import com.pawbridge.backend.animal.internal.discovery.application.AnimalDiscovery.AnimalStatus
 import com.pawbridge.backend.animal.internal.discovery.application.AnimalDiscovery.ApiSource
 import com.pawbridge.backend.animal.internal.discovery.application.AnimalDiscovery.Details
@@ -101,6 +102,8 @@ class JdbcAnimalDiscovery : AnimalDiscovery {
                 conditions.where.add("a.birth_year>=:minBirthYear")
                 conditions.parameters.addValue("minBirthYear", year - request.maxAge)
             }
+            ageGroups(conditions, request.ageGroups, year)
+            noticeEndWithin(conditions, request.noticeEndWithinDays)
             region(conditions, request.region)
             address(conditions, "city", request.city)
             if (breed != null) {
@@ -195,25 +198,37 @@ class JdbcAnimalDiscovery : AnimalDiscovery {
                 return
             }
             val vector = "(ad.tokens || sd.tokens)"
-            val query = "plainto_tsquery('simple',:" + name + "Tokens)"
-            conditions.parameters.addValue(name + "Tokens", analyzed.joinToString(" "))
+            val query: String
             if (relation == null) {
-                var tokenIndex = 0
-                for (token in java.util.LinkedHashSet(analyzed)) {
-                    val parameter = name + "Term" + tokenIndex++
-                    conditions.parameters.addValue(parameter, token)
-                    val termQuery = "plainto_tsquery('simple',:" + parameter + ")"
+                // 낱말마다 같은 뜻의 낱말(색)을 OR로 묶고, 묶음끼리는 AND다.
+                val groups = java.util.LinkedHashSet(analyzed.map { analyzer.alternatives(it) })
+                var alternativeIndex = 0
+                val groupQueries = groups.map { group ->
+                    group.joinToString(" || ", "(", ")") { word ->
+                        val parameter = name + "Word" + alternativeIndex++
+                        conditions.parameters.addValue(parameter, word)
+                        "plainto_tsquery('simple',:" + parameter + ")"
+                    }
+                }
+                query = groupQueries.joinToString(" && ", "(", ")")
+                for ((tokenIndex, group) in groups.withIndex()) {
+                    if (tokenIndex == 3) {
+                        break
+                    }
+                    val termQuery = groupQueries[tokenIndex]
+                    // 낱말 하나가 여러 낱말로 쪼개지거나 비면(numnode<>1) 미리 거르지 않는다. 색 묶음은 늘 낱말들의 OR라 거른다.
+                    val guard = if (group.size == 1) "numnode(" + termQuery + ")<>1 OR " else ""
                     conditions.where.add(
-                        "(numnode(" + termQuery + ")<>1 OR a.id IN (SELECT d.animal_id" +
+                        "(" + guard + "a.id IN (SELECT d.animal_id" +
                             " FROM pawbridge_animal.animal_search_documents d WHERE d.tokens @@ " + termQuery +
                             " UNION ALL SELECT resident.id FROM pawbridge_animal.shelter_search_documents shelter_doc" +
                             " JOIN pawbridge_animal.animals resident ON resident.shelter_id=shelter_doc.shelter_id" +
                             " WHERE shelter_doc.tokens @@ " + termQuery + "))",
                     )
-                    if (tokenIndex == 3) {
-                        break
-                    }
                 }
+            } else {
+                query = "plainto_tsquery('simple',:" + name + "Tokens)"
+                conditions.parameters.addValue(name + "Tokens", analyzed.joinToString(" "))
             }
             conditions.where.add(vector + " @@ " + query)
             conditions.scores.add("ts_rank_cd(" + vector + "," + query + ",32)")
@@ -343,6 +358,37 @@ class JdbcAnimalDiscovery : AnimalDiscovery {
                 condition += " AND NOT (" + excluded.joinToString(" OR ") + ")"
             }
             conditions.where.add("($condition)")
+        }
+
+        /** 고른 나이 구간 중 하나에 들면 된다. 나이는 출생연도로 센 값(올해 - 출생연도)이라 출생연도가 없으면 빠진다. */
+        private fun ageGroups(conditions: Conditions, groups: List<AgeGroup>, year: Int) {
+            if (groups.isEmpty()) {
+                return
+            }
+            val ranges = groups.distinct().map { group ->
+                when (group) {
+                    AgeGroup.UNDER_ONE -> "a.birth_year>=:ageUnderOneFrom"
+                    AgeGroup.ONE_TO_SIX -> "a.birth_year BETWEEN :ageOneToSixFrom AND :ageOneToSixTo"
+                    AgeGroup.SEVEN_PLUS -> "a.birth_year<=:ageSevenPlusTo"
+                }
+            }
+            conditions.parameters.addValue("ageUnderOneFrom", year)
+                .addValue("ageOneToSixFrom", year - 6).addValue("ageOneToSixTo", year - 1)
+                .addValue("ageSevenPlusTo", year - 7)
+            conditions.where.add(ranges.joinToString(" OR ", "(", ")"))
+        }
+
+        /** 오늘부터 정한 날수 안에 공고가 끝나는 동물. 이미 끝난 공고는 빠진다. */
+        private fun noticeEndWithin(conditions: Conditions, days: Int?) {
+            if (days == null) {
+                return
+            }
+            if (days < 1 || days > 30) {
+                throw IllegalArgumentException("공고 기한은 1일 이상 30일 이하여야 합니다.")
+            }
+            val today = LocalDate.now()
+            conditions.where.add("a.notice_end_date BETWEEN :noticeEndFrom AND :noticeEndTo")
+            conditions.parameters.addValue("noticeEndFrom", today).addValue("noticeEndTo", today.plusDays(days.toLong()))
         }
 
         private fun address(conditions: Conditions, name: String, value: String?) {

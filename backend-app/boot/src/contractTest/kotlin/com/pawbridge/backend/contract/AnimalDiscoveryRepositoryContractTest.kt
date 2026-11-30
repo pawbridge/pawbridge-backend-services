@@ -2,6 +2,7 @@ package com.pawbridge.backend.contract
 
 import com.pawbridge.backend.animal.internal.command.infrastructure.search.PostgresqlSearchProjector
 import com.pawbridge.backend.animal.internal.discovery.application.AnimalDiscovery
+import com.pawbridge.backend.animal.internal.discovery.application.AnimalDiscovery.AgeGroup
 import com.pawbridge.backend.animal.internal.discovery.application.AnimalDiscovery.AnimalStatus
 import com.pawbridge.backend.animal.internal.discovery.application.AnimalDiscovery.Gender
 import com.pawbridge.backend.animal.internal.discovery.application.AnimalDiscovery.Order
@@ -45,8 +46,9 @@ class AnimalDiscoveryRepositoryContractTest : AnimalRepositoryContractBase() {
         species: Species? = null, breed: String? = null, gender: Gender? = null, status: AnimalStatus? = null,
         minAge: Int? = null, maxAge: Int? = null, region: String? = null, city: String? = null, keyword: String? = null,
         noticeNo: String? = null, shelterId: Long? = null, from: String? = null, to: String? = null,
+        ageGroups: List<AgeGroup> = listOf(), noticeEndWithinDays: Int? = null,
     ) = Search(species, breed, gender, null, status, minAge, maxAge, region, city, keyword, noticeNo, shelterId,
-        from?.let(LocalDate::parse), to?.let(LocalDate::parse))
+        from?.let(LocalDate::parse), to?.let(LocalDate::parse), ageGroups, noticeEndWithinDays)
 
     private fun ids(result: AnimalDiscovery.Page) = result.content().map { it.id!! }
 
@@ -88,6 +90,42 @@ class AnimalDiscoveryRepositoryContractTest : AnimalRepositoryContractBase() {
         // then
         assertThat(ids(result)).isEqualTo(listOf(10L))
         assertThat(ids(byBreed)).isEqualTo(listOf(10L))
+    }
+
+    @Test
+    fun `나이 구간을 여러 개 줄 때__검색하면__출생연도로 센 나이가 고른 구간 중 하나에 드는 동물만 준다`() {
+        // given
+        seedAnimal(10, 1, birthYear = thisYear)
+        seedAnimal(11, 1, birthYear = thisYear - 1)
+        seedAnimal(12, 1, birthYear = thisYear - 6)
+        seedAnimal(13, 1, birthYear = thisYear - 7)
+        seedAnimal(14, 1, birthYear = null)
+        fun byGroups(vararg groups: AgeGroup) = ids(discovery.search(search(ageGroups = groups.toList()), page())).sorted()
+
+        // when, then
+        assertThat(byGroups(AgeGroup.UNDER_ONE)).isEqualTo(listOf(10L))
+        assertThat(byGroups(AgeGroup.ONE_TO_SIX)).isEqualTo(listOf(11L, 12L))
+        assertThat(byGroups(AgeGroup.SEVEN_PLUS)).isEqualTo(listOf(13L))
+        assertThat(byGroups(AgeGroup.UNDER_ONE, AgeGroup.SEVEN_PLUS)).isEqualTo(listOf(10L, 13L))
+        assertThat(byGroups()).`as`("구간을 안 고르면 출생연도 없는 동물까지 모두").isEqualTo(listOf(10L, 11L, 12L, 13L, 14L))
+    }
+
+    @Test
+    fun `공고 끝나는 날 기한을 줄 때__검색하면__오늘부터 그 날수 안에 끝나는 동물만 주고 기한이 어긋나면 질의 전에 거부한다`() {
+        // given
+        val today = LocalDate.now()
+        seedAnimal(10, 1, noticeEnd = today.minusDays(1).toString())
+        seedAnimal(11, 1, noticeEnd = today.toString())
+        seedAnimal(12, 1, noticeEnd = today.plusDays(7).toString())
+        seedAnimal(13, 1, noticeEnd = today.plusDays(8).toString())
+
+        // when
+        val result = discovery.search(search(noticeEndWithinDays = 7), page())
+
+        // then
+        assertThat(ids(result)).isEqualTo(listOf(11L, 12L))
+        assertThatThrownBy { discovery.search(search(noticeEndWithinDays = 0), page()) }.isInstanceOf(IllegalArgumentException::class.java)
+        assertThatThrownBy { discovery.search(search(noticeEndWithinDays = 31), page()) }.isInstanceOf(IllegalArgumentException::class.java)
     }
 
     @Test
@@ -196,6 +234,29 @@ class AnimalDiscoveryRepositoryContractTest : AnimalRepositoryContractBase() {
         assertThat(none.content()).isEmpty()
         assertThat(ids(relevance)).isEqualTo(listOf(11L))
         assertThat(projector.refreshAnimals(10)).`as`("Audit finds the documents current").isZero()
+    }
+
+    @Test
+    fun `색이 색 이름으로 적혀 있을 때__색을 꾸미는 말로 검색하면__같은 색 동물을 찾는다`() {
+        // given
+        seedAnimal(10, 1, breed = "푸들", color = "흰색")
+        seedAnimal(11, 1, breed = "푸들", color = "검은색")
+        seedAnimal(12, 1, breed = "푸들", color = "갈색")
+        seedAnimal(13, 1, breed = "믹스견", color = "갈색", specialMark = "흰 털이 섞임")
+        val projector = PostgresqlSearchProjector(JdbcTemplate(writeSource), TransactionTemplate(writeManager), analyzer)
+        projector.refreshShelters(10)
+        projector.refreshAnimals(10)
+        fun byKeyword(keyword: String) = ids(discovery.search(search(keyword = keyword), page())).sorted()
+
+        // when, then
+        assertThat(byKeyword("흰 푸들")).isEqualTo(listOf(10L))
+        assertThat(byKeyword("하얀 푸들")).isEqualTo(listOf(10L))
+        assertThat(byKeyword("흰색 푸들")).isEqualTo(listOf(10L))
+        assertThat(byKeyword("검은 푸들")).isEqualTo(listOf(11L))
+        assertThat(byKeyword("까만 푸들")).isEqualTo(listOf(11L))
+        assertThat(byKeyword("검정 푸들")).isEqualTo(listOf(11L))
+        assertThat(byKeyword("흰색")).`as`("색 이름으로 찾아도 꾸미는 말로 적힌 특징을 찾는다").isEqualTo(listOf(10L, 13L))
+        assertThat(byKeyword("갈색 푸들")).`as`("다른 색은 섞지 않는다").isEqualTo(listOf(12L))
     }
 
     @Test

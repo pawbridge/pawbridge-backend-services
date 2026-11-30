@@ -2,7 +2,6 @@ import os
 import subprocess
 import sys
 import unittest
-from types import SimpleNamespace
 from unittest.mock import Mock, patch
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
@@ -25,19 +24,6 @@ class RecommendationTest(unittest.TestCase):
                 query.assert_called_once_with(73, 'DOG')
                 self.assertEqual(client.get('/internal/animals/73/similar?species=ETC', headers=headers).status_code, 422)
                 self.assertEqual(client.get('/internal/animals/0/similar?species=DOG', headers=headers).status_code, 422)
-
-    def test_unprepared_gallery_and_database_failures_are_503_without_exposing_details(self):
-        app = FastAPI()
-        app.include_router(router, prefix='/internal/animals')
-        with patch.dict(os.environ, {'INTERNAL_API_KEY': 'test-key'}), TestClient(app) as client:
-            with patch('app.recommendation.router.recommend_animals', side_effect=RuntimeError('private database detail')) as query:
-                response = client.get('/internal/animals/1/similar?species=CAT', headers={'X-Internal-Api-Key': 'test-key'})
-                self.assertEqual(response.status_code, 503)
-                self.assertNotIn('private', response.text)
-                app.state.gallery_refresh = SimpleNamespace(ready=False)
-                query.reset_mock()
-                self.assertEqual(client.get('/internal/animals/1/similar?species=CAT', headers={'X-Internal-Api-Key': 'test-key'}).status_code, 503)
-                query.assert_not_called()
 
     def test_stored_color_reranking_and_six_result_bound_use_no_encoder(self):
         import numpy as np

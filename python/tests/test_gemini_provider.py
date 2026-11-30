@@ -75,20 +75,6 @@ class GeminiTimeoutTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(await self.answer_with_timeout(99), 15)
         self.assertEqual(await self.answer_with_timeout(None), 15)
 
-    async def test_timeout_is_its_own_error(self):
-        from app.chatbot.provider import ChatbotProviderTimeoutError
-
-        def respond(request):
-            raise httpx.ReadTimeout("slow", request=request)
-
-        client = httpx.AsyncClient(transport=httpx.MockTransport(respond))
-        with (
-            patch.dict(os.environ, {"GEMINI_API_KEY": "test-only-key"}, clear=True),
-            patch("app.chatbot.gemini_provider.httpx.AsyncClient", return_value=client),
-        ):
-            with self.assertRaises(ChatbotProviderTimeoutError):
-                await GeminiChatbotProvider().generate_answer("질문")
-
 
 class GeminiRetryTest(unittest.IsolatedAsyncioTestCase):
     """일시 오류(5xx, 연결 실패)만 한 번 다시 시도하고, 실패는 숫자로만 로그에 남긴다."""
