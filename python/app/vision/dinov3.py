@@ -32,9 +32,7 @@ class AnimalEmbedding:
 def gallery_index():
     settings = VisionSettings.load()
     index, profile = settings.index, settings.visual_profile
-    index_profile = ("sam3-animal-focus" if index.startswith("animals-lost-dinov3-sam3-")
-                     else "animal-focus" if index.startswith("animals-lost-dinov3-focus-")
-                     else "original")
+    index_profile = "sam3-animal-focus" if index.startswith("animals-lost-dinov3-sam3-") else "original"
     if profile != index_profile:
         raise RuntimeError("Visual profile requires its own matching gallery index")
     return index
@@ -52,14 +50,10 @@ class DinoV3Encoder:
     def __init__(self):
         from app.vision.gpu_device import inference_device
         self.device = inference_device()
-        if self.device == "mps" and visual_profile() == "animal-focus":
-            raise RuntimeError("The legacy animal-focus profile requires CUDA; select sam3-animal-focus for MPS")
         import torch
         import timm
         settings = VisionSettings.load()
         checkpoint, pooling = settings.dinov3_checkpoint, settings.pooling
-        if pooling == "token" and visual_profile() == "animal-focus":
-            raise RuntimeError("CLS pooling is only validated with the original and SAM 3 profiles")
         if not checkpoint:
             raise RuntimeError("DINOV3_CHECKPOINT is required")
         checkpoint = Path(checkpoint)
@@ -100,10 +94,6 @@ class DinoV3Encoder:
             raise RuntimeError("DINOv3 model does not accept a non-default input size")
         self.transform = timm.data.create_transform(
             **{**config, "input_size": (3, self.input_size, self.input_size)}, is_training=False)
-        if visual_profile() == "animal-focus":
-            from app.vision.animal_focus import AnimalFocus, FOCUS_VERSION
-            self.focus = AnimalFocus()
-            self.model_version = FOCUS_VERSION
         from app.vision.inference_gate import InferenceGate
         self.gate = InferenceGate()
 
@@ -144,7 +134,7 @@ class DinoV3Encoder:
         with self.gate.acquire(background=background), autorelease_pool(self.device):
             try:
                 if self.focus is None:
-                    raise RuntimeError("Color backfill requires an animal-focus encoder")
+                    raise RuntimeError("Color backfill requires the sam3-animal-focus encoder")
                 arguments = {} if prepared_focus_image is None else {"prepared_image": prepared_focus_image}
                 prepared = self.focus.prepare(image, species, **arguments)
                 try:

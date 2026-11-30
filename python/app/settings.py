@@ -32,7 +32,7 @@ class VisionSettings(_Settings):
     device: Literal["cuda", "mps"] = Field("cuda", alias="LOST_SEARCH_DEVICE")
     # The launcher must set this before the process imports torch.
     mps_fallback: str = Field("", alias="PYTORCH_ENABLE_MPS_FALLBACK")
-    visual_profile: Literal["original", "animal-focus", "sam3-animal-focus"] = Field(
+    visual_profile: Literal["original", "sam3-animal-focus"] = Field(
         "original", alias="LOST_SEARCH_VISUAL_PROFILE")
     index: str = Field("animals-lost-dinov3-large-v1", pattern=r"^animals-lost-dinov3-[a-z0-9][a-z0-9-]{0,80}$",
                        alias="LOST_SEARCH_INDEX")
@@ -45,7 +45,6 @@ class VisionSettings(_Settings):
     # 비우면 끈다. 수동 갤러리 빌드에서만 켜서 SAM 3 출력(박스, 마스크, 점수)을 사진별로 남기고,
     # 다음 재계산(DINOv3 교체 등)에서 SAM 3를 다시 돌리지 않는다.
     focus_cache_dir: str = Field("", alias="LOST_SEARCH_FOCUS_CACHE_DIR")
-    animal_focus_checkpoint: str = Field("", alias="ANIMAL_FOCUS_CHECKPOINT")
 
     @model_validator(mode="after")
     def supported_input_size(self):
