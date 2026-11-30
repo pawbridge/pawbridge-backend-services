@@ -6,6 +6,7 @@ import com.fasterxml.jackson.databind.SerializationFeature
 import com.fasterxml.jackson.databind.json.JsonMapper
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule
 import com.pawbridge.backend.animal.internal.discovery.application.AnimalDiscovery
+import com.pawbridge.backend.animal.internal.discovery.application.AnimalDiscovery.AgeGroup
 import com.pawbridge.backend.animal.internal.discovery.application.AnimalDiscovery.AnimalStatus
 import com.pawbridge.backend.animal.internal.discovery.application.AnimalDiscovery.ApiSource
 import com.pawbridge.backend.animal.internal.discovery.application.AnimalDiscovery.Details
@@ -96,6 +97,7 @@ class AnimalDiscoveryControllerTest {
                 .param("minAge", "2").param("maxAge", "8").param("region", "서울").param("city", "강남")
                 .param("keyword", "귀가 접힌").param("noticeNo", "서울-1").param("shelterId", "11")
                 .param("intakeFrom", "2026-09-01").param("intakeTo", "2026-09-30")
+                .param("ageGroup", "UNDER_ONE").param("ageGroup", "SEVEN_PLUS").param("noticeEndWithinDays", "7")
                 .param("page", "2").param("size", "30").param("sort", "age,asc"),
         ).andReturn().response
 
@@ -107,6 +109,7 @@ class AnimalDiscoveryControllerTest {
                     Species.CAT, "코리안 숏헤어", Gender.FEMALE, NeuterStatus.YES,
                     AnimalStatus.ADOPTED, 2, 8, "서울", "강남", "귀가 접힌", "서울-1", 11L,
                     LocalDate.of(2026, 9, 1), LocalDate.of(2026, 9, 30),
+                    listOf(AgeGroup.UNDER_ONE, AgeGroup.SEVEN_PLUS), 7,
                 ),
                 PageRequest(2, 30, listOf(Order("age", true)), true),
             )
@@ -121,12 +124,15 @@ class AnimalDiscoveryControllerTest {
         // when
         val wrongSpecies = mvc.perform(get("/api/v1/animals").param("species", "dog")).andReturn().response
         val wrongDate = mvc.perform(get("/api/v1/animals").param("intakeFrom", "2026-02-30")).andReturn().response
+        val wrongAgeGroup = mvc.perform(get("/api/v1/animals").param("ageGroup", "PUPPY")).andReturn().response
 
         // then
         assertThat(wrongSpecies.status).isEqualTo(400)
         assertThat(wrongDate.status).isEqualTo(400)
         assertThat(json.readTree(wrongSpecies.contentAsString).path("message").asText()).startsWith("species: ")
         assertThat(json.readTree(wrongDate.contentAsString).path("message").asText()).startsWith("intakeFrom: ")
+        assertThat(wrongAgeGroup.status).isEqualTo(400)
+        assertThat(json.readTree(wrongAgeGroup.contentAsString).path("message").asText()).startsWith("ageGroup")
         confirmVerified(animals)
     }
 
