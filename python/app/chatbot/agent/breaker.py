@@ -12,6 +12,9 @@ uvicorn 프로세스 하나 안의 메모리 상태다.
 지금 사용량에서는 동시 질문이 드물어 받아들인다.
 """
 
+from collections.abc import Awaitable, Callable
+from typing import cast
+
 from circuitbreaker import CircuitBreaker, CircuitBreakerError
 
 from app.chatbot.agent.models import is_provider_unavailable
@@ -45,7 +48,7 @@ def primary_breaker() -> CircuitBreaker:
     return _PRIMARY
 
 
-def guarded(run_once):
+def guarded(run_once) -> Callable[..., Awaitable[tuple]]:
     """주 제공자 시도를 차단기로 감싼다. 열려 있으면 부르지 않고 CircuitBreakerError를 낸다.
 
     run_once는 오류를 예외 대신 (run, error)로 돌려주므로, 못 쓰는 오류만 PrimaryUnavailable로 바꿔
@@ -59,4 +62,5 @@ def guarded(run_once):
             raise PrimaryUnavailable(run, error)
         return run, error
 
-    return attempt
+    # 라이브러리 데코레이터는 타입 정보가 없어 감싼 결과가 코루틴 함수인지 모른다.
+    return cast(Callable[..., Awaitable[tuple]], attempt)

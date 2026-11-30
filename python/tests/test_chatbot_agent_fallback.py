@@ -167,6 +167,22 @@ class FallbackProviderTest(unittest.TestCase):
         self.assertIn("path=error stop=upstream error=ModelAPIError", lines[1])
         self.assertTrue(lines[1].endswith("provider=openai"))
 
+    def test_backup_failure_after_open_breaker_skip_is_not_switched_again(self):
+        for _ in range(3):
+            primary = ScriptedChatModel(turns=[ModelAPIError("529 overloaded")])
+            self.post_with_backup(primary, ScriptedChatModel(turns=[reply("보호소에 물어보세요.")]))
+        self.assertEqual(primary_breaker().state, "open")
+        primary = ScriptedChatModel(turns=[reply("불리면 안 됨")])
+        backup = ScriptedChatModel(turns=[ModelAPIError("503")])
+        response, lines = self.post_with_backup(primary, backup)
+        self.assertEqual(response.status_code, 502)
+        self.assertEqual(primary.calls, [])
+        self.assertEqual(len(backup.calls), 1)
+        self.assertEqual(len(lines), 2)
+        self.assertIn("path=skip stop=breaker_open", lines[0])
+        self.assertIn("path=error stop=upstream error=ModelAPIError", lines[1])
+        self.assertTrue(lines[1].endswith("provider=openai"))
+
     def test_fixed_flow_after_switch_uses_backup_provider(self):
         primary = ScriptedChatModel(turns=[ModelAPIError("503")])
         backup = ScriptedChatModel(turns=[AIMessage(content="  ")])

@@ -5,6 +5,7 @@ import math
 import re
 import warnings
 from datetime import date
+from functools import partial
 from PIL import Image, ImageOps, UnidentifiedImageError
 from app.vision.coat_color import mismatch_against, ranking_weight
 
@@ -121,12 +122,12 @@ def search_photo(data, species, lost_date=None, region=None, description=None, i
     store, alias = get_postgresql_store(), gallery_index()
     statuses = ACTIVE_STATUSES + (RESOLVED_STATUSES if include_adopted_or_returned else ())
     hits = store.search(alias, embedding, species, statuses, CANDIDATE_POOL)
-    ranking = dict(lost_date=lost_date, region=region, description=description,
-                   coat_color=embedding.coat_color, color_weight=color_weight)
-    result = {"candidates": rank_candidates(hits, **ranking)}
+    ranking = partial(rank_candidates, lost_date=lost_date, region=region, description=description,
+                      coat_color=embedding.coat_color, color_weight=color_weight)
+    result = {"candidates": ranking(hits)}
     if include_deceased:
         # 사망 기록은 별도 검색으로 뽑아 살아 있는 후보의 상위 자리를 차지하지 않게 한다. 사진 벡터는 위에서 한 번만 계산한다.
         # 끈 요청의 응답에는 이 키를 넣지 않아, 이 필드를 모르는 이전 호출자와도 응답 모양이 같다.
         deceased = store.search(alias, embedding, species, DECEASED_STATUSES, CANDIDATE_POOL)
-        result["deceasedCandidates"] = rank_candidates(deceased, **ranking, limit=MAX_DECEASED_RESULTS)
+        result["deceasedCandidates"] = ranking(deceased, limit=MAX_DECEASED_RESULTS)
     return result

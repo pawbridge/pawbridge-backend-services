@@ -7,7 +7,8 @@ class PhotoPrefetch:
     def __init__(self, rows, provider):
         self.rows = iter(rows)
         self.provider = provider
-        self.executor = None
+        # Threads start on the first submit, not here.
+        self.executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix='gallery-photo')
         self.future = None
         self.pending_id = None
 
@@ -22,7 +23,6 @@ class PhotoPrefetch:
             self.future = self.executor.submit(self._open, row)
 
     def __enter__(self):
-        self.executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix='gallery-photo')
         try:
             self._submit_next()
         except BaseException:

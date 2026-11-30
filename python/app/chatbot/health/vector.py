@@ -18,8 +18,6 @@ RULE_ONLY_CONTEXTS = {"positive", "negative", "vaccination"}
 
 
 class Embedder(Protocol):
-    name: str
-
     def embed(self, texts: list[str], kind: Literal["query", "passage"]) -> np.ndarray:
         """정규화된 벡터(행마다 길이 1)를 돌려준다."""
         ...

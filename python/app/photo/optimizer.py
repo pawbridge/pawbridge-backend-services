@@ -5,6 +5,7 @@ from hashlib import sha256
 from io import BytesIO
 
 from PIL import Image, ImageOps, UnidentifiedImageError
+from PIL.MpoImagePlugin import MpoImageFile
 
 MAX_INPUT_BYTES = 10 * 1024 * 1024
 MAX_PIXELS = 16_000_000
@@ -43,7 +44,7 @@ def _encode_webp(photo: Image.Image) -> bytes:
     return output.getvalue()
 
 
-def _preserve_mpo(source: Image.Image, data: bytes) -> OptimizedPhoto:
+def _preserve_mpo(source: MpoImageFile, data: bytes) -> OptimizedPhoto:
     # MPO may carry auxiliary JPEG frames. Re-encoding only the first would discard them.
     try:
         if not 1 <= source.n_frames <= MAX_MPO_FRAMES:
@@ -82,7 +83,7 @@ def optimize_photo(data: bytes) -> OptimizedPhoto:
 
     try:
         with Image.open(BytesIO(data)) as source:
-            if source.format == "MPO":
+            if isinstance(source, MpoImageFile):
                 return _preserve_mpo(source, data)
             if source.format not in MIME_TYPES:
                 raise InvalidPhoto("Only JPEG, MPO, static PNG and WebP are supported")
