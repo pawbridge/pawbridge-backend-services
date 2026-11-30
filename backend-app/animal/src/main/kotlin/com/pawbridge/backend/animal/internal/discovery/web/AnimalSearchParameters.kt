@@ -1,5 +1,6 @@
 package com.pawbridge.backend.animal.internal.discovery.web
 
+import com.pawbridge.backend.animal.internal.discovery.application.AnimalDiscovery.AgeGroup
 import com.pawbridge.backend.animal.internal.discovery.application.AnimalDiscovery.AnimalStatus
 import com.pawbridge.backend.animal.internal.discovery.application.AnimalDiscovery.Gender
 import com.pawbridge.backend.animal.internal.discovery.application.AnimalDiscovery.NeuterStatus
@@ -30,6 +31,9 @@ data class AnimalSearchParameters(
     @field:DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
     @get:DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
     val intakeTo: LocalDate?,
+    // 같은 이름을 여러 번 보내 여러 구간을 고른다(ageGroup=UNDER_ONE&ageGroup=SEVEN_PLUS).
+    val ageGroup: List<AgeGroup>?,
+    val noticeEndWithinDays: Int?,
 ) {
     internal fun search(): Search {
         return Search(
@@ -47,6 +51,8 @@ data class AnimalSearchParameters(
             shelterId,
             intakeFrom,
             intakeTo,
+            ageGroup ?: listOf(),
+            noticeEndWithinDays,
         )
     }
 }

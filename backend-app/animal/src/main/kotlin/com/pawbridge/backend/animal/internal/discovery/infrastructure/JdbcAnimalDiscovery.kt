@@ -1,6 +1,7 @@
 package com.pawbridge.backend.animal.internal.discovery.infrastructure
 
 import com.pawbridge.backend.animal.internal.discovery.application.AnimalDiscovery
+import com.pawbridge.backend.animal.internal.discovery.application.AnimalDiscovery.AgeGroup
 import com.pawbridge.backend.animal.internal.discovery.application.AnimalDiscovery.AnimalStatus
 import com.pawbridge.backend.animal.internal.discovery.application.AnimalDiscovery.ApiSource
 import com.pawbridge.backend.animal.internal.discovery.application.AnimalDiscovery.Details
@@ -101,6 +102,8 @@ class JdbcAnimalDiscovery : AnimalDiscovery {
                 conditions.where.add("a.birth_year>=:minBirthYear")
                 conditions.parameters.addValue("minBirthYear", year - request.maxAge)
             }
+            ageGroups(conditions, request.ageGroups, year)
+            noticeEndWithin(conditions, request.noticeEndWithinDays)
             region(conditions, request.region)
             address(conditions, "city", request.city)
             if (breed != null) {
@@ -355,6 +358,37 @@ class JdbcAnimalDiscovery : AnimalDiscovery {
                 condition += " AND NOT (" + excluded.joinToString(" OR ") + ")"
             }
             conditions.where.add("($condition)")
+        }
+
+        /** 고른 나이 구간 중 하나에 들면 된다. 나이는 출생연도로 센 값(올해 - 출생연도)이라 출생연도가 없으면 빠진다. */
+        private fun ageGroups(conditions: Conditions, groups: List<AgeGroup>, year: Int) {
+            if (groups.isEmpty()) {
+                return
+            }
+            val ranges = groups.distinct().map { group ->
+                when (group) {
+                    AgeGroup.UNDER_ONE -> "a.birth_year>=:ageUnderOneFrom"
+                    AgeGroup.ONE_TO_SIX -> "a.birth_year BETWEEN :ageOneToSixFrom AND :ageOneToSixTo"
+                    AgeGroup.SEVEN_PLUS -> "a.birth_year<=:ageSevenPlusTo"
+                }
+            }
+            conditions.parameters.addValue("ageUnderOneFrom", year)
+                .addValue("ageOneToSixFrom", year - 6).addValue("ageOneToSixTo", year - 1)
+                .addValue("ageSevenPlusTo", year - 7)
+            conditions.where.add(ranges.joinToString(" OR ", "(", ")"))
+        }
+
+        /** 오늘부터 정한 날수 안에 공고가 끝나는 동물. 이미 끝난 공고는 빠진다. */
+        private fun noticeEndWithin(conditions: Conditions, days: Int?) {
+            if (days == null) {
+                return
+            }
+            if (days < 1 || days > 30) {
+                throw IllegalArgumentException("공고 기한은 1일 이상 30일 이하여야 합니다.")
+            }
+            val today = LocalDate.now()
+            conditions.where.add("a.notice_end_date BETWEEN :noticeEndFrom AND :noticeEndTo")
+            conditions.parameters.addValue("noticeEndFrom", today).addValue("noticeEndTo", today.plusDays(days.toLong()))
         }
 
         private fun address(conditions: Conditions, name: String, value: String?) {

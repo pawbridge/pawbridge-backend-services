@@ -2,6 +2,7 @@ package com.pawbridge.backend.contract
 
 import com.pawbridge.backend.animal.internal.command.infrastructure.search.PostgresqlSearchProjector
 import com.pawbridge.backend.animal.internal.discovery.application.AnimalDiscovery
+import com.pawbridge.backend.animal.internal.discovery.application.AnimalDiscovery.AgeGroup
 import com.pawbridge.backend.animal.internal.discovery.application.AnimalDiscovery.AnimalStatus
 import com.pawbridge.backend.animal.internal.discovery.application.AnimalDiscovery.Gender
 import com.pawbridge.backend.animal.internal.discovery.application.AnimalDiscovery.Order
@@ -45,8 +46,9 @@ class AnimalDiscoveryRepositoryContractTest : AnimalRepositoryContractBase() {
         species: Species? = null, breed: String? = null, gender: Gender? = null, status: AnimalStatus? = null,
         minAge: Int? = null, maxAge: Int? = null, region: String? = null, city: String? = null, keyword: String? = null,
         noticeNo: String? = null, shelterId: Long? = null, from: String? = null, to: String? = null,
+        ageGroups: List<AgeGroup> = listOf(), noticeEndWithinDays: Int? = null,
     ) = Search(species, breed, gender, null, status, minAge, maxAge, region, city, keyword, noticeNo, shelterId,
-        from?.let(LocalDate::parse), to?.let(LocalDate::parse))
+        from?.let(LocalDate::parse), to?.let(LocalDate::parse), ageGroups, noticeEndWithinDays)
 
     private fun ids(result: AnimalDiscovery.Page) = result.content().map { it.id!! }
 
@@ -88,6 +90,42 @@ class AnimalDiscoveryRepositoryContractTest : AnimalRepositoryContractBase() {
         // then
         assertThat(ids(result)).isEqualTo(listOf(10L))
         assertThat(ids(byBreed)).isEqualTo(listOf(10L))
+    }
+
+    @Test
+    fun `나이 구간을 여러 개 줄 때__검색하면__출생연도로 센 나이가 고른 구간 중 하나에 드는 동물만 준다`() {
+        // given
+        seedAnimal(10, 1, birthYear = thisYear)
+        seedAnimal(11, 1, birthYear = thisYear - 1)
+        seedAnimal(12, 1, birthYear = thisYear - 6)
+        seedAnimal(13, 1, birthYear = thisYear - 7)
+        seedAnimal(14, 1, birthYear = null)
+        fun byGroups(vararg groups: AgeGroup) = ids(discovery.search(search(ageGroups = groups.toList()), page())).sorted()
+
+        // when, then
+        assertThat(byGroups(AgeGroup.UNDER_ONE)).isEqualTo(listOf(10L))
+        assertThat(byGroups(AgeGroup.ONE_TO_SIX)).isEqualTo(listOf(11L, 12L))
+        assertThat(byGroups(AgeGroup.SEVEN_PLUS)).isEqualTo(listOf(13L))
+        assertThat(byGroups(AgeGroup.UNDER_ONE, AgeGroup.SEVEN_PLUS)).isEqualTo(listOf(10L, 13L))
+        assertThat(byGroups()).`as`("구간을 안 고르면 출생연도 없는 동물까지 모두").isEqualTo(listOf(10L, 11L, 12L, 13L, 14L))
+    }
+
+    @Test
+    fun `공고 끝나는 날 기한을 줄 때__검색하면__오늘부터 그 날수 안에 끝나는 동물만 주고 기한이 어긋나면 질의 전에 거부한다`() {
+        // given
+        val today = LocalDate.now()
+        seedAnimal(10, 1, noticeEnd = today.minusDays(1).toString())
+        seedAnimal(11, 1, noticeEnd = today.toString())
+        seedAnimal(12, 1, noticeEnd = today.plusDays(7).toString())
+        seedAnimal(13, 1, noticeEnd = today.plusDays(8).toString())
+
+        // when
+        val result = discovery.search(search(noticeEndWithinDays = 7), page())
+
+        // then
+        assertThat(ids(result)).isEqualTo(listOf(11L, 12L))
+        assertThatThrownBy { discovery.search(search(noticeEndWithinDays = 0), page()) }.isInstanceOf(IllegalArgumentException::class.java)
+        assertThatThrownBy { discovery.search(search(noticeEndWithinDays = 31), page()) }.isInstanceOf(IllegalArgumentException::class.java)
     }
 
     @Test

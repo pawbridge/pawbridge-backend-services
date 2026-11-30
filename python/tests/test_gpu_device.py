@@ -43,11 +43,6 @@ class GpuDeviceTest(unittest.TestCase):
                 with self.assertRaisesRegex(RuntimeError, "LOST_SEARCH_DEVICE"):
                     inference_device()
 
-    def test_legacy_focus_cannot_accidentally_construct_a_cuda_model_on_mps(self):
-        with patch.dict(os.environ, {"LOST_SEARCH_VISUAL_PROFILE": "animal-focus"}), patch("app.vision.gpu_device.inference_device", return_value="mps"):
-            with self.assertRaisesRegex(RuntimeError, "legacy animal-focus"):
-                DinoV3Encoder()
-
     def test_mps_oom_releases_gate_clears_mps_cache_and_allows_next_request(self):
         for color_only in (False, True):
             with self.subTest(color_only=color_only):

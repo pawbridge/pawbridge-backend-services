@@ -21,19 +21,13 @@ class DinoV3ContractTest(unittest.TestCase):
                 validate_vector(vector)
 
 
-class FocusProfileTest(unittest.TestCase):
-    def test_focus_requires_a_separate_index_and_cannot_reuse_original_vectors(self):
-        with patch.dict(os.environ, {"LOST_SEARCH_VISUAL_PROFILE": "animal-focus", "LOST_SEARCH_INDEX": "animals-lost-dinov3-eval-v1"}):
-            with self.assertRaises(RuntimeError):
-                gallery_index()
-        with patch.dict(os.environ, {"LOST_SEARCH_VISUAL_PROFILE": "animal-focus", "LOST_SEARCH_INDEX": "animals-lost-dinov3-focus-eval-v1"}):
-            self.assertEqual(gallery_index(), "animals-lost-dinov3-focus-eval-v1")
-        with patch.dict(os.environ, {"LOST_SEARCH_VISUAL_PROFILE": "original", "LOST_SEARCH_INDEX": "animals-lost-dinov3-focus-eval-v1"}):
-            with self.assertRaises(RuntimeError):
-                gallery_index()
-        with patch.dict(os.environ, {"LOST_SEARCH_VISUAL_PROFILE": "typo"}):
-            with self.assertRaises(RuntimeError):
-                visual_profile()
+class VisualProfileTest(unittest.TestCase):
+    def test_unknown_and_removed_profiles_are_rejected(self):
+        # animal-focus(Mask R-CNN)는 삭제한 프로필이라 오타와 같이 시작 전에 거부한다.
+        for profile in ("typo", "animal-focus"):
+            with self.subTest(profile=profile), patch.dict(os.environ, {"LOST_SEARCH_VISUAL_PROFILE": profile}):
+                with self.assertRaises(RuntimeError):
+                    visual_profile()
 
 
 class DualEmbeddingTest(unittest.TestCase):
@@ -41,7 +35,8 @@ class DualEmbeddingTest(unittest.TestCase):
         from types import SimpleNamespace
         from PIL import Image
         from app.vision.dinov3 import DinoV3Encoder
-        from app.vision.animal_focus import FocusResult, FOCUS_VERSION
+        from app.vision.animal_focus import FocusResult
+        from app.vision.sam3_focus import FOCUS_VERSION
         full_views = []
         for status in ["animal_mask", "original_multiple_animals", "original_suspect_mask"]:
             with self.subTest(status=status), Image.new("RGB", (40, 80), "red") as image:

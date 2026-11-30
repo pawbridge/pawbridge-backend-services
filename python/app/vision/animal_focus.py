@@ -1,19 +1,15 @@
-"""Conservative animal masking for the opt-in lost-search embedding profile.
+"""Conservative animal masking shared by the SAM 3 focus profile (sam3_focus).
 
 A passed geometry check is not an anatomical completeness guarantee. Ambiguous
 or suspect masks retain the full image; inference/configuration failures surface.
 """
 from dataclasses import dataclass
-import hashlib
 import math
-from pathlib import Path
 
 from PIL import Image, ImageOps
 
 from app.settings import VisionSettings
 
-CHECKPOINT_SHA256 = "73cbd0190fcbe3ba339921fbce2c3a0b6bb9126c9a133c85e43a2a8e060a109e"
-FOCUS_VERSION = "dinov3-large-mrcnn73cbd019-dual-pad256-v3"
 BACKGROUND = (124, 116, 104)
 
 
@@ -28,53 +24,6 @@ def square_image(image):
     # DINOv3 입력 크기로 바로 패딩한다. 크기를 줄이는 단계가 따로 없으므로 전처리와 크기가 같아야 한다.
     size = VisionSettings.load().input_size
     return ImageOps.pad(image, (size, size), method=Image.Resampling.BICUBIC, color=BACKGROUND)
-
-
-def choose_detection(labels, scores, species, boxes=None, masks=None):
-    """Never silently pick one animal when another plausible target is present."""
-    if species not in {"DOG", "CAT"}:
-        raise ValueError("Animal focus requires DOG or CAT")
-    if len(labels) != len(scores) or any(not math.isfinite(s) or not 0 <= s <= 1 for s in scores):
-        raise RuntimeError("Invalid animal detector output")
-    target = 18 if species == "DOG" else 17  # pinned COCO categories
-    plausible = [i for i, (label, score) in enumerate(zip(labels, scores)) if label == target and score >= .3]
-    if not plausible or max(scores[i] for i in plausible) < .7:
-        return None, "original_no_confident_animal"
-    if len(plausible) == 1:
-        return plausible[0], "animal_mask"
-    if boxes is None or masks is None:
-        return None, "original_multiple_animals"
-    if len(boxes) != len(labels):
-        raise RuntimeError("Invalid animal detector boxes")
-    anchor = max(plausible, key=lambda i: scores[i])
-    # Collapse only near-contained body-part detections of the strongest instance.
-    # Separate foregrounds, collages and uncertain overlaps remain ambiguous.
-    if not all(i == anchor or same_instance(boxes[anchor], masks[anchor], boxes[i], masks[i])
-               for i in plausible):
-        return None, "original_multiple_animals"
-    confident = [i for i in plausible if scores[i] >= .7]
-    selected = max(confident, key=lambda i: (boxes[i][2]-boxes[i][0])*(boxes[i][3]-boxes[i][1]))
-    return selected, "animal_mask"
-
-
-def same_instance(first_box, first_mask, second_box, second_mask):
-    import numpy as np
-    for box in (first_box, second_box):
-        if len(box) != 4 or not all(math.isfinite(v) for v in box) or box[2] <= box[0] or box[3] <= box[1]:
-            raise RuntimeError("Invalid animal box")
-    a, b = np.asarray(first_mask), np.asarray(second_mask)
-    if a.shape != b.shape or a.ndim != 2 or not np.isfinite(a).all() or not np.isfinite(b).all():
-        raise RuntimeError("Invalid animal masks")
-    if (a < 0).any() or (a > 1).any() or (b < 0).any() or (b > 1).any():
-        raise RuntimeError("Animal mask outside probability range")
-    area = lambda box: (box[2]-box[0])*(box[3]-box[1])
-    intersection = (max(0, min(first_box[2], second_box[2])-max(first_box[0], second_box[0]))
-                    * max(0, min(first_box[3], second_box[3])-max(first_box[1], second_box[1])))
-    if intersection / min(area(first_box), area(second_box)) < .9:
-        return False
-    a, b = a >= .5, b >= .5
-    smaller = min(int(a.sum()), int(b.sum()))
-    return smaller > 0 and np.logical_and(a, b).sum() / smaller >= .9
 
 
 def prepare_focus(image, box, mask, *, color_source="single_mask"):
@@ -117,44 +66,3 @@ def prepare_focus(image, box, mask, *, color_source="single_mask"):
             with Image.composite(image, background, alpha) as masked:
                 with masked.crop(crop) as view:
                     return FocusResult(square_image(view), "animal_mask", color)
-
-
-class AnimalFocus:
-    def __init__(self):
-        import torch
-        from torchvision.models.detection import maskrcnn_resnet50_fpn_v2
-        checkpoint = VisionSettings.load().animal_focus_checkpoint
-        if not checkpoint:
-            raise RuntimeError("ANIMAL_FOCUS_CHECKPOINT is required")
-        checkpoint = Path(checkpoint)
-        digest = hashlib.sha256()
-        with checkpoint.open("rb") as source:
-            for chunk in iter(lambda: source.read(1024*1024), b""):
-                digest.update(chunk)
-        if digest.hexdigest() != CHECKPOINT_SHA256:
-            raise RuntimeError("Animal focus checkpoint hash mismatch")
-        # No automatic network download at startup or on a user's request.
-        self.model = maskrcnn_resnet50_fpn_v2(weights=None, weights_backbone=None,
-                                            box_detections_per_img=20).eval()
-        self.model.load_state_dict(torch.load(checkpoint, map_location="cpu", weights_only=True))
-        self.model.to("cuda")
-
-    def prepare(self, image, species):
-        import torch
-        from torchvision.transforms.functional import pil_to_tensor
-        if species not in {"DOG", "CAT"}:
-            raise ValueError("Animal focus requires DOG or CAT")
-        with image.copy() as working:
-            working.thumbnail((1024, 1024), Image.Resampling.BICUBIC)
-            tensor = pil_to_tensor(working).float().div_(255).to("cuda")
-            with torch.inference_mode():
-                result = self.model([tensor])[0]
-            labels, scores = result["labels"].tolist(), result["scores"].tolist()
-            boxes = result["boxes"].tolist()
-            target = 18 if species == "DOG" else 17
-            masks = {i: result["masks"][i, 0].detach().cpu().numpy()
-                     for i in range(len(labels)) if labels[i] == target and scores[i] >= .3}
-            selected, status = choose_detection(labels, scores, species, boxes, masks)
-            if selected is None:
-                return FocusResult(square_image(working), status)
-            return prepare_focus(working, boxes[selected], masks[selected])
