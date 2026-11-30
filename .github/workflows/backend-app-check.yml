@@ -1,7 +1,8 @@
 name: Backend app check
 
 # Minimal GitHub check: the backend must compile (main and every test source set) and package
-# the executable JAR, and the Python services under python/ must compile. Unit, architecture,
+# the executable JAR, and the Python services under python/ must compile and pass pyright with the
+# production python-api packages (the Python counterpart of the Kotlin compile). Unit, architecture,
 # Testcontainers contract and Python tests run locally before merge (see backend-app/README.md
 # "검증" and python/README.md), so this workflow does not run them.
 
@@ -51,22 +52,40 @@ jobs:
           projects testClasses :boot:architectureTestClasses :boot:contractTestClasses :boot:bootJar
 
   python:
-    name: Compile the Python services
+    name: Compile and type-check the Python services
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
       - name: Check out the source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - name: Set up Python 3.11
+      - name: Set up Python 3.11 with a pip download cache
         uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
         with:
           python-version: '3.11'
+          cache: pip
+          cache-dependency-path: |
+            python/constraints.txt
+            python/requirements.txt
+            python/requirements-dev.txt
 
       - name: Byte-compile every Python file
         run: python -m compileall -q python
+
+      # The production python-api pins (python/Dockerfile, constraints.txt) plus pinned dev tools.
+      # The pip download cache is also saved by PR runs; GitHub scopes those entries to the PR ref.
+      # Mac-native vision packages are not installed; python/typings stubs them (python/typings/README.md).
+      - name: Install the python-api packages and pyright
+        working-directory: python
+        run: |
+          python -m pip install -c constraints.txt -r requirements.txt -r requirements-dev.txt
+          python -m pip check
+
+      - name: Type-check python/app with pyright
+        working-directory: python
+        run: pyright --pythonpath "$(command -v python)"
 
   ci-result:
     name: Backend app CI result
@@ -75,12 +94,12 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     steps:
-      - name: Require a successful build and Python compile
+      - name: Require a successful build and Python check
         env:
           BUILD_RESULT: ${{ needs.build.result }}
           PYTHON_RESULT: ${{ needs.python.result }}
         run: |
           if [ "$BUILD_RESULT" != success ] || [ "$PYTHON_RESULT" != success ]; then
-            printf 'Backend build: %s, Python compile: %s\n' "$BUILD_RESULT" "$PYTHON_RESULT" >&2
+            printf 'Backend build: %s, Python check: %s\n' "$BUILD_RESULT" "$PYTHON_RESULT" >&2
             exit 1
           fi
