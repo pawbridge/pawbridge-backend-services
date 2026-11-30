@@ -60,18 +60,27 @@ class PetTravelRepositoryContractTest : AnimalRepositoryContractBase() {
     }
 
     @Test
-    fun `지역 코드가 섞여 있을 때__지역을 읽으면__숫자 순서로 주고 가장 오래된 수집 시각을 준다`() {
+    fun `지역 코드가 섞여 있을 때__지역을 읽으면__숫자 순서로 주고 가장 오래된 수집 시각과 목록에 보이는 장소 수를 준다`() {
         // given
         region("31", "경기", true)
         region("2", "부산", true)
         region("11", "서울", true)
         execute("UPDATE pawbridge_animal.pet_travel_regions SET fetched_at = '2026-02-01 00:00:00' WHERE code = '11'")
+        target(1, area = "11", type = "12")
+        target(2, area = "11", type = "28")
+        target(3, area = "11", shown = false)
+        target(4, area = "11", type = "39")
+        target(5, area = "31", type = "14")
+        target(6, area = "99")
 
         // when
         val regions = travel.regions()
 
         // then
         assertThat(regions.items.map { it.code }).isEqualTo(listOf("2", "11", "31"))
+        assertThat(regions.items.map { it.placeCount })
+            .`as`("Counts follow the public list: hidden places and other content types are excluded")
+            .isEqualTo(listOf(0L, 2L, 1L))
         assertThat(regions.availability).isEqualTo("READY")
         assertThat(regions.fetchedAt.toString()).isEqualTo("2026-02-01T00:00:00Z")
     }

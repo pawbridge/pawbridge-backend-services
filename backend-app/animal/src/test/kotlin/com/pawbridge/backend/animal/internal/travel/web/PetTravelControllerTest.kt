@@ -41,7 +41,7 @@ class PetTravelControllerTest {
     fun `지역 목록이 있을 때__조회하면__공개 응답으로 직렬화한다`() {
         // given
         every { service.regions() } returns
-            PetTravelResponse.Regions(listOf(PetTravelResponse.Region("1", "서울")), Instant.EPOCH)
+            PetTravelResponse.Regions(listOf(PetTravelResponse.Region("1", "서울", 58L)), Instant.EPOCH)
 
         // when
         val result = mvc.perform(get("/api/v1/places/regions"))
@@ -50,6 +50,7 @@ class PetTravelControllerTest {
         result.andExpect(status().isOk())
             .andExpect(jsonAt("/items/0/code", JSON.valueToTree("1")))
             .andExpect(jsonAt("/items/0/name", JSON.valueToTree("서울")))
+            .andExpect(jsonAt("/items/0/placeCount", JSON.valueToTree(58)))
     }
 
     @Test
