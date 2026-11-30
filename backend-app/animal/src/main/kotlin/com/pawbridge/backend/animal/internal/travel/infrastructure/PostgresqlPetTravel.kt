@@ -40,7 +40,8 @@ class PostgresqlPetTravel internal constructor(
 
     private fun readRegions(): PetTravelResponse.Regions {
         val data = repository.regions()
-        val items = data.map { row -> PetTravelResponse.Region(row.code, row.name) }
+        val counts = if (data.isEmpty()) emptyMap() else repository.countPlacesByArea()
+        val items = data.map { row -> PetTravelResponse.Region(row.code, row.name, counts[row.code] ?: 0L) }
         // Stream.min keeps the Java behavior: a missing fetch time fails instead of being skipped.
         val fetchedAt = data.stream()
             .map { row -> row.fetchedAt }

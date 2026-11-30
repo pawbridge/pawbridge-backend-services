@@ -3,6 +3,7 @@ package com.pawbridge.backend.animal.internal.travel.infrastructure
 import com.fasterxml.jackson.core.type.TypeReference
 import com.fasterxml.jackson.databind.ObjectMapper
 import org.springframework.jdbc.core.JdbcOperations
+import org.springframework.jdbc.core.RowCallbackHandler
 import org.springframework.jdbc.core.RowMapper
 import java.sql.ResultSet
 import java.sql.SQLException
@@ -133,6 +134,16 @@ internal class PostgresqlTravelCatalog(
             PROVIDER,
             areaCode,
         )!!
+    }
+
+    fun countPlacesByArea(): Map<String, Long> {
+        val counts = HashMap<String, Long>()
+        jdbc.query(
+            "SELECT t.area_code, COUNT(*) AS place_count " + publicFrom() + discoveryTypes() + " GROUP BY t.area_code",
+            RowCallbackHandler { row -> counts[row.getString("area_code")] = row.getLong("place_count") },
+            PROVIDER,
+        )
+        return counts
     }
 
     private fun discoveryTypes(): String {
