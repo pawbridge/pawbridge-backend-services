@@ -107,6 +107,13 @@ def registerContractTest = { String taskName, String zone, String taskDescriptio
         if (project.hasProperty('contractPostgresImage')) {
             systemProperty 'pawbridge.contract.postgres-image', project.property('contractPostgresImage')
         }
+        if (project.hasProperty('contractRedisImage')) {
+            systemProperty 'pawbridge.contract.redis-image', project.property('contractRedisImage')
+        }
+        // ErrorResponseContractTest: 의도한 오류 응답 변경을 기록 파일(src/contractTest/resources/error-responses.json)에 다시 쓴다.
+        if (project.hasProperty('updateErrorResponses')) {
+            systemProperty 'pawbridge.contract.update-error-responses', 'true'
+        }
         filter { failOnNoMatchingTests = true }
         // A contract that did not run proves nothing: no tests or any skipped test fails the task.
         afterSuite { descriptor, result ->
