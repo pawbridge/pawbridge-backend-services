@@ -142,30 +142,24 @@ async def create_agent_message(req) -> dict:
     # 예비 제공자가 없으면 차단기도 쓰지 않는다(건너뛸 곳이 없다).
     backup = backup_provider()
     context = agent_context(req, model, model_provider, deadline, matches, evidence)
-    skipped = False
     if backup is None:
         run, error = await run_once(prompt, context)
     else:
-        try:
-            run, error = await guarded(run_once)(prompt, context)
-        except CircuitBreakerError:
-            skipped = True
-        except PrimaryUnavailable as exc:
-            run, error = exc.run, exc.error
-    if skipped:
-        log_agent_run(PATH_SKIP, STOP_BREAKER_OPEN, AgentLedger(), started, model_provider)
-        model_provider = fallback_provider_name()
-        provider, model = backup
-        context = agent_context(req, model, model_provider, deadline, matches, evidence)
-        run, error = await run_once(prompt, context)
-    elif error is not None and backup is not None and should_switch(error, deadline):
-        log_agent_run(PATH_SWITCH, context.ledger.stop or "upstream", context.ledger, started, model_provider,
-                      error=error)
-        model_provider = fallback_provider_name()
-        provider, model = backup
-        # 근거와 도구 상태도 새로 시작한다. 실패한 시도가 도구로 더 찾은 근거는 검사를 거치지 않았다.
-        context = agent_context(req, model, model_provider, deadline, matches, evidence)
-        run, error = await run_once(prompt, context)
+        attempt = await guarded_attempt(prompt, context)
+        if attempt is None:
+            # 건너뛴 뒤의 예비 시도는 실패해도 다시 넘기지 않는다(한 번만 넘긴다).
+            log_agent_run(PATH_SKIP, STOP_BREAKER_OPEN, AgentLedger(), started, model_provider)
+            provider, model_provider, context, run, error = await backup_attempt(
+                req, backup, prompt, deadline, matches, evidence
+            )
+        else:
+            run, error = attempt
+            if error is not None and should_switch(error, deadline):
+                log_agent_run(PATH_SWITCH, context.ledger.stop or "upstream", context.ledger, started, model_provider,
+                              error=error)
+                provider, model_provider, context, run, error = await backup_attempt(
+                    req, backup, prompt, deadline, matches, evidence
+                )
     ledger = context.ledger
     tools = context.tools
 
@@ -175,6 +169,9 @@ async def create_agent_message(req) -> dict:
     stop = ledger.stop
 
     if stop is None:
+        # 오류도 멈춘 이유도 없으면 루프가 답을 냈다(run_agent는 답이 없으면 멈춘 이유를 남긴다).
+        if run is None:
+            raise RuntimeError("agent attempt ended without a run or a stop reason")
         response = finish_agent_answer(
             provider.name,
             run,
@@ -237,6 +234,26 @@ def agent_context(req, model, model_provider: str, deadline: float, matches, evi
     )
 
 
+async def guarded_attempt(prompt: str, context: AgentContext) -> tuple[AgentRun | None, Exception | None] | None:
+    """주 제공자 시도를 차단기로 감싸 돌린다. 차단기가 열려 부르지 않았으면 None."""
+    try:
+        return await guarded(run_once)(prompt, context)
+    except CircuitBreakerError:
+        return None
+    except PrimaryUnavailable as exc:
+        return exc.run, exc.error
+
+
+async def backup_attempt(req, backup, prompt: str, deadline: float, matches, evidence):
+    """예비 제공자와 예비 모델로 질문을 처음부터 다시 푼다. 마감 시각은 그대로다."""
+    provider, model = backup
+    model_provider = fallback_provider_name()
+    # 근거와 도구 상태도 새로 시작한다. 실패한 시도가 도구로 더 찾은 근거는 검사를 거치지 않았다.
+    context = agent_context(req, model, model_provider, deadline, matches, evidence)
+    run, error = await run_once(prompt, context)
+    return provider, model_provider, context, run, error
+
+
 async def run_once(prompt: str, context: AgentContext) -> tuple[AgentRun | None, Exception | None]:
     """루프를 한 번 돌린다. 제공자 장애(상류 오류, 시간 초과)는 올리지 않고 돌려준다. 잘림은 멈춘 이유로 남긴다."""
     try:
@@ -281,11 +298,15 @@ def finish_agent_answer(
     internals_fallback: str | None = None,
 ) -> dict:
     """루프가 낸 답을 고정 흐름과 같은 검사에 통과시킨다. 도구로 더 찾은 근거도 검사 범위에 들어간다."""
+    raw = run.answer
+    # 답이 없는 루프는 멈춘 이유를 남겨 여기까지 오지 않는다.
+    if raw is None:
+        raise RuntimeError("agent run reached answer checks without an answer")
     evidence = run.evidence
     if evidence:
-        checked = check_answer(run.answer, evidence, expect_json=True)
+        checked = check_answer(raw, evidence, expect_json=True)
     else:
-        text = answer_text_from_json(run.answer)
+        text = answer_text_from_json(raw)
         if text is None:
             checked = CheckedAnswer(NO_EVIDENCE_FALLBACK, [], ["JSON 응답을 해석할 수 없음"], fallback=True)
         else:

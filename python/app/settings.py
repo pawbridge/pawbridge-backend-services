@@ -73,7 +73,7 @@ class GallerySyncSettings(_Settings):
     @model_validator(mode="after")
     def source_when_enabled(self):
         if self.enabled:
-            missing = [field.alias for name, field in type(self).model_fields.items()
+            missing = [field.alias or name for name, field in type(self).model_fields.items()
                        if name in {"source_url", "source_key", "r2_host", "photo_root"} and not getattr(self, name)]
             if missing:
                 raise ValueError(f"gallery refresh requires {', '.join(missing)}")
