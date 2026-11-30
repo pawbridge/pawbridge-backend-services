@@ -68,8 +68,7 @@
   },
   "DELETE /api/v1/carts/items/{skuId} | 기본" : {
     "request" : "DELETE /api/v1/carts/items/999999999",
-    "status" : 200,
-    "text" : ""
+    "status" : 200
   },
   "DELETE /api/v1/categories/{categoryId} | 경로 값 형식 오류" : {
     "request" : "DELETE /api/v1/categories/abc",
@@ -156,8 +155,7 @@
   },
   "DELETE /api/v1/notes/blocks/{member} | 기본" : {
     "request" : "DELETE /api/v1/notes/blocks/999999999",
-    "status" : 200,
-    "text" : ""
+    "status" : 200
   },
   "DELETE /api/v1/notes/{id} | 경로 값 형식 오류" : {
     "request" : "DELETE /api/v1/notes/abc",
@@ -330,40 +328,11 @@
   },
   "DELETE /api/v1/wishlists/{wishlistId} | 기본" : {
     "request" : "DELETE /api/v1/wishlists/999999999",
-    "status" : 204,
-    "text" : ""
+    "status" : 204
   },
   "GET /api/v1/admin/orders | 기본" : {
     "request" : "GET /api/v1/admin/orders",
-    "status" : 200,
-    "body" : {
-      "content" : [ ],
-      "pageable" : {
-        "pageNumber" : 0,
-        "pageSize" : 20,
-        "sort" : {
-          "sorted" : true,
-          "unsorted" : false,
-          "empty" : false
-        },
-        "offset" : 0,
-        "paged" : true,
-        "unpaged" : false
-      },
-      "last" : true,
-      "totalElements" : 0,
-      "totalPages" : 0,
-      "first" : true,
-      "numberOfElements" : 0,
-      "size" : 20,
-      "number" : 0,
-      "sort" : {
-        "sorted" : true,
-        "unsorted" : false,
-        "empty" : false
-      },
-      "empty" : true
-    }
+    "status" : 200
   },
   "GET /api/v1/admin/orders | 쿼리 값 형식 오류" : {
     "request" : "GET /api/v1/admin/orders?deliveryStatus=abc&status=abc&userId=abc",
@@ -402,39 +371,7 @@
   },
   "GET /api/v1/admin/posts | 기본" : {
     "request" : "GET /api/v1/admin/posts",
-    "status" : 200,
-    "body" : {
-      "code" : 200,
-      "message" : "요청이 성공적으로 처리되었습니다.",
-      "data" : {
-        "content" : [ ],
-        "pageable" : {
-          "pageNumber" : 0,
-          "pageSize" : 20,
-          "sort" : {
-            "sorted" : true,
-            "unsorted" : false,
-            "empty" : false
-          },
-          "offset" : 0,
-          "paged" : true,
-          "unpaged" : false
-        },
-        "last" : true,
-        "totalElements" : 0,
-        "totalPages" : 0,
-        "first" : true,
-        "numberOfElements" : 0,
-        "size" : 20,
-        "number" : 0,
-        "sort" : {
-          "sorted" : true,
-          "unsorted" : false,
-          "empty" : false
-        },
-        "empty" : true
-      }
-    }
+    "status" : 200
   },
   "GET /api/v1/admin/posts/stats/period | 기본" : {
     "request" : "GET /api/v1/admin/posts/stats/period",
@@ -452,12 +389,7 @@
   },
   "GET /api/v1/admin/posts/stats/today | 기본" : {
     "request" : "GET /api/v1/admin/posts/stats/today",
-    "status" : 200,
-    "body" : {
-      "code" : 200,
-      "message" : "요청이 성공적으로 처리되었습니다.",
-      "data" : 0
-    }
+    "status" : 200
   },
   "GET /api/v1/admin/posts/{postId} | 경로 값 형식 오류" : {
     "request" : "GET /api/v1/admin/posts/abc",
@@ -507,91 +439,11 @@
   },
   "GET /api/v1/admin/users | 기본" : {
     "request" : "GET /api/v1/admin/users",
-    "status" : 200,
-    "body" : {
-      "code" : 200,
-      "message" : "요청이 성공적으로 처리되었습니다.",
-      "data" : {
-        "content" : [ {
-          "userId" : 990001,
-          "email" : "contract-990001@fixture.invalid",
-          "name" : "Contract 990001",
-          "nickname" : "오류기록관리자",
-          "provider" : "GOOGLE",
-          "role" : "ROLE_ADMIN",
-          "createdAt" : "2025-01-01T01:02:03.123456"
-        } ],
-        "pageable" : {
-          "pageNumber" : 0,
-          "pageSize" : 20,
-          "sort" : {
-            "sorted" : true,
-            "unsorted" : false,
-            "empty" : false
-          },
-          "offset" : 0,
-          "paged" : true,
-          "unpaged" : false
-        },
-        "last" : true,
-        "totalElements" : 1,
-        "totalPages" : 1,
-        "first" : true,
-        "numberOfElements" : 1,
-        "size" : 20,
-        "number" : 0,
-        "sort" : {
-          "sorted" : true,
-          "unsorted" : false,
-          "empty" : false
-        },
-        "empty" : false
-      }
-    }
+    "status" : 200
   },
   "GET /api/v1/admin/users/search | 기본" : {
     "request" : "GET /api/v1/admin/users/search",
-    "status" : 200,
-    "body" : {
-      "code" : 200,
-      "message" : "요청이 성공적으로 처리되었습니다.",
-      "data" : {
-        "content" : [ {
-          "userId" : 990001,
-          "email" : "contract-990001@fixture.invalid",
-          "name" : "Contract 990001",
-          "nickname" : "오류기록관리자",
-          "provider" : "GOOGLE",
-          "role" : "ROLE_ADMIN",
-          "createdAt" : "2025-01-01T01:02:03.123456"
-        } ],
-        "pageable" : {
-          "pageNumber" : 0,
-          "pageSize" : 20,
-          "sort" : {
-            "sorted" : true,
-            "unsorted" : false,
-            "empty" : false
-          },
-          "offset" : 0,
-          "paged" : true,
-          "unpaged" : false
-        },
-        "last" : true,
-        "totalElements" : 1,
-        "totalPages" : 1,
-        "first" : true,
-        "numberOfElements" : 1,
-        "size" : 20,
-        "number" : 0,
-        "sort" : {
-          "sorted" : true,
-          "unsorted" : false,
-          "empty" : false
-        },
-        "empty" : false
-      }
-    }
+    "status" : 200
   },
   "GET /api/v1/admin/users/search | 쿼리 값 형식 오류" : {
     "request" : "GET /api/v1/admin/users/search?role=abc",
@@ -604,39 +456,7 @@
   },
   "GET /api/v1/admin/users/shelter-applications | 기본" : {
     "request" : "GET /api/v1/admin/users/shelter-applications",
-    "status" : 200,
-    "body" : {
-      "code" : 200,
-      "message" : "요청이 성공적으로 처리되었습니다.",
-      "data" : {
-        "content" : [ ],
-        "pageable" : {
-          "pageNumber" : 0,
-          "pageSize" : 20,
-          "sort" : {
-            "sorted" : true,
-            "unsorted" : false,
-            "empty" : false
-          },
-          "offset" : 0,
-          "paged" : true,
-          "unpaged" : false
-        },
-        "last" : true,
-        "totalElements" : 0,
-        "totalPages" : 0,
-        "first" : true,
-        "numberOfElements" : 0,
-        "size" : 20,
-        "number" : 0,
-        "sort" : {
-          "sorted" : true,
-          "unsorted" : false,
-          "empty" : false
-        },
-        "empty" : true
-      }
-    }
+    "status" : 200
   },
   "GET /api/v1/admin/users/shelter-applications | 쿼리 값 형식 오류" : {
     "request" : "GET /api/v1/admin/users/shelter-applications?page=abc&size=abc&status=abc",
@@ -673,39 +493,7 @@
   },
   "GET /api/v1/admin/users/shelters/{careRegNo}/members | 기본" : {
     "request" : "GET /api/v1/admin/users/shelters/contract-missing/members",
-    "status" : 200,
-    "body" : {
-      "code" : 200,
-      "message" : "요청이 성공적으로 처리되었습니다.",
-      "data" : {
-        "content" : [ ],
-        "pageable" : {
-          "pageNumber" : 0,
-          "pageSize" : 20,
-          "sort" : {
-            "sorted" : true,
-            "unsorted" : false,
-            "empty" : false
-          },
-          "offset" : 0,
-          "paged" : true,
-          "unpaged" : false
-        },
-        "last" : true,
-        "totalElements" : 0,
-        "totalPages" : 0,
-        "first" : true,
-        "numberOfElements" : 0,
-        "size" : 20,
-        "number" : 0,
-        "sort" : {
-          "sorted" : true,
-          "unsorted" : false,
-          "empty" : false
-        },
-        "empty" : true
-      }
-    }
+    "status" : 200
   },
   "GET /api/v1/admin/users/shelters/{careRegNo}/members | 쿼리 값 형식 오류" : {
     "request" : "GET /api/v1/admin/users/shelters/contract-missing/members?page=abc&size=abc",
@@ -736,230 +524,11 @@
   },
   "GET /api/v1/admin/users/stats/signup-periods | 기본" : {
     "request" : "GET /api/v1/admin/users/stats/signup-periods",
-    "status" : 200,
-    "body" : {
-      "code" : 200,
-      "message" : "요청이 성공적으로 처리되었습니다.",
-      "data" : {
-        "today" : [ {
-          "date" : "2026-11-30",
-          "count" : 0
-        } ],
-        "last7Days" : [ {
-          "date" : "2026-11-24",
-          "count" : 0
-        }, {
-          "date" : "2026-11-25",
-          "count" : 0
-        }, {
-          "date" : "2026-11-26",
-          "count" : 0
-        }, {
-          "date" : "2026-11-27",
-          "count" : 0
-        }, {
-          "date" : "2026-11-28",
-          "count" : 0
-        }, {
-          "date" : "2026-11-29",
-          "count" : 0
-        }, {
-          "date" : "2026-11-30",
-          "count" : 0
-        } ],
-        "last30Days" : [ {
-          "date" : "2026-11-01",
-          "count" : 0
-        }, {
-          "date" : "2026-11-02",
-          "count" : 0
-        }, {
-          "date" : "2026-11-03",
-          "count" : 0
-        }, {
-          "date" : "2026-11-04",
-          "count" : 0
-        }, {
-          "date" : "2026-11-05",
-          "count" : 0
-        }, {
-          "date" : "2026-11-06",
-          "count" : 0
-        }, {
-          "date" : "2026-11-07",
-          "count" : 0
-        }, {
-          "date" : "2026-11-08",
-          "count" : 0
-        }, {
-          "date" : "2026-11-09",
-          "count" : 0
-        }, {
-          "date" : "2026-11-10",
-          "count" : 0
-        }, {
-          "date" : "2026-11-11",
-          "count" : 0
-        }, {
-          "date" : "2026-11-12",
-          "count" : 0
-        }, {
-          "date" : "2026-11-13",
-          "count" : 0
-        }, {
-          "date" : "2026-11-14",
-          "count" : 0
-        }, {
-          "date" : "2026-11-15",
-          "count" : 0
-        }, {
-          "date" : "2026-11-16",
-          "count" : 0
-        }, {
-          "date" : "2026-11-17",
-          "count" : 0
-        }, {
-          "date" : "2026-11-18",
-          "count" : 0
-        }, {
-          "date" : "2026-11-19",
-          "count" : 0
-        }, {
-          "date" : "2026-11-20",
-          "count" : 0
-        }, {
-          "date" : "2026-11-21",
-          "count" : 0
-        }, {
-          "date" : "2026-11-22",
-          "count" : 0
-        }, {
-          "date" : "2026-11-23",
-          "count" : 0
-        }, {
-          "date" : "2026-11-24",
-          "count" : 0
-        }, {
-          "date" : "2026-11-25",
-          "count" : 0
-        }, {
-          "date" : "2026-11-26",
-          "count" : 0
-        }, {
-          "date" : "2026-11-27",
-          "count" : 0
-        }, {
-          "date" : "2026-11-28",
-          "count" : 0
-        }, {
-          "date" : "2026-11-29",
-          "count" : 0
-        }, {
-          "date" : "2026-11-30",
-          "count" : 0
-        } ],
-        "thisMonth" : [ {
-          "date" : "2026-11-01",
-          "count" : 0
-        }, {
-          "date" : "2026-11-02",
-          "count" : 0
-        }, {
-          "date" : "2026-11-03",
-          "count" : 0
-        }, {
-          "date" : "2026-11-04",
-          "count" : 0
-        }, {
-          "date" : "2026-11-05",
-          "count" : 0
-        }, {
-          "date" : "2026-11-06",
-          "count" : 0
-        }, {
-          "date" : "2026-11-07",
-          "count" : 0
-        }, {
-          "date" : "2026-11-08",
-          "count" : 0
-        }, {
-          "date" : "2026-11-09",
-          "count" : 0
-        }, {
-          "date" : "2026-11-10",
-          "count" : 0
-        }, {
-          "date" : "2026-11-11",
-          "count" : 0
-        }, {
-          "date" : "2026-11-12",
-          "count" : 0
-        }, {
-          "date" : "2026-11-13",
-          "count" : 0
-        }, {
-          "date" : "2026-11-14",
-          "count" : 0
-        }, {
-          "date" : "2026-11-15",
-          "count" : 0
-        }, {
-          "date" : "2026-11-16",
-          "count" : 0
-        }, {
-          "date" : "2026-11-17",
-          "count" : 0
-        }, {
-          "date" : "2026-11-18",
-          "count" : 0
-        }, {
-          "date" : "2026-11-19",
-          "count" : 0
-        }, {
-          "date" : "2026-11-20",
-          "count" : 0
-        }, {
-          "date" : "2026-11-21",
-          "count" : 0
-        }, {
-          "date" : "2026-11-22",
-          "count" : 0
-        }, {
-          "date" : "2026-11-23",
-          "count" : 0
-        }, {
-          "date" : "2026-11-24",
-          "count" : 0
-        }, {
-          "date" : "2026-11-25",
-          "count" : 0
-        }, {
-          "date" : "2026-11-26",
-          "count" : 0
-        }, {
-          "date" : "2026-11-27",
-          "count" : 0
-        }, {
-          "date" : "2026-11-28",
-          "count" : 0
-        }, {
-          "date" : "2026-11-29",
-          "count" : 0
-        }, {
-          "date" : "2026-11-30",
-          "count" : 0
-        } ]
-      }
-    }
+    "status" : 200
   },
   "GET /api/v1/admin/users/stats/total-users | 기본" : {
     "request" : "GET /api/v1/admin/users/stats/total-users",
-    "status" : 200,
-    "body" : {
-      "code" : 200,
-      "message" : "요청이 성공적으로 처리되었습니다.",
-      "data" : 1
-    }
+    "status" : 200
   },
   "GET /api/v1/admin/users/{userId} | 경로 값 형식 오류" : {
     "request" : "GET /api/v1/admin/users/abc",
@@ -981,15 +550,7 @@
   },
   "GET /api/v1/admin/videos | 기본" : {
     "request" : "GET /api/v1/admin/videos",
-    "status" : 200,
-    "body" : {
-      "code" : 200,
-      "message" : "요청이 성공적으로 처리되었습니다.",
-      "data" : {
-        "revision" : 0,
-        "videos" : [ ]
-      }
-    }
+    "status" : 200
   },
   "GET /api/v1/admin/visits/stats/period | 기본" : {
     "request" : "GET /api/v1/admin/visits/stats/period",
@@ -1011,16 +572,7 @@
   },
   "GET /api/v1/animals | 기본" : {
     "request" : "GET /api/v1/animals",
-    "status" : 200,
-    "body" : {
-      "content" : [ ],
-      "number" : 0,
-      "size" : 20,
-      "totalElements" : 0,
-      "totalPages" : 0,
-      "first" : true,
-      "last" : true
-    }
+    "status" : 200
   },
   "GET /api/v1/animals | 쿼리 값 형식 오류" : {
     "request" : "GET /api/v1/animals?ageGroup=abc&gender=abc&intakeFrom=abc&intakeTo=abc&maxAge=abc&minAge=abc&neuterStatus=abc&noticeEndWithinDays=abc&shelterId=abc&species=abc&status=abc",
@@ -1042,21 +594,11 @@
   },
   "GET /api/v1/animals/expiring-soon | 기본" : {
     "request" : "GET /api/v1/animals/expiring-soon",
-    "status" : 200,
-    "body" : {
-      "content" : [ ],
-      "number" : 0,
-      "size" : 20,
-      "totalElements" : 0,
-      "totalPages" : 0,
-      "first" : true,
-      "last" : true
-    }
+    "status" : 200
   },
   "GET /api/v1/animals/stats/regional | 기본" : {
     "request" : "GET /api/v1/animals/stats/regional",
-    "status" : 200,
-    "body" : [ ]
+    "status" : 200
   },
   "GET /api/v1/animals/stats/regional | 쿼리 값 형식 오류" : {
     "request" : "GET /api/v1/animals/stats/regional?endDate=abc&startDate=abc",
@@ -1069,8 +611,7 @@
   },
   "GET /api/v1/animals/stats/status | 기본" : {
     "request" : "GET /api/v1/animals/stats/status",
-    "status" : 200,
-    "body" : [ ]
+    "status" : 200
   },
   "GET /api/v1/animals/stats/status | 쿼리 값 형식 오류" : {
     "request" : "GET /api/v1/animals/stats/status?endDate=abc&startDate=abc",
@@ -1083,12 +624,7 @@
   },
   "GET /api/v1/animals/stats/today | 기본" : {
     "request" : "GET /api/v1/animals/stats/today",
-    "status" : 200,
-    "body" : {
-      "date" : "2026-11-30",
-      "rescuedToday" : 0,
-      "adoptedToday" : 0
-    }
+    "status" : 200
   },
   "GET /api/v1/animals/{id} | 경로 값 형식 오류" : {
     "request" : "GET /api/v1/animals/abc",
@@ -1128,25 +664,15 @@
   },
   "GET /api/v1/carts | 기본" : {
     "request" : "GET /api/v1/carts",
-    "status" : 200,
-    "body" : [ ]
+    "status" : 200
   },
   "GET /api/v1/categories | 기본" : {
     "request" : "GET /api/v1/categories",
-    "status" : 200,
-    "body" : [ ]
+    "status" : 200
   },
   "GET /api/v1/chats | 기본" : {
     "request" : "GET /api/v1/chats",
-    "status" : 200,
-    "body" : {
-      "code" : 200,
-      "message" : "요청이 성공적으로 처리되었습니다.",
-      "data" : {
-        "content" : [ ],
-        "nextCursor" : null
-      }
-    }
+    "status" : 200
   },
   "GET /api/v1/chats | 쿼리 값 형식 오류" : {
     "request" : "GET /api/v1/chats?cursor=abc",
@@ -1159,16 +685,7 @@
   },
   "GET /api/v1/chats/notifications | 기본" : {
     "request" : "GET /api/v1/chats/notifications",
-    "status" : 200,
-    "body" : {
-      "code" : 200,
-      "message" : "요청이 성공적으로 처리되었습니다.",
-      "data" : {
-        "content" : [ ],
-        "nextCursor" : null,
-        "unreadCount" : 0
-      }
-    }
+    "status" : 200
   },
   "GET /api/v1/chats/notifications | 쿼리 값 형식 오류" : {
     "request" : "GET /api/v1/chats/notifications?cursor=abc",
@@ -1190,14 +707,7 @@
   },
   "GET /api/v1/chats/with/{member} | 기본" : {
     "request" : "GET /api/v1/chats/with/999999999",
-    "status" : 200,
-    "body" : {
-      "code" : 200,
-      "message" : "요청이 성공적으로 처리되었습니다.",
-      "data" : {
-        "roomId" : null
-      }
-    }
+    "status" : 200
   },
   "GET /api/v1/chats/{room:[0-9a-fA-F-]{36}} | 경로 값 형식 오류" : {
     "request" : "GET /api/v1/chats/abc",
@@ -1255,12 +765,7 @@
   },
   "GET /api/v1/comments/posts/read/{postId} | 기본" : {
     "request" : "GET /api/v1/comments/posts/read/999999999",
-    "status" : 200,
-    "body" : {
-      "code" : 200,
-      "message" : "요청이 성공적으로 처리되었습니다.",
-      "data" : [ ]
-    }
+    "status" : 200
   },
   "GET /api/v1/favorites/{animalId}/check | 경로 값 형식 오류" : {
     "request" : "GET /api/v1/favorites/abc/check",
@@ -1273,36 +778,15 @@
   },
   "GET /api/v1/favorites/{animalId}/check | 기본" : {
     "request" : "GET /api/v1/favorites/999999999/check",
-    "status" : 200,
-    "body" : {
-      "code" : 200,
-      "message" : "요청이 성공적으로 처리되었습니다.",
-      "data" : false
-    }
+    "status" : 200
   },
   "GET /api/v1/home/videos | 기본" : {
     "request" : "GET /api/v1/home/videos",
-    "status" : 200,
-    "body" : {
-      "code" : 200,
-      "message" : "요청이 성공적으로 처리되었습니다.",
-      "data" : [ ]
-    }
+    "status" : 200
   },
   "GET /api/v1/notes | 기본" : {
     "request" : "GET /api/v1/notes",
-    "status" : 200,
-    "body" : {
-      "code" : 200,
-      "message" : "요청이 성공적으로 처리되었습니다.",
-      "data" : {
-        "content" : [ ],
-        "totalElements" : 0,
-        "totalPages" : 0,
-        "number" : 0,
-        "size" : 10
-      }
-    }
+    "status" : 200
   },
   "GET /api/v1/notes | 쿼리 값 형식 오류" : {
     "request" : "GET /api/v1/notes?favorites=abc&page=abc",
@@ -1313,17 +797,7 @@
   },
   "GET /api/v1/notes/blocks | 기본" : {
     "request" : "GET /api/v1/notes/blocks",
-    "status" : 200,
-    "body" : {
-      "code" : 200,
-      "message" : "요청이 성공적으로 처리되었습니다.",
-      "data" : {
-        "content" : [ ],
-        "totalElements" : 0,
-        "totalPages" : 0,
-        "number" : 0
-      }
-    }
+    "status" : 200
   },
   "GET /api/v1/notes/blocks | 쿼리 값 형식 오류" : {
     "request" : "GET /api/v1/notes/blocks?page=abc",
@@ -1350,16 +824,7 @@
   },
   "GET /api/v1/notes/notifications | 기본" : {
     "request" : "GET /api/v1/notes/notifications",
-    "status" : 200,
-    "body" : {
-      "code" : 200,
-      "message" : "요청이 성공적으로 처리되었습니다.",
-      "data" : {
-        "content" : [ ],
-        "nextCursor" : null,
-        "unreadCount" : 0
-      }
-    }
+    "status" : 200
   },
   "GET /api/v1/notes/notifications | 쿼리 값 형식 오류" : {
     "request" : "GET /api/v1/notes/notifications?cursor=abc",
@@ -1398,8 +863,7 @@
   },
   "GET /api/v1/option-groups | 기본" : {
     "request" : "GET /api/v1/option-groups",
-    "status" : 200,
-    "body" : [ ]
+    "status" : 200
   },
   "GET /api/v1/option-groups/{groupId} | 경로 값 형식 오류" : {
     "request" : "GET /api/v1/option-groups/abc",
@@ -1425,35 +889,7 @@
   },
   "GET /api/v1/orders | 기본" : {
     "request" : "GET /api/v1/orders",
-    "status" : 200,
-    "body" : {
-      "content" : [ ],
-      "pageable" : {
-        "pageNumber" : 0,
-        "pageSize" : 10,
-        "sort" : {
-          "sorted" : false,
-          "unsorted" : true,
-          "empty" : true
-        },
-        "offset" : 0,
-        "paged" : true,
-        "unpaged" : false
-      },
-      "last" : true,
-      "totalElements" : 0,
-      "totalPages" : 0,
-      "first" : true,
-      "numberOfElements" : 0,
-      "size" : 10,
-      "number" : 0,
-      "sort" : {
-        "sorted" : false,
-        "unsorted" : true,
-        "empty" : true
-      },
-      "empty" : true
-    }
+    "status" : 200
   },
   "GET /api/v1/orders | 쿼리 값 형식 오류" : {
     "request" : "GET /api/v1/orders?status=abc",
@@ -1506,12 +942,7 @@
   },
   "GET /api/v1/places/regions | 기본" : {
     "request" : "GET /api/v1/places/regions",
-    "status" : 200,
-    "body" : {
-      "items" : [ ],
-      "fetchedAt" : null,
-      "availability" : "PREPARING"
-    }
+    "status" : 200
   },
   "GET /api/v1/places/{contentId} | 기본" : {
     "request" : "GET /api/v1/places/contract-missing",
@@ -1522,12 +953,7 @@
   },
   "GET /api/v1/posts/read | 기본" : {
     "request" : "GET /api/v1/posts/read",
-    "status" : 200,
-    "body" : {
-      "code" : 200,
-      "message" : "요청이 성공적으로 처리되었습니다.",
-      "data" : [ ]
-    }
+    "status" : 200
   },
   "GET /api/v1/posts/read/{postId} | 경로 값 형식 오류" : {
     "request" : "GET /api/v1/posts/read/abc",
@@ -1558,14 +984,7 @@
   },
   "GET /api/v1/products | 기본" : {
     "request" : "GET /api/v1/products",
-    "status" : 200,
-    "body" : {
-      "items" : [ ],
-      "totalCount" : 0,
-      "currentPage" : 0,
-      "totalPages" : 0,
-      "hasNext" : false
-    }
+    "status" : 200
   },
   "GET /api/v1/products | 쿼리 값 형식 오류" : {
     "request" : "GET /api/v1/products?categoryId=abc&inStockOnly=abc&maxPrice=abc&minPrice=abc&page=abc&size=abc",
@@ -1604,39 +1023,7 @@
   },
   "GET /api/v1/reports | 기본" : {
     "request" : "GET /api/v1/reports",
-    "status" : 200,
-    "body" : {
-      "code" : 200,
-      "message" : "요청이 성공적으로 처리되었습니다.",
-      "data" : {
-        "content" : [ ],
-        "pageable" : {
-          "pageNumber" : 0,
-          "pageSize" : 12,
-          "sort" : {
-            "sorted" : true,
-            "unsorted" : false,
-            "empty" : false
-          },
-          "offset" : 0,
-          "paged" : true,
-          "unpaged" : false
-        },
-        "last" : true,
-        "totalElements" : 0,
-        "totalPages" : 0,
-        "first" : true,
-        "numberOfElements" : 0,
-        "size" : 12,
-        "number" : 0,
-        "sort" : {
-          "sorted" : true,
-          "unsorted" : false,
-          "empty" : false
-        },
-        "empty" : true
-      }
-    }
+    "status" : 200
   },
   "GET /api/v1/reports | 쿼리 값 형식 오류" : {
     "request" : "GET /api/v1/reports?animalType=abc&from=abc&kind=abc&page=abc&size=abc&to=abc",
@@ -1667,35 +1054,7 @@
   },
   "GET /api/v1/shelters | 기본" : {
     "request" : "GET /api/v1/shelters",
-    "status" : 200,
-    "body" : {
-      "content" : [ ],
-      "pageable" : {
-        "pageNumber" : 0,
-        "pageSize" : 20,
-        "sort" : {
-          "sorted" : true,
-          "unsorted" : false,
-          "empty" : false
-        },
-        "offset" : 0,
-        "paged" : true,
-        "unpaged" : false
-      },
-      "last" : true,
-      "totalElements" : 0,
-      "totalPages" : 0,
-      "first" : true,
-      "numberOfElements" : 0,
-      "size" : 20,
-      "number" : 0,
-      "sort" : {
-        "sorted" : true,
-        "unsorted" : false,
-        "empty" : false
-      },
-      "empty" : true
-    }
+    "status" : 200
   },
   "GET /api/v1/shelters/by-care-reg-no/{careRegNo} | 기본" : {
     "request" : "GET /api/v1/shelters/by-care-reg-no/contract-missing",
@@ -1708,40 +1067,11 @@
   },
   "GET /api/v1/shelters/count | 기본" : {
     "request" : "GET /api/v1/shelters/count",
-    "status" : 200,
-    "text" : "0"
+    "status" : 200
   },
   "GET /api/v1/shelters/discovery | 기본" : {
     "request" : "GET /api/v1/shelters/discovery",
-    "status" : 200,
-    "body" : {
-      "content" : [ ],
-      "pageable" : {
-        "pageNumber" : 0,
-        "pageSize" : 12,
-        "sort" : {
-          "sorted" : false,
-          "unsorted" : true,
-          "empty" : true
-        },
-        "offset" : 0,
-        "paged" : true,
-        "unpaged" : false
-      },
-      "last" : true,
-      "totalElements" : 0,
-      "totalPages" : 0,
-      "first" : true,
-      "numberOfElements" : 0,
-      "size" : 12,
-      "number" : 0,
-      "sort" : {
-        "sorted" : false,
-        "unsorted" : true,
-        "empty" : true
-      },
-      "empty" : true
-    }
+    "status" : 200
   },
   "GET /api/v1/shelters/discovery | 쿼리 값 형식 오류" : {
     "request" : "GET /api/v1/shelters/discovery?intakeFrom=abc&intakeTo=abc&page=abc&size=abc",
@@ -1791,85 +1121,23 @@
   },
   "GET /api/v1/users/me | 기본" : {
     "request" : "GET /api/v1/users/me",
-    "status" : 200,
-    "body" : {
-      "code" : 200,
-      "message" : "요청이 성공적으로 처리되었습니다.",
-      "data" : {
-        "userId" : 990001,
-        "email" : "contract-990001@fixture.invalid",
-        "name" : "Contract 990001",
-        "nickname" : "오류기록관리자",
-        "provider" : "GOOGLE",
-        "role" : "ROLE_ADMIN",
-        "createdAt" : "2025-01-01T01:02:03.123456"
-      }
-    }
+    "status" : 200
   },
   "GET /api/v1/users/me/cart | 기본" : {
     "request" : "GET /api/v1/users/me/cart",
-    "status" : 204,
-    "text" : ""
+    "status" : 204
   },
   "GET /api/v1/users/me/favorite-animal-notifications | 기본" : {
     "request" : "GET /api/v1/users/me/favorite-animal-notifications",
-    "status" : 200,
-    "body" : {
-      "code" : 200,
-      "message" : "요청이 성공적으로 처리되었습니다.",
-      "data" : {
-        "content" : [ ]
-      }
-    }
+    "status" : 200
   },
   "GET /api/v1/users/me/favorite-animals | 기본" : {
     "request" : "GET /api/v1/users/me/favorite-animals",
-    "status" : 200,
-    "body" : {
-      "code" : 200,
-      "message" : "요청이 성공적으로 처리되었습니다.",
-      "data" : {
-        "userId" : 990001,
-        "totalCount" : 0,
-        "favorites" : [ ]
-      }
-    }
+    "status" : 200
   },
   "GET /api/v1/users/me/orders | 기본" : {
     "request" : "GET /api/v1/users/me/orders",
-    "status" : 200,
-    "body" : {
-      "code" : 200,
-      "message" : "요청이 성공적으로 처리되었습니다.",
-      "data" : {
-        "content" : [ ],
-        "pageable" : {
-          "pageNumber" : 0,
-          "pageSize" : 20,
-          "sort" : {
-            "sorted" : true,
-            "unsorted" : false,
-            "empty" : false
-          },
-          "offset" : 0,
-          "paged" : true,
-          "unpaged" : false
-        },
-        "last" : true,
-        "totalElements" : 0,
-        "totalPages" : 0,
-        "first" : true,
-        "numberOfElements" : 0,
-        "size" : 20,
-        "number" : 0,
-        "sort" : {
-          "sorted" : true,
-          "unsorted" : false,
-          "empty" : false
-        },
-        "empty" : true
-      }
-    }
+    "status" : 200
   },
   "GET /api/v1/users/me/registered-animals | 기본" : {
     "request" : "GET /api/v1/users/me/registered-animals",
@@ -1882,39 +1150,7 @@
   },
   "GET /api/v1/users/me/shelter-applications | 기본" : {
     "request" : "GET /api/v1/users/me/shelter-applications",
-    "status" : 200,
-    "body" : {
-      "code" : 200,
-      "message" : "요청이 성공적으로 처리되었습니다.",
-      "data" : {
-        "content" : [ ],
-        "pageable" : {
-          "pageNumber" : 0,
-          "pageSize" : 20,
-          "sort" : {
-            "sorted" : true,
-            "unsorted" : false,
-            "empty" : false
-          },
-          "offset" : 0,
-          "paged" : true,
-          "unpaged" : false
-        },
-        "last" : true,
-        "totalElements" : 0,
-        "totalPages" : 0,
-        "first" : true,
-        "numberOfElements" : 0,
-        "size" : 20,
-        "number" : 0,
-        "sort" : {
-          "sorted" : true,
-          "unsorted" : false,
-          "empty" : false
-        },
-        "empty" : true
-      }
-    }
+    "status" : 200
   },
   "GET /api/v1/users/me/shelter-applications | 쿼리 값 형식 오류" : {
     "request" : "GET /api/v1/users/me/shelter-applications?page=abc&size=abc",
@@ -1927,51 +1163,11 @@
   },
   "GET /api/v1/users/me/wishlists | 기본" : {
     "request" : "GET /api/v1/users/me/wishlists",
-    "status" : 200,
-    "body" : {
-      "code" : 200,
-      "message" : "요청이 성공적으로 처리되었습니다.",
-      "data" : {
-        "content" : [ ],
-        "pageable" : {
-          "pageNumber" : 0,
-          "pageSize" : 20,
-          "sort" : {
-            "sorted" : true,
-            "unsorted" : false,
-            "empty" : false
-          },
-          "offset" : 0,
-          "paged" : true,
-          "unpaged" : false
-        },
-        "last" : true,
-        "totalElements" : 0,
-        "totalPages" : 0,
-        "first" : true,
-        "numberOfElements" : 0,
-        "size" : 20,
-        "number" : 0,
-        "sort" : {
-          "sorted" : true,
-          "unsorted" : false,
-          "empty" : false
-        },
-        "empty" : true
-      }
-    }
+    "status" : 200
   },
   "GET /api/v1/visits/today | 기본" : {
     "request" : "GET /api/v1/visits/today",
-    "status" : 200,
-    "body" : {
-      "code" : 200,
-      "message" : "요청이 성공적으로 처리되었습니다.",
-      "data" : {
-        "date" : "2026-11-30",
-        "count" : 0
-      }
-    }
+    "status" : 200
   },
   "PATCH /api/v1/admin/orders/{orderId}/delivery-status | 경로 값 형식 오류" : {
     "request" : "PATCH /api/v1/admin/orders/abc/delivery-status",

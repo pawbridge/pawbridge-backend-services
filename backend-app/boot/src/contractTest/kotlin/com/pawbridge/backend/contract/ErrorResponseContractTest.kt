@@ -205,11 +205,17 @@ class ErrorResponseContractTest : AllRoutesContractTestBase() {
         return result.append(pattern.substring(last)).toString()
     }
 
-    /** 기록 한 줄: 보낸 요청, 상태 코드, 본문. 시각처럼 매번 바뀌는 칸은 가린다. */
+    /**
+     * 기록 한 줄: 보낸 요청, 상태 코드, 오류 본문. 성공 응답(2xx, 3xx)은 상태 코드만 남긴다. 목적이 오류 응답이고,
+     * 성공 본문까지 남기면 정상 응답에 칸 하나가 늘어도 이 시험이 깨진다. 시각처럼 매번 바뀌는 칸은 가린다.
+     */
     private fun record(probe: Probe, reply: Reply): ObjectNode {
         val node = JsonNodeFactory.instance.objectNode()
         node.put("request", probe.method + " " + probe.path + if (probe.body != null) " body=" + String(probe.body) else "")
         node.put("status", reply.status)
+        if (reply.status < ERROR_STATUS) {
+            return node
+        }
         val json = runCatching { MAPPER.readTree(reply.text) }.getOrNull()
         if (json != null && (json.isObject || json.isArray)) {
             node.set<JsonNode>("body", masked(json))
@@ -250,6 +256,7 @@ class ErrorResponseContractTest : AllRoutesContractTestBase() {
         const val ADMIN_ID = 990_001L
         const val BAD = "abc"
         const val TEXT_LIMIT = 300
+        const val ERROR_STATUS = 400
         const val UPDATE_PROPERTY = "pawbridge.contract.update-error-responses"
         val BROKEN_JSON = "{".toByteArray()
         val VOLATILE_FIELDS = listOf("timestamp", "traceId", "requestId")
