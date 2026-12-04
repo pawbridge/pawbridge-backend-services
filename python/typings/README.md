@@ -14,3 +14,5 @@ Mac 네이티브 vision·임베딩 전용 패키지는 그 환경에 없다(`req
 vision 전용 패키지를 새로 import하면 pyright가 `Import "..." could not be resolved`를 낸다.
 그 경로의 파일을 같은 내용으로 더한다. 예: `torch.nn.functional` → `torch/nn/functional.pyi`.
 `requirements.txt`에 있는 패키지는 여기에 두지 않는다. 실제 타입으로 검사해야 한다.
+
+이 줄은 push마다 자동 리뷰가 다시 도는지 확인하려는 시험 PR의 변경이다. 병합하지 않는다.
