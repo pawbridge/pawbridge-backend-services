@@ -16,3 +16,4 @@ vision 전용 패키지를 새로 import하면 pyright가 `Import "..." could no
 `requirements.txt`에 있는 패키지는 여기에 두지 않는다. 실제 타입으로 검사해야 한다.
 
 이 줄은 push마다 자동 리뷰가 다시 도는지 확인하려는 시험 PR의 변경이다. 병합하지 않는다.
+둘째 변경: 내용을 바꾼 push에서 리뷰가 다시 도는지 본다.
