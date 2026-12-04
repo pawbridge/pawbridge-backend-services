@@ -1,18 +1,29 @@
 name: Claude PR review
 
-# Claude reviews a pull request into dev once, when it is opened or leaves draft. Besides the
+# Claude reviews a pull request into dev when it is opened, leaves draft or receives a push. Besides the
 # changed lines it searches the repository for every place that uses a changed function, class,
 # setting key, SQL table or column, API field or Python DTO field, reads those places even in
 # files the pull request does not touch, and flags only what breaks there or is certainly wrong.
 # It posts findings as inline comments and always one summary comment that lists what it checked.
-# It does not run again on later pushes, never changes code and never runs tests or builds.
+# It never changes code and never runs tests or builds.
 # Pull requests into main are not reviewed: a release carries commits that were already reviewed
 # on their way into dev.
 #
 # The review prompt is written here instead of the code-review plugin: that plugin tells its
 # bug agents to read only the diff, so a change that breaks an untouched caller went unnoticed.
 #
-# To review again after fixes, convert the pull request to draft and mark it ready again
+# A push is reviewed again unless it leaves the pull request's own change as it was, which is
+# what merging dev into the branch (or rebasing onto dev) does. The "Decide" step compares the
+# pull request's diff against dev before and after the push and skips the review only when
+# the two are the same, no file that dev left alone ends up with different content, and the
+# head before the push passed this check; the job then passes without a review. Pushes to a
+# draft are not reviewed until it leaves draft.
+# Whenever that comparison cannot be made, the review runs. A new push cancels a review that
+# is still running, so of several quick pushes only the last is reviewed. One change is not
+# seen: a single push that merges dev and also moves a line of the pull request to a place
+# with the same surrounding lines, inside a file that the merged dev commits changed too.
+#
+# To review again without a push, convert the pull request to draft and mark it ready again
 # (`gh pr ready <number> --undo`, then `gh pr ready <number>`). A label trigger is not used on
 # purpose: every other label would rerun this workflow and leave a skipped check behind.
 #
@@ -28,12 +39,12 @@ name: Claude PR review
 #   - a pull request that changes this file is never reviewed itself.
 #
 # The action ends successfully when it skips a review. The last step turns a review that did
-# not run into a failure, except on a pull request that changes this file, where the skip is
-# expected and only a warning is written.
+# not run into a failure, except when the "Decide" step chose to skip it, and except on a
+# pull request that changes this file, where the skip is expected and only a warning is written.
 
 on:
   pull_request:
-    types: [opened, ready_for_review]
+    types: [opened, ready_for_review, synchronize]
     branches: [dev]
 
 permissions:
@@ -57,6 +68,7 @@ jobs:
       contents: read
       pull-requests: read
       issues: read
+      checks: read
       id-token: write
     steps:
       - name: Check out the source
@@ -65,8 +77,70 @@ jobs:
           fetch-depth: 1
           persist-credentials: false
 
+      # A push that only brings dev into the branch leaves the pull request's own change as it
+      # was. It is not reviewed again when the head before it passed this check. Anything that
+      # keeps the comparison from being made ends in a review.
+      - name: Decide whether this event needs a review
+        id: decide
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT_ACTION: ${{ github.event.action }}
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+          BEFORE_SHA: ${{ github.event.before }}
+          AFTER_SHA: ${{ github.event.after }}
+          CHECK_NAME: Claude review # the name of this job
+        run: |
+          decide() {
+            echo "review=$1" >> "$GITHUB_OUTPUT"
+            echo "$2" | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          }
+          # The pull request's own change at a commit: its diff against the merge base with the base branch.
+          change_at() {
+            gh api "repos/$GITHUB_REPOSITORY/compare/$BASE_REF...$1" \
+              -H 'Accept: application/vnd.github.diff' > "$2"
+          }
+          # That diff without what moves when the base branch changes the same file elsewhere.
+          fingerprint() {
+            awk '
+              /^index / { blob = $2; sub(/^[0-9a-f]+\.\./, "", blob); next }  # blob ids
+              /^(Binary files |GIT binary patch)/ { print blob }             # a binary change shows only as its new blob
+              /^@@ / { print "@@"; next }                                    # line numbers
+              { print }
+            ' "$1" | sha256sum | cut -d' ' -f1
+          }
+          # Prints the files that the base branch left alone (same blob on the base side of both
+          # diffs) but that end as a different blob. The fingerprint alone misses a line moved to
+          # another place with the same surrounding lines.
+          changed_alone() {
+            awk '
+              /^diff --git / { file = $0 }
+              /^index / {
+                split($0, part, /[ .]+/); key = part[2] " " file
+                if (NR == FNR) result[key] = part[3]
+                else if (key in result && result[key] != part[3]) print file
+              }
+            ' "$1" "$2"
+          }
+          [ "$EVENT_ACTION" = synchronize ] || decide true 'Review: the pull request was opened or left draft.'
+          change_at "$BEFORE_SHA" "$RUNNER_TEMP/before.diff" || decide true 'Review: the change before this push could not be read.'
+          change_at "$AFTER_SHA" "$RUNNER_TEMP/after.diff" || decide true 'Review: the change after this push could not be read.'
+          before=$(fingerprint "$RUNNER_TEMP/before.diff") && after=$(fingerprint "$RUNNER_TEMP/after.diff") \
+            || decide true 'Review: the changes before and after this push could not be compared.'
+          [ "$before" = "$after" ] || decide true "Review: this push changed the pull request's own diff."
+          moved=$(changed_alone "$RUNNER_TEMP/before.diff" "$RUNNER_TEMP/after.diff") \
+            || decide true 'Review: the changes before and after this push could not be compared.'
+          [ -z "$moved" ] || decide true "Review: this push changed a file that $BASE_REF did not touch."
+          previous=$(gh api -X GET "repos/$GITHUB_REPOSITORY/commits/$BEFORE_SHA/check-runs" -f check_name="$CHECK_NAME" \
+            --jq '[.check_runs[] | select(.app.slug == "github-actions")] | sort_by(.started_at) | last | .conclusion // ""') \
+            || decide true 'Review: the check of the head before this push could not be read.'
+          [ "$previous" = success ] || decide true "Review: the head before this push did not pass this check (${previous:-no finished run})."
+          decide false "No review: this push left the pull request's own diff unchanged (for example a merge of $BASE_REF) and the head before it passed this check."
+
       - name: Review the pull request with Claude
         id: review
+        if: ${{ steps.decide.outputs.review == 'true' }}
         uses: anthropics/claude-code-action@4411a9e9b0283becf4b924f7bce360fd7756c78c # v1.0.290
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
@@ -117,11 +191,12 @@ jobs:
 
       - name: Fail when the review did not run
         env:
+          NEEDS_REVIEW: ${{ steps.decide.outputs.review }}
           REVIEW_CONCLUSION: ${{ steps.review.outputs.conclusion }}
           GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
-          if [ "$REVIEW_CONCLUSION" = success ]; then
+          if [ "$NEEDS_REVIEW" = false ] || [ "$REVIEW_CONCLUSION" = success ]; then
             exit 0
           fi
           changed=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER/files" --paginate --jq '.[].filename')
