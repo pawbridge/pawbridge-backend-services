@@ -2,6 +2,7 @@ package com.pawbridge.backend.animal.internal.command.infrastructure.service
 
 import com.pawbridge.backend.animal.api.AnimalCommandActors
 import com.pawbridge.backend.animal.api.AnimalCommandActors.Actor
+import com.pawbridge.backend.animal.internal.application.AnimalInvalidRequestException
 import com.pawbridge.backend.animal.internal.command.infrastructure.dto.request.CreateAnimalRequest
 import com.pawbridge.backend.animal.internal.command.infrastructure.dto.request.UpdateAnimalDescriptionRequest
 import com.pawbridge.backend.animal.internal.command.infrastructure.dto.request.UpdateAnimalRequest
@@ -25,7 +26,8 @@ import io.mockk.mockk
 import io.mockk.spyk
 import io.mockk.verify
 import io.mockk.verifyOrder
-import jakarta.persistence.EntityNotFoundException
+import com.pawbridge.backend.animal.internal.discovery.application.AnimalNotFoundException
+import com.pawbridge.backend.animal.internal.shelter.application.ShelterNotFoundException
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.AfterEach
@@ -280,7 +282,7 @@ class AnimalCommandServiceTest {
         val thrown = assertThatThrownBy { command.create(11L, request) }
 
         // then
-        thrown.isInstanceOf(IllegalArgumentException::class.java)
+        thrown.isInstanceOf(AnimalInvalidRequestException::class.java)
             .hasMessage("수동 등록 외 데이터는 공고번호가 필요합니다.")
         assertThat(request.apiSource).isEqualTo(source)
         assertThat(request.apmsNoticeNo).isEqualTo(notice)
@@ -663,7 +665,7 @@ class AnimalCommandServiceTest {
         val thrown = assertThatThrownBy { invoke(service, command, 11L) }
 
         // then
-        thrown.isInstanceOf(EntityNotFoundException::class.java)
+        thrown.isInstanceOf(AnimalNotFoundException::class.java)
         verify(exactly = 1) { manager.rollback(transaction) }
     }
 
@@ -683,7 +685,7 @@ class AnimalCommandServiceTest {
         val thrown = assertThatThrownBy { service.create(11L, request()) }
 
         // then
-        thrown.isInstanceOf(EntityNotFoundException::class.java)
+        thrown.isInstanceOf(ShelterNotFoundException::class.java)
         confirmVerified(animals)
         verify(exactly = 1) { manager.rollback(transaction) }
     }
@@ -956,7 +958,7 @@ class AnimalCommandServiceTest {
         val thrown = assertThatThrownBy { service.create(11L, request) }
 
         // then
-        thrown.isInstanceOf(IllegalArgumentException::class.java)
+        thrown.isInstanceOf(AnimalInvalidRequestException::class.java)
             .hasMessage("등록할 수 없는 사진 주소입니다. 사진을 다시 올려 주세요.")
         verify(exactly = 0) { animals.save(any<Animal>()) }
         verify(exactly = 1) { manager.rollback(transaction) }
@@ -1031,7 +1033,7 @@ class AnimalCommandServiceTest {
 
         // then
         assertThat(kept.imageUrl).isEqualTo(outside)
-        refused.isInstanceOf(IllegalArgumentException::class.java)
+        refused.isInstanceOf(AnimalInvalidRequestException::class.java)
         verify(exactly = 0) { animals.findPhotoSlots(any()) }
         verify(exactly = 0) { animals.countPhotoReferences(any()) }
     }
@@ -1076,7 +1078,7 @@ class AnimalCommandServiceTest {
         val thrown = assertThatThrownBy { service.update(11L, 42L, request) }
 
         // then
-        thrown.isInstanceOf(IllegalArgumentException::class.java)
+        thrown.isInstanceOf(AnimalInvalidRequestException::class.java)
         verify(exactly = 0) { photos.exists(any()) }
         assertThat(locked.imageUrl).isEqualTo(PHOTO_B)
         verify(exactly = 1) { manager.rollback(transaction) }
@@ -1099,7 +1101,7 @@ class AnimalCommandServiceTest {
         val thrown = assertThatThrownBy { service.update(11L, 42L, request) }
 
         // then
-        thrown.isInstanceOf(IllegalArgumentException::class.java)
+        thrown.isInstanceOf(AnimalInvalidRequestException::class.java)
         assertThat(manual.imageUrl).isEqualTo(PHOTO_B)
         verify(exactly = 0) { photos.delete(any()) }
         verify(exactly = 1) { manager.rollback(transaction) }

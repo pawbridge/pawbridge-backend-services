@@ -1,6 +1,7 @@
 package com.pawbridge.backend.contract
 
 import com.fasterxml.jackson.databind.ObjectMapper
+import com.pawbridge.backend.animal.internal.application.AnimalInvalidRequestException
 import com.pawbridge.backend.animal.internal.shelter.application.ShelterNotFoundException
 import com.pawbridge.backend.animal.internal.shelter.application.ShelterReads
 import com.pawbridge.backend.animal.internal.shelter.application.ShelterReads.Order
@@ -153,10 +154,10 @@ class ShelterRepositoryContractTest : AnimalRepositoryContractBase() {
 
         // when
         // then
-        assertThatThrownBy { shelters.discover(null, null, null, null, 0, 10) }.isInstanceOf(IllegalArgumentException::class.java)
-        assertThatThrownBy { shelters.discover(null, null, from, from.plusDays(366), 0, 10) }.isInstanceOf(IllegalArgumentException::class.java)
-        assertThatThrownBy { shelters.discover(null, null, from, from, 0, 25) }.isInstanceOf(IllegalArgumentException::class.java)
-        assertThatThrownBy { shelters.discover(null, null, from, from, 417, 24) }.isInstanceOf(IllegalArgumentException::class.java)
+        assertThatThrownBy { shelters.discover(null, null, null, null, 0, 10) }.isInstanceOf(AnimalInvalidRequestException::class.java)
+        assertThatThrownBy { shelters.discover(null, null, from, from.plusDays(366), 0, 10) }.isInstanceOf(AnimalInvalidRequestException::class.java)
+        assertThatThrownBy { shelters.discover(null, null, from, from, 0, 25) }.isInstanceOf(AnimalInvalidRequestException::class.java)
+        assertThatThrownBy { shelters.discover(null, null, from, from, 417, 24) }.isInstanceOf(AnimalInvalidRequestException::class.java)
     }
 
     @Test

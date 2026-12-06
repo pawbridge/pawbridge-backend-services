@@ -5,7 +5,6 @@ import com.pawbridge.backend.animal.internal.discovery.infrastructure.KoreanSear
 import com.pawbridge.backend.animal.internal.shelter.application.ShelterReads
 import com.pawbridge.backend.animal.internal.shelter.web.ShelterDiscoveryReadController
 import com.pawbridge.backend.animal.internal.shelter.web.ShelterReadController
-import com.pawbridge.backend.animal.internal.shelter.web.ShelterReadExceptionHandler
 import com.pawbridge.backend.boot.configuration.AnimalShelterConfiguration
 import io.mockk.confirmVerified
 import io.mockk.excludeRecords
@@ -41,7 +40,6 @@ class AnimalShelterConfigurationTest {
                 .doesNotHaveBean(ShelterReads::class.java)
                 .doesNotHaveBean(ShelterReadController::class.java)
                 .doesNotHaveBean(ShelterDiscoveryReadController::class.java)
-                .doesNotHaveBean(ShelterReadExceptionHandler::class.java)
                 .doesNotHaveBean(DataSource::class.java)
                 .doesNotHaveBean(PlatformTransactionManager::class.java)
                 .doesNotHaveBean(KoreanSearchAnalyzer::class.java)
@@ -85,7 +83,6 @@ class AnimalShelterConfigurationTest {
             assertThat(result).hasNotFailed()
                 .hasSingleBean(ShelterReads::class.java)
                 .hasSingleBean(ShelterReadController::class.java)
-                .hasSingleBean(ShelterReadExceptionHandler::class.java)
                 .doesNotHaveBean(KoreanSearchAnalyzer::class.java)
             assertThat(result.getBeansOfType(ShelterDiscoveryReadController::class.java))
                 .hasSize(if ("postgresql".equals(backend, ignoreCase = true)) 1 else 0)

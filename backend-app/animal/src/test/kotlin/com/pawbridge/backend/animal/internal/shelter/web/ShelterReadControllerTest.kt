@@ -4,6 +4,8 @@ import com.fasterxml.jackson.databind.JsonNode
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.fasterxml.jackson.databind.SerializationFeature
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule
+import com.pawbridge.backend.animal.internal.application.AnimalInvalidRequestException
+import com.pawbridge.backend.animal.internal.rejection
 import com.pawbridge.backend.animal.internal.shelter.application.ShelterNotFoundException
 import com.pawbridge.backend.animal.internal.shelter.application.ShelterReads
 import com.pawbridge.backend.animal.internal.shelter.application.ShelterReads.Details
@@ -25,13 +27,14 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.Arguments
 import org.junit.jupiter.params.provider.MethodSource
-import org.springframework.dao.DataAccessResourceFailureException
 import org.springframework.data.web.PageableHandlerMethodArgumentResolver
 import org.springframework.http.converter.json.MappingJackson2HttpMessageConverter
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 import org.springframework.test.web.servlet.setup.MockMvcBuilders
+import org.springframework.web.bind.MissingServletRequestParameterException
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException
 import java.nio.charset.StandardCharsets
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -46,7 +49,6 @@ class ShelterReadControllerTest {
         .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS)
     private val mvc: MockMvc = MockMvcBuilders
         .standaloneSetup(ShelterReadController(shelters), ShelterDiscoveryReadController(shelters))
-        .setControllerAdvice(ShelterReadExceptionHandler())
         .setCustomArgumentResolvers(PageableHandlerMethodArgumentResolver())
         .setMessageConverters(MappingJackson2HttpMessageConverter(mapper))
         .build()
@@ -228,13 +230,13 @@ class ShelterReadControllerTest {
     fun `접수일 한쪽 경계만 있을 때__탐색하면__원래의 구간 검증을 위해 다른 경계를 null로 전달한다`() {
         // given
         every { shelters.discover(any(), any(), any(), any(), any(), any()) } throws
-            IllegalArgumentException("접수일은 시작일과 종료일을 함께 지정하고 최대 366일 이내로 선택해주세요.")
+            AnimalInvalidRequestException("접수일은 시작일과 종료일을 함께 지정하고 최대 366일 이내로 선택해주세요.")
 
         // when
-        val result = mvc.perform(get("/api/v1/shelters/discovery").param("intakeFrom", "2026-09-01"))
+        val rejection = mvc.rejection(get("/api/v1/shelters/discovery").param("intakeFrom", "2026-09-01"))
 
         // then
-        result.andExpect(status().isBadRequest())
+        assertThat(rejection).isInstanceOf(AnimalInvalidRequestException::class.java)
         verify(exactly = 1) { shelters.discover("", "", LocalDate.of(2026, 9, 1), null, 0, 12) }
     }
 
@@ -287,74 +289,38 @@ class ShelterReadControllerTest {
     }
 
     @Test
-    fun `관측 날짜 파라미터가 빠졌을 때__바인딩하면__전역 400 봉투를 유지한다`() {
+    fun `관측 날짜 파라미터가 빠졌을 때__바인딩하면__애플리케이션을 호출하지 않고 그 파라미터 누락으로 거절한다`() {
         // given
         // when
-        val result = mvc.perform(get("/api/v1/shelters/4/observations").param("to", "2026-09-30"))
-            .andExpect(status().isBadRequest()).andReturn().response
+        val rejection = mvc.rejection(get("/api/v1/shelters/4/observations").param("to", "2026-09-30"))
 
         // then
-        assertThat(mapper.readTree(result.getContentAsString(StandardCharsets.UTF_8))).isEqualTo(
-            mapper.createObjectNode().put("code", 400).put("message", "필수 요청 파라미터 'from'(이)가 누락되었습니다.").putNull("data"),
-        )
-        confirmVerified(shelters)
-    }
-
-    @ParameterizedTest
-    @MethodSource("failures")
-    fun `읽기가 실패할 때__조회하면__원래 상태와 안전한 응답 봉투를 유지한다`(
-        failure: RuntimeException,
-        observations: Boolean,
-        code: Int,
-        message: String,
-    ) {
-        // given
-        val route: String
-        if (observations) {
-            every { shelters.observations(any(), any(), any()) } throws failure
-            route = "/api/v1/shelters/4/observations?from=2026-09-01&to=2026-09-30"
-        } else {
-            every { shelters.findById(any()) } throws failure
-            route = "/api/v1/shelters/4"
-        }
-
-        // when
-        val result = mvc.perform(get(route)).andExpect(status().`is`(code)).andReturn().response
-
-        // then
-        assertThat(mapper.readTree(result.getContentAsString(StandardCharsets.UTF_8)))
-            .isEqualTo(mapper.createObjectNode().put("code", code).put("message", message).putNull("data"))
-        if (observations) {
-            verify(exactly = 1) { shelters.observations(4L, LocalDate.of(2026, 9, 1), LocalDate.of(2026, 9, 30)) }
-        } else {
-            verify(exactly = 1) { shelters.findById(4L) }
-        }
-    }
-
-    @Test
-    fun `일반 상세 ID가 잘못됐을 때__바인딩하면__일반 500을 유지하고 애플리케이션을 호출하지 않는다`() {
-        // given
-        // when
-        val result = mvc.perform(get("/api/v1/shelters/invalid"))
-
-        // then
-        result.andExpect(status().isInternalServerError())
+        assertThat(rejection).isInstanceOf(MissingServletRequestParameterException::class.java)
+        assertThat((rejection as MissingServletRequestParameterException).parameterName).isEqualTo("from")
         confirmVerified(shelters)
     }
 
     @Test
-    fun `등록번호로 찾은 보호소가 없을 때__조회하면__404 봉투를 준다`() {
+    fun `일반 상세 ID가 잘못됐을 때__바인딩하면__애플리케이션을 호출하지 않고 형식 오류로 거절한다`() {
+        // given
+        // when
+        val rejection = mvc.rejection(get("/api/v1/shelters/invalid"))
+
+        // then
+        assertThat(rejection).isInstanceOf(MethodArgumentTypeMismatchException::class.java)
+        confirmVerified(shelters)
+    }
+
+    @Test
+    fun `등록번호로 찾은 보호소가 없을 때__조회하면__보호소 없음 오류로 거절한다`() {
         // given
         every { shelters.findByCareRegNo(any()) } returns null
 
         // when
-        val result = mvc.perform(get("/api/v1/shelters/by-care-reg-no/reg-none"))
-            .andExpect(status().isNotFound()).andReturn().response
+        val rejection = mvc.rejection(get("/api/v1/shelters/by-care-reg-no/reg-none"))
 
         // then
-        assertThat(mapper.readTree(result.getContentAsString(StandardCharsets.UTF_8))).isEqualTo(
-            mapper.createObjectNode().put("code", 404).put("message", "보호소를 찾을 수 없습니다").putNull("data"),
-        )
+        assertThat(rejection).isInstanceOf(ShelterNotFoundException::class.java)
         verify(exactly = 1) { shelters.findByCareRegNo("reg-none") }
     }
 
@@ -369,19 +335,6 @@ class ShelterReadControllerTest {
             Arguments.of("/api/v1/shelters/discovery", "intakeFrom", "not-a-date"),
             Arguments.of("/api/v1/shelters/discovery", "page", "not-a-number"),
             Arguments.of("/api/v1/shelters/invalid/observations?from=2026-09-01&to=2026-09-30", null, null),
-        )
-
-        @JvmStatic
-        fun failures(): Stream<Arguments> = Stream.of(
-            Arguments.of(IllegalStateException("Shelter not found: 4"), false, 500, "서버 내부 오류가 발생했습니다."),
-            Arguments.of(ShelterNotFoundException(), true, 404, "보호소를 찾을 수 없습니다"),
-            Arguments.of(IllegalArgumentException("invalid range"), true, 400, "invalid range"),
-            Arguments.of(
-                DataAccessResourceFailureException("synthetic private detail"),
-                false,
-                500,
-                "데이터베이스 오류가 발생했습니다.",
-            ),
         )
     }
 }

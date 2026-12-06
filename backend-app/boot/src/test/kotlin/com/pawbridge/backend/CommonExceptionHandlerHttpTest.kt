@@ -2,6 +2,7 @@ package com.pawbridge.backend
 
 import com.pawbridge.backend.boot.web.CommonExceptionHandler
 import com.pawbridge.backend.common.error.BusinessException
+import com.pawbridge.backend.common.error.BusinessExceptionTranslator
 import jakarta.validation.Valid
 import jakarta.validation.constraints.NotBlank
 import org.junit.jupiter.api.Test
@@ -30,6 +31,7 @@ import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 import org.springframework.http.HttpMethod
 import org.springframework.web.bind.annotation.ExceptionHandler
 import org.springframework.web.bind.annotation.GetMapping
+import org.springframework.web.bind.annotation.ModelAttribute
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestBody
@@ -41,7 +43,7 @@ import org.springframework.web.server.ResponseStatusException
 /**
  * boot 공통 어드바이스가 모듈 어드바이스가 처리하지 않은 오류를 같은 모양으로 돌려주는지 본다.
  *
- * 모듈 어드바이스는 실제 모듈 39개처럼 순서를 지정하지 않고, 운영처럼 공통 어드바이스보다 먼저 등록한다.
+ * 모듈 어드바이스는 실제 모듈 어드바이스 다수처럼 순서를 지정하지 않고, 운영처럼 공통 어드바이스보다 먼저 등록한다.
  * 운영 앱에서 공통 어드바이스가 맨 뒤에 오는지는 계약 시험(ErrorResponseContractTest)이 본다.
  */
 @WebMvcTest(excludeAutoConfiguration = [UserDetailsServiceAutoConfiguration::class])
@@ -51,13 +53,27 @@ import org.springframework.web.server.ResponseStatusException
         CommonExceptionHandlerHttpTest.ModuleProbe::class,
         CommonExceptionHandlerHttpTest.ModuleAdvice::class,
         CommonExceptionHandlerHttpTest.OpenSecurity::class,
+        CommonExceptionHandlerHttpTest.MarkerTranslation::class,
         CommonExceptionHandler::class,
     ],
 )
 class CommonExceptionHandlerHttpTest {
     class SampleConflict : BusinessException(409, "SAMPLE_CONFLICT", "이미 처리된 요청입니다.")
 
-    data class Named(@field:NotBlank val name: String?)
+    data class Named(@field:NotBlank(message = "이름을 입력해 주세요.") val name: String?)
+
+    data class Paging(val page: Int?)
+
+    /** 모듈만 알아보는 기술 오류 자리. 실제로는 animal DB의 문자셋 제약 위반 같은 것이다. */
+    class MarkerFailure : RuntimeException("드라이버 원문 문구")
+
+    @Configuration
+    class MarkerTranslation {
+        @Bean
+        fun markerTranslator(): BusinessExceptionTranslator = BusinessExceptionTranslator { failure ->
+            if (failure.cause is MarkerFailure) SampleConflict() else null
+        }
+    }
 
     @RestController
     class Probe {
@@ -75,6 +91,12 @@ class CommonExceptionHandlerHttpTest {
 
         @PostMapping("/probe/valid", consumes = [MediaType.APPLICATION_JSON_VALUE])
         fun valid(@Valid @RequestBody body: Named): String = "ok ${body.name}"
+
+        @GetMapping("/probe/paging")
+        fun paging(@ModelAttribute paging: Paging): String = "ok ${paging.page}"
+
+        @GetMapping("/probe/translated")
+        fun translated(): String = throw IllegalStateException("감싼 오류", MarkerFailure())
 
         @GetMapping("/probe/status/{code}")
         fun status(@PathVariable code: Int): String = throw ResponseStatusException(HttpStatus.valueOf(code), "보낸 사진을 읽을 수 없습니다")
@@ -134,7 +156,8 @@ class CommonExceptionHandlerHttpTest {
             "GET    | /probe/required      |                  |                  | 400 | BAD_REQUEST            | 필수 요청 파라미터 'page'(이)가 누락되었습니다.",
             "GET    | /probe/number/abc    |                  |                  | 400 | BAD_REQUEST            | 요청 값 'id'의 형식이 올바르지 않습니다.",
             "POST   | /probe/body          | application/json | {                | 400 | BAD_REQUEST            | 요청 본문 형식이 올바르지 않습니다.",
-            "POST   | /probe/valid         | application/json | '{\"name\":\"\"}' | 400 | BAD_REQUEST            | '요청 값이 올바르지 않습니다: name'",
+            "POST   | /probe/valid         | application/json | '{\"name\":\"\"}' | 400 | BAD_REQUEST            | 'name: 이름을 입력해 주세요.'",
+            "GET    | /probe/paging?page=x |                  |                  | 400 | BAD_REQUEST            | '요청 값이 올바르지 않습니다: page'",
             "POST   | /probe/body          | text/plain       | x                | 415 | UNSUPPORTED_MEDIA_TYPE | 지원하지 않는 요청 형식입니다.",
             "DELETE | /probe/number/1      |                  |                  | 405 | METHOD_NOT_ALLOWED     | 지원하지 않는 요청 방식입니다.",
             "GET    | /probe/missing-route |                  |                  | 404 | NOT_FOUND              | 요청한 주소를 찾을 수 없습니다.",
@@ -185,6 +208,18 @@ class CommonExceptionHandlerHttpTest {
             .andExpect(
                 content().json(
                     """{"code":500,"errorCode":"INTERNAL_SERVER_ERROR","message":"서버 내부 오류가 발생했습니다.","data":null}""",
+                    true,
+                ),
+            )
+    }
+
+    @Test
+    fun `모듈이 등록한 변환 규칙에 맞는 오류일 때__요청하면__500 대신 규칙이 정한 업무 오류로 응답한다`() {
+        mvc.perform(get("/probe/translated"))
+            .andExpect(status().isConflict())
+            .andExpect(
+                content().json(
+                    """{"code":409,"errorCode":"SAMPLE_CONFLICT","message":"이미 처리된 요청입니다.","data":null}""",
                     true,
                 ),
             )

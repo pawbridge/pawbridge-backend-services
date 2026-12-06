@@ -1,5 +1,6 @@
 package com.pawbridge.backend.animal.internal.chatbot.infrastructure.service
 
+import com.pawbridge.backend.animal.internal.application.AnimalInvalidRequestException
 import com.pawbridge.backend.animal.internal.chatbot.infrastructure.client.PythonChatbotClient
 import com.pawbridge.backend.animal.internal.chatbot.infrastructure.client.dto.PythonChatbotMessageRequest
 import com.pawbridge.backend.animal.internal.chatbot.infrastructure.client.dto.PythonChatbotMessageResponse
@@ -438,7 +439,7 @@ class ChatbotServiceTest {
         }
 
         // when
-        assertThrows(IllegalArgumentException::class.java) {
+        assertThrows(AnimalInvalidRequestException::class.java) {
             service.createMessage(null, ChatbotMessageRequest(SESSION, "준비물은요?"), null, request, response)
         }
 
@@ -552,12 +553,12 @@ class ChatbotServiceTest {
         }
 
         // when
-        val failure = assertThrows(IllegalArgumentException::class.java) {
+        val failure = assertThrows(AnimalInvalidRequestException::class.java) {
             service.createMessage(animalId, ChatbotMessageRequest(suppliedSession, "입양 문의"), null, request, response)
         }
 
         // then
-        assertEquals("Invalid chatbot session", failure.message)
+        assertEquals("대화 기록을 찾을 수 없습니다. 새 대화로 다시 질문해 주세요.", failure.message)
         verify(exactly = 1) { sessions.findByIdAndAnonymousSessionIdAndAnimal_Id(suppliedSession, browser, animalId) }
         verify(exactly = 0) { sessions.save(any<ChatbotSession>()) }
         confirmVerified(quota, messages, blocks, ai)

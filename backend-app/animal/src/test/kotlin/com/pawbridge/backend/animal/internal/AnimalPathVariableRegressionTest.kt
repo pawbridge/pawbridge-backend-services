@@ -2,13 +2,10 @@ package com.pawbridge.backend.animal.internal
 
 import com.pawbridge.backend.animal.internal.discovery.application.AnimalDiscovery
 import com.pawbridge.backend.animal.internal.discovery.web.AnimalDiscoveryController
-import com.pawbridge.backend.animal.internal.discovery.web.AnimalDiscoveryExceptionHandler
 import com.pawbridge.backend.animal.internal.recommendation.application.AnimalRecommendations
 import com.pawbridge.backend.animal.internal.recommendation.web.AnimalRecommendationController
-import com.pawbridge.backend.animal.internal.recommendation.web.AnimalRecommendationExceptionHandler
 import com.pawbridge.backend.animal.internal.shelter.application.ShelterReads
 import com.pawbridge.backend.animal.internal.shelter.web.ShelterReadController
-import com.pawbridge.backend.animal.internal.shelter.web.ShelterReadExceptionHandler
 import io.mockk.confirmVerified
 import io.mockk.mockk
 import org.assertj.core.api.Assertions.assertThat
@@ -19,7 +16,6 @@ import org.springframework.test.web.servlet.MvcResult
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
 import org.springframework.test.web.servlet.setup.MockMvcBuilders
 import org.springframework.web.bind.MissingPathVariableException
-import java.nio.charset.StandardCharsets
 
 /**
  * Locks in the Java behaviour of animal path variables after the Java to Kotlin conversion.
@@ -29,8 +25,9 @@ import java.nio.charset.StandardCharsets
  * `Long`, which fails with [MissingPathVariableException] before the handler runs. Every path
  * variable of the controllers below must keep that behaviour.
  *
- * Standalone MockMvc with the module exception handlers and mocked services only. It does not cover the
- * servlet container, the security filter chain or error dispatch.
+ * Standalone MockMvc with mocked services only. 오류 응답 본문은 boot 공통 어드바이스가 만들므로 여기서는
+ * 서비스 호출 전에 이 예외로 멈추는지만 본다. It does not cover the servlet container, the security filter
+ * chain or error dispatch.
  */
 class AnimalPathVariableRegressionTest {
     private val animals = mockk<AnimalDiscovery>()
@@ -45,15 +42,12 @@ class AnimalPathVariableRegressionTest {
     fun setUp() {
         discoveryMvc = MockMvcBuilders
             .standaloneSetup(AnimalDiscoveryController(animals))
-            .setControllerAdvice(AnimalDiscoveryExceptionHandler())
             .build()
         recommendationMvc = MockMvcBuilders
             .standaloneSetup(AnimalRecommendationController(recommendations))
-            .setControllerAdvice(AnimalRecommendationExceptionHandler())
             .build()
         shelterMvc = MockMvcBuilders
             .standaloneSetup(ShelterReadController(shelters))
-            .setControllerAdvice(ShelterReadExceptionHandler())
             .build()
     }
 
@@ -66,7 +60,7 @@ class AnimalPathVariableRegressionTest {
         val result = discoveryMvc.perform(get("/api/v1/animals/{id}", BLANK_SEGMENT)).andReturn()
 
         // then
-        assertJavaOriginalServerError(result)
+        assertMissingPathVariable(result)
         confirmVerified(animals)
     }
 
@@ -79,7 +73,7 @@ class AnimalPathVariableRegressionTest {
         val result = recommendationMvc.perform(get("/api/v1/animals/{id}/similar", BLANK_SEGMENT)).andReturn()
 
         // then
-        assertJavaOriginalServerError(result)
+        assertMissingPathVariable(result)
         confirmVerified(recommendations)
     }
 
@@ -92,24 +86,19 @@ class AnimalPathVariableRegressionTest {
         val result = shelterMvc.perform(get("/api/v1/shelters/{id}", BLANK_SEGMENT)).andReturn()
 
         // then
-        assertJavaOriginalServerError(result)
+        assertMissingPathVariable(result)
         confirmVerified(shelters)
     }
 
     // helpers
 
-    /** Java original: 500, the handler's generic error body, and MissingPathVariableException as the resolved exception. */
-    private fun assertJavaOriginalServerError(result: MvcResult) {
-        assertThat(result.response.status).isEqualTo(500)
-        assertThat(result.response.getContentAsString(StandardCharsets.UTF_8)).isEqualTo(SERVER_ERROR_BODY)
+    /** Java original: MissingPathVariableException as the resolved exception, before the handler runs. */
+    private fun assertMissingPathVariable(result: MvcResult) {
         assertThat(result.resolvedException).isInstanceOf(MissingPathVariableException::class.java)
     }
 
     companion object {
         /** Expanded into the URI template, so it reaches Spring as the blank segment `%20`. */
         private const val BLANK_SEGMENT = " "
-
-        /** Body written by the module exception handlers for the Java original. */
-        private const val SERVER_ERROR_BODY = "{\"code\":500,\"message\":\"서버 내부 오류가 발생했습니다.\",\"data\":null}"
     }
 }

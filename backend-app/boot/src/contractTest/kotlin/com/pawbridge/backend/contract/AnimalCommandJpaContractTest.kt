@@ -1,6 +1,7 @@
 package com.pawbridge.backend.contract
 
 import com.fasterxml.jackson.databind.ObjectMapper
+import com.pawbridge.backend.animal.internal.application.AnimalInvalidRequestException
 import com.pawbridge.backend.animal.internal.command.infrastructure.dto.request.CreateAnimalRequest
 import com.pawbridge.backend.animal.internal.command.infrastructure.dto.request.UpdateAnimalDescriptionRequest
 import com.pawbridge.backend.animal.internal.command.infrastructure.dto.request.UpdateAnimalRequest
@@ -16,7 +17,8 @@ import com.pawbridge.backend.animal.internal.command.infrastructure.service.Anim
 import com.pawbridge.backend.animal.internal.command.infrastructure.service.AnimalNotEditableException
 import com.pawbridge.backend.animal.internal.command.infrastructure.service.AnimalPhotoStore
 import com.pawbridge.backend.animal.internal.command.infrastructure.service.NoticeNumberGenerator
-import jakarta.persistence.EntityNotFoundException
+import com.pawbridge.backend.animal.internal.discovery.application.AnimalNotFoundException
+import com.pawbridge.backend.animal.internal.shelter.application.ShelterNotFoundException
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.BeforeEach
@@ -158,8 +160,8 @@ class AnimalCommandJpaContractTest : JpaContractBase() {
         for (user in listOf(PLAIN, LEAVING, UNKNOWN)) {
             assertThatThrownBy { animals.create(user, registration()) }.isInstanceOf(AnimalCommandForbiddenException::class.java)
         }
-        assertThatThrownBy { animals.create(ADMIN, registration(care = "CR-NONE")) }.isInstanceOf(EntityNotFoundException::class.java)
-        assertThatThrownBy { animals.create(ADMIN, registration(source = "APMS_ANIMAL")) }.isInstanceOf(IllegalArgumentException::class.java)
+        assertThatThrownBy { animals.create(ADMIN, registration(care = "CR-NONE")) }.isInstanceOf(ShelterNotFoundException::class.java)
+        assertThatThrownBy { animals.create(ADMIN, registration(source = "APMS_ANIMAL")) }.isInstanceOf(AnimalInvalidRequestException::class.java)
         assertThat(ContractPostgres.snapshot()).isEqualTo(before)
         val imported = animals.create(ADMIN, registration(source = "APMS_ANIMAL", notice = "경기-양평-2026-00001"))
         assertThat(scalar("SELECT apms_notice_no FROM pawbridge_animal.animals WHERE id = ?", imported.id!!)).isEqualTo("경기-양평-2026-00001")
@@ -196,7 +198,7 @@ class AnimalCommandJpaContractTest : JpaContractBase() {
         assertThat(count("SELECT count(*) FROM pawbridge_animal.animal_search_documents WHERE animal_id = ?", ANIMAL_A)).isEqualTo(1)
         assertThatThrownBy { animals.updateStatus(KEEPER, ANIMAL_B, statusChange("ADOPTED")) }.isInstanceOf(AnimalCommandForbiddenException::class.java)
         assertThatThrownBy { animals.updateDescription(RIVAL, ANIMAL_A, descriptionChange("x")) }.isInstanceOf(AnimalCommandForbiddenException::class.java)
-        assertThatThrownBy { animals.updateStatus(ADMIN, 99_999_999L, statusChange("ADOPTED")) }.isInstanceOf(EntityNotFoundException::class.java)
+        assertThatThrownBy { animals.updateStatus(ADMIN, 99_999_999L, statusChange("ADOPTED")) }.isInstanceOf(AnimalNotFoundException::class.java)
         assertThat(scalar("SELECT status FROM pawbridge_animal.animals WHERE id = ?", ANIMAL_B)).isEqualTo("PROTECT")
         // The status change is stamped for favorite notifications; the refused change leaves no stamp.
         assertThat(
@@ -294,8 +296,8 @@ class AnimalCommandJpaContractTest : JpaContractBase() {
         commands.delete(KEEPER, registered.id)
 
         // then
-        assertThat(takenByAnother).isInstanceOf(IllegalArgumentException::class.java)
-        assertThat(staleForm).isInstanceOf(IllegalArgumentException::class.java)
+        assertThat(takenByAnother).isInstanceOf(AnimalInvalidRequestException::class.java)
+        assertThat(staleForm).isInstanceOf(AnimalInvalidRequestException::class.java)
         assertThat(afterReplace).containsExactly(PHOTO_B)
         assertThat(shelf.stored).isEmpty()
         assertThat(animalRows()).isZero()

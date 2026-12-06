@@ -1,5 +1,6 @@
 package com.pawbridge.backend.animal.internal.image.infrastructure
 
+import com.pawbridge.backend.animal.internal.application.AnimalInvalidRequestException
 import com.pawbridge.backend.animal.internal.command.infrastructure.service.AnimalPhotoStore
 import org.springframework.web.multipart.MultipartFile
 import software.amazon.awssdk.core.sync.RequestBody
@@ -85,19 +86,19 @@ class S3AnimalImages(
 
     private fun validateImageFile(file: MultipartFile?) {
         if (file == null || file.isEmpty) {
-            throw IllegalArgumentException("파일이 비어있습니다.")
+            throw AnimalInvalidRequestException("파일이 비어있습니다.")
         }
 
         val contentType = file.contentType
         // Java String.toLowerCase() uses the default locale; Kotlin lowercase() would use Locale.ROOT.
         if (contentType == null || !EXTENSIONS.containsKey(contentType.lowercase(Locale.getDefault()))) {
-            throw IllegalArgumentException("허용되지 않는 파일 형식입니다. 허용: ${EXTENSIONS.keys.toList()}")
+            throw AnimalInvalidRequestException("허용되지 않는 파일 형식입니다. 허용: ${EXTENSIONS.keys.toList()}")
         }
 
         // 파일 크기 제한 (10MB)
         val maxSize = 10L * 1024 * 1024
         if (file.size > maxSize) {
-            throw IllegalArgumentException("파일 크기는 10MB를 초과할 수 없습니다.")
+            throw AnimalInvalidRequestException("파일 크기는 10MB를 초과할 수 없습니다.")
         }
     }
 

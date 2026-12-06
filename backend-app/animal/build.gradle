@@ -3,6 +3,7 @@ plugins {
 }
 
 dependencies {
+    implementation project(':common')
     implementation platform('org.springframework.boot:spring-boot-dependencies:3.4.11')
     implementation platform('io.awspring.cloud:spring-cloud-aws-dependencies:3.0.3')
     implementation 'software.amazon.awssdk:s3'

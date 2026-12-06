@@ -1,12 +1,13 @@
 package com.pawbridge.backend
 
 import com.ninjasquad.springmockk.MockkBean
+import com.pawbridge.backend.animal.internal.application.AnimalInvalidRequestException
 import com.pawbridge.backend.animal.internal.image.infrastructure.AnimalImageForbiddenException
 import com.pawbridge.backend.animal.internal.image.infrastructure.AnimalImageService
 import com.pawbridge.backend.animal.internal.image.infrastructure.AnimalImageTooLargeException
 import com.pawbridge.backend.animal.internal.image.web.AnimalImageController
-import com.pawbridge.backend.animal.internal.image.web.AnimalImageExceptionHandler
 import com.pawbridge.backend.boot.configuration.ReadSecurityConfiguration
+import com.pawbridge.backend.boot.web.CommonExceptionHandler
 import io.mockk.confirmVerified
 import io.mockk.every
 import io.mockk.justRun
@@ -42,7 +43,7 @@ import java.util.stream.Stream
 @ContextConfiguration(
     classes = [
         AnimalImageController::class,
-        AnimalImageExceptionHandler::class,
+        CommonExceptionHandler::class,
         ReadSecurityConfiguration::class,
         F3TestInputs.SecurityInputs::class,
     ],
@@ -141,7 +142,7 @@ class AnimalImageHttpTest {
     }
 
     @Test
-    fun `업무 거부__어드바이스가 처리하면__원래 상태와 본문 형태를 유지한다`() {
+    fun `업무 거부__공통 어드바이스가 처리하면__원래 상태와 문구를 유지한다`() {
         // given
         val admin = "Bearer " + F3TestInputs.token(7, "ROLE_ADMIN")
 
@@ -151,7 +152,7 @@ class AnimalImageHttpTest {
             RuntimeException("이미지 업로드에 실패했습니다."),
         )
         every { images.uploadImages(any(), any()) } throwsMany listOf(
-            IllegalArgumentException("최대 5개의 이미지만 업로드할 수 있습니다."),
+            AnimalInvalidRequestException("최대 5개의 이미지만 업로드할 수 있습니다."),
             DataAccessResourceFailureException("synthetic"),
         )
 
@@ -182,11 +183,11 @@ class AnimalImageHttpTest {
             .andExpect(jsonPath("$.message").value("서버 내부 오류가 발생했습니다."))
         databaseFailure
             .andExpect(status().isInternalServerError())
-            .andExpect(jsonPath("$.message").value("데이터베이스 오류가 발생했습니다."))
+            .andExpect(jsonPath("$.message").value("서버 내부 오류가 발생했습니다."))
     }
 
     @Test
-    fun `빠진 파트__업로드 경로를 호출하면__원래 파트 누락 결과를 유지한다`() {
+    fun `빠진 파트__업로드 경로를 호출하면__서비스를 부르지 않고 어느 파트가 빠졌는지 400으로 알린다`() {
         // given
         val admin = "Bearer " + F3TestInputs.token(7, "ROLE_ADMIN")
 
@@ -204,9 +205,11 @@ class AnimalImageHttpTest {
 
         // then
         missingSinglePart
-            .andExpect(status().isInternalServerError())
-            .andExpect(jsonPath("$.message").value("서버 내부 오류가 발생했습니다."))
-        missingMultiplePart.andExpect(status().isInternalServerError())
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.message").value("필수 요청 파트 'file'(이)가 누락되었습니다."))
+        missingMultiplePart
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.message").value("필수 요청 파트 'files'(이)가 누락되었습니다."))
         confirmVerified(images)
     }
 

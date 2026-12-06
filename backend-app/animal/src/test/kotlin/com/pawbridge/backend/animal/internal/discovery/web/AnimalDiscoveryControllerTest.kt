@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.ObjectMapper
 import com.fasterxml.jackson.databind.SerializationFeature
 import com.fasterxml.jackson.databind.json.JsonMapper
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule
+import com.pawbridge.backend.animal.internal.application.AnimalInvalidRequestException
 import com.pawbridge.backend.animal.internal.discovery.application.AnimalDiscovery
 import com.pawbridge.backend.animal.internal.discovery.application.AnimalDiscovery.AgeGroup
 import com.pawbridge.backend.animal.internal.discovery.application.AnimalDiscovery.AnimalStatus
@@ -20,6 +21,7 @@ import com.pawbridge.backend.animal.internal.discovery.application.AnimalDiscove
 import com.pawbridge.backend.animal.internal.discovery.application.AnimalDiscovery.Summary
 import com.pawbridge.backend.animal.internal.discovery.application.AnimalNotFoundException
 import com.pawbridge.backend.animal.internal.discovery.application.SearchProjectionPendingException
+import com.pawbridge.backend.animal.internal.rejection
 import io.mockk.confirmVerified
 import io.mockk.every
 import io.mockk.mockk
@@ -28,14 +30,13 @@ import io.mockk.verify
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
-import org.springframework.dao.DataAccessResourceFailureException
 import org.springframework.data.web.PageableHandlerMethodArgumentResolver
 import org.springframework.format.support.DefaultFormattingConversionService
 import org.springframework.http.converter.json.MappingJackson2HttpMessageConverter
-import org.springframework.mock.web.MockHttpServletResponse
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
 import org.springframework.test.web.servlet.setup.MockMvcBuilders
+import org.springframework.validation.BindException
 import java.time.LocalDate
 import java.time.LocalDateTime
 
@@ -50,7 +51,6 @@ class AnimalDiscoveryControllerTest {
     @BeforeEach
     fun prepare() {
         mvc = MockMvcBuilders.standaloneSetup(AnimalDiscoveryController(animals))
-            .setControllerAdvice(AnimalDiscoveryExceptionHandler())
             .setCustomArgumentResolvers(PageableHandlerMethodArgumentResolver())
             .setConversionService(DefaultFormattingConversionService())
             .setMessageConverters(MappingJackson2HttpMessageConverter(json))
@@ -118,42 +118,41 @@ class AnimalDiscoveryControllerTest {
     }
 
     @Test
-    fun `잘못된 열거형과 날짜와 숫자일 때__목록을 조회하면__질의 전에 어느 조건인지만 적은 한국어 400을 돌려준다`() {
+    fun `잘못된 열거형과 날짜와 숫자일 때__목록을 조회하면__질의 전에 그 조건의 변환 실패로 거절한다`() {
         // given
 
         // when
-        val wrongSpecies = mvc.perform(get("/api/v1/animals").param("species", "dog")).andReturn().response
-        val wrongDate = mvc.perform(get("/api/v1/animals").param("intakeFrom", "2026-02-30")).andReturn().response
-        val wrongAgeGroup = mvc.perform(get("/api/v1/animals").param("ageGroup", "PUPPY")).andReturn().response
-        val wrongNumbers = mvc.perform(get("/api/v1/animals").param("minAge", "abc").param("noticeEndWithinDays", "x"))
-            .andReturn().response
+        val wrongSpecies = mvc.rejection(get("/api/v1/animals").param("species", "dog"))
+        val wrongDate = mvc.rejection(get("/api/v1/animals").param("intakeFrom", "2026-02-30"))
+        val wrongAgeGroup = mvc.rejection(get("/api/v1/animals").param("ageGroup", "PUPPY"))
+        val wrongNumbers = mvc.rejection(get("/api/v1/animals").param("minAge", "abc").param("noticeEndWithinDays", "x"))
 
         // then
-        // Spring 변환 문구(영어, 내부 타입 이름)와 넣은 값은 응답에 싣지 않는다.
-        assertError(wrongSpecies, 400, "검색 조건 값이 올바르지 않습니다: species")
-        assertError(wrongDate, 400, "검색 조건 값이 올바르지 않습니다: intakeFrom")
-        assertError(wrongAgeGroup, 400, "검색 조건 값이 올바르지 않습니다: ageGroup")
-        assertError(wrongNumbers, 400, "검색 조건 값이 올바르지 않습니다: minAge, noticeEndWithinDays")
+        // 응답 문구는 boot 공통 어드바이스가 변환 실패 필드 이름만으로 만든다.
+        assertThat(conversionFailures(wrongSpecies)).containsExactly("species")
+        assertThat(conversionFailures(wrongDate)).containsExactly("intakeFrom")
+        assertThat(conversionFailures(wrongAgeGroup)).containsExactly("ageGroup")
+        assertThat(conversionFailures(wrongNumbers)).containsExactlyInAnyOrder("minAge", "noticeEndWithinDays")
         confirmVerified(animals)
     }
 
     @Test
-    fun `없는 동물과 잘못된 정렬과 대기 중인 투영일 때__조회하면__원본의 오류 형태로 404와 400과 503을 돌려준다`() {
+    fun `없는 동물과 잘못된 정렬과 대기 중인 투영일 때__조회하면__서비스의 업무 오류를 그대로 내보낸다`() {
         // given
         every { animals.findById(any()) } throws AnimalNotFoundException()
         every { animals.search(any(), any()) } throws
-            IllegalArgumentException("지원하지 않는 정렬 기준입니다: unknown") andThenThrows
+            AnimalInvalidRequestException("지원하지 않는 정렬 기준입니다: unknown") andThenThrows
             SearchProjectionPendingException()
 
         // when
-        val missing = mvc.perform(get("/api/v1/animals/72")).andReturn().response
-        val badSort = mvc.perform(get("/api/v1/animals")).andReturn().response
-        val pending = mvc.perform(get("/api/v1/animals")).andReturn().response
+        val missing = mvc.rejection(get("/api/v1/animals/72"))
+        val badSort = mvc.rejection(get("/api/v1/animals"))
+        val pending = mvc.rejection(get("/api/v1/animals"))
 
         // then
-        assertError(missing, 404, "동물을 찾을 수 없습니다")
-        assertError(badSort, 400, "지원하지 않는 정렬 기준입니다: unknown")
-        assertError(pending, 503, "검색 정보를 갱신 중입니다. 잠시 후 다시 시도해주세요")
+        assertThat(missing).isInstanceOf(AnimalNotFoundException::class.java)
+        assertThat(badSort).isInstanceOf(AnimalInvalidRequestException::class.java)
+        assertThat(pending).isInstanceOf(SearchProjectionPendingException::class.java)
         verify(exactly = 1) { animals.findById(72L) }
     }
 
@@ -263,30 +262,25 @@ class AnimalDiscoveryControllerTest {
     }
 
     @Test
-    fun `없는 APMS 번호와 DB 오류와 잘못된 정렬일 때__추가 조회를 하면__원본의 404와 검증 400과 비공개 DB 오류 500 형태를 유지한다`() {
+    fun `없는 APMS 번호와 잘못된 정렬일 때__추가 조회를 하면__서비스의 업무 오류를 그대로 내보낸다`() {
         // given
         every { animals.findByApmsDesertionNo("missing") } throws AnimalNotFoundException()
-        every { animals.findByApmsDesertionNo("failure") } throws DataAccessResourceFailureException("synthetic private SQL")
-        every { animals.findExpiringSoonAnimals(any()) } throws IllegalArgumentException("정렬 기준은 하나만 지정할 수 있습니다.")
+        every { animals.findExpiringSoonAnimals(any()) } throws AnimalInvalidRequestException("정렬 기준은 하나만 지정할 수 있습니다.")
 
         // when
-        val missing = mvc.perform(get("/api/v1/animals/apms/missing")).andReturn().response
-        val failure = mvc.perform(get("/api/v1/animals/apms/failure")).andReturn().response
-        val badSort = mvc.perform(get("/api/v1/animals/expiring-soon?sort=createdAt,asc&sort=id,desc")).andReturn().response
+        val missing = mvc.rejection(get("/api/v1/animals/apms/missing"))
+        val badSort = mvc.rejection(get("/api/v1/animals/expiring-soon?sort=createdAt,asc&sort=id,desc"))
 
         // then
-        assertError(missing, 404, "동물을 찾을 수 없습니다")
-        assertError(failure, 500, "데이터베이스 오류가 발생했습니다.")
-        assertError(badSort, 400, "정렬 기준은 하나만 지정할 수 있습니다.")
+        assertThat(missing).isInstanceOf(AnimalNotFoundException::class.java)
+        assertThat(badSort).isInstanceOf(AnimalInvalidRequestException::class.java)
     }
 
-    private fun assertError(response: MockHttpServletResponse, code: Int, message: String) {
-        val body: JsonNode = json.readTree(response.contentAsString)
-        assertThat(response.status).isEqualTo(code)
-        assertThat(body.size()).isEqualTo(3)
-        assertThat(body.path("code").asInt()).isEqualTo(code)
-        assertThat(body.path("message").asText()).isEqualTo(message)
-        assertThat(body.has("data") && body.path("data").isNull()).isTrue()
+    private fun conversionFailures(failure: Throwable): List<String> {
+        assertThat(failure).isInstanceOf(BindException::class.java)
+        return (failure as BindException).bindingResult.fieldErrors
+            .filter { error -> error.isBindingFailure }
+            .map { error -> error.field }
     }
 
     private fun summary(): Summary {

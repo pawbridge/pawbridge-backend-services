@@ -9,7 +9,6 @@ import com.pawbridge.backend.animal.internal.command.infrastructure.service.Anim
 import com.pawbridge.backend.animal.internal.command.infrastructure.service.AnimalPhotoStore
 import com.pawbridge.backend.animal.internal.command.infrastructure.service.NoticeNumberGenerator
 import com.pawbridge.backend.animal.internal.command.web.AnimalCommandController
-import com.pawbridge.backend.animal.internal.command.web.AnimalCommandExceptionHandler
 import org.springframework.beans.factory.ObjectProvider
 import org.springframework.beans.factory.annotation.Qualifier
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty
@@ -52,10 +51,5 @@ class AnimalCommandConfiguration {
     @Bean
     fun animalCommandController(animals: AnimalCommandService): AnimalCommandController {
         return AnimalCommandController(animals)
-    }
-
-    @Bean
-    fun animalCommandExceptionHandler(): AnimalCommandExceptionHandler {
-        return AnimalCommandExceptionHandler()
     }
 }
