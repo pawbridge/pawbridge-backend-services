@@ -1,5 +1,6 @@
 package com.pawbridge.backend.animal.internal.discovery.application
 
+import com.pawbridge.backend.animal.internal.application.AnimalInvalidRequestException
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
@@ -37,10 +38,10 @@ class IntakeDateRangeTest {
         val yearZero = assertThatThrownBy { IntakeDateRange(lowestYear, lowestYear.plusDays(1)) }
 
         // then
-        withoutFrom.isInstanceOf(IllegalArgumentException::class.java)
-        withoutTo.isInstanceOf(IllegalArgumentException::class.java)
-        inverted.isInstanceOf(IllegalArgumentException::class.java)
-        tooLong.isInstanceOf(IllegalArgumentException::class.java)
-        yearZero.isInstanceOf(IllegalArgumentException::class.java)
+        withoutFrom.isInstanceOf(AnimalInvalidRequestException::class.java)
+        withoutTo.isInstanceOf(AnimalInvalidRequestException::class.java)
+        inverted.isInstanceOf(AnimalInvalidRequestException::class.java)
+        tooLong.isInstanceOf(AnimalInvalidRequestException::class.java)
+        yearZero.isInstanceOf(AnimalInvalidRequestException::class.java)
     }
 }

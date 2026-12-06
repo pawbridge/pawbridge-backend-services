@@ -4,7 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.fasterxml.jackson.databind.SerializationFeature
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule
-import com.pawbridge.backend.animal.internal.sheltercommand.application.ShelterCommandConflictException
+import com.pawbridge.backend.animal.internal.rejection
 import com.pawbridge.backend.animal.internal.sheltercommand.application.ShelterCommandForbiddenException
 import com.pawbridge.backend.animal.internal.sheltercommand.application.ShelterCommands
 import io.mockk.confirmVerified
@@ -12,7 +12,6 @@ import io.mockk.every
 import io.mockk.justRun
 import io.mockk.mockk
 import io.mockk.verify
-import jakarta.persistence.EntityNotFoundException
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
@@ -40,7 +39,6 @@ class ShelterCommandControllerTest {
         .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS)
     private var principal: Long? = 10L
     private val mvc: MockMvc = MockMvcBuilders.standaloneSetup(ShelterCommandController(shelters))
-        .setControllerAdvice(ShelterCommandExceptionHandler())
         .setMessageConverters(MappingJackson2HttpMessageConverter(mapper))
         .setCustomArgumentResolvers(
             object : HandlerMethodArgumentResolver {
@@ -136,43 +134,11 @@ class ShelterCommandControllerTest {
         every { shelters.delete(any(), any()) } throws ShelterCommandForbiddenException()
 
         // when
-        val result = mvc.perform(delete("/api/v1/shelters/7").header("X-User-Id", "10").header("X-User-Role", "ROLE_ADMIN"))
+        val rejection = mvc.rejection(delete("/api/v1/shelters/7").header("X-User-Id", "10").header("X-User-Role", "ROLE_ADMIN"))
 
         // then
-        result.andExpect(status().isForbidden())
+        assertThat(rejection).isInstanceOf(ShelterCommandForbiddenException::class.java)
         verify(exactly = 1) { shelters.delete(null, 7L) }
-    }
-
-    @Test
-    fun `참조 충돌이 있을 때__삭제하면__고정된 409 본문을 돌려준다`() {
-        // given
-        every { shelters.delete(any(), any()) } throws ShelterCommandConflictException()
-
-        // when
-        val body = mapper.readTree(
-            mvc.perform(delete("/api/v1/shelters/7")).andExpect(status().isConflict()).andReturn().response
-                .getContentAsString(StandardCharsets.UTF_8),
-        )
-
-        // then
-        assertThat(body.path("code").asInt()).isEqualTo(409)
-        assertThat(body.path("message").asText()).isEqualTo(ShelterCommandConflictException().message)
-        assertThat(body.path("data").isNull()).isTrue()
-        verify(exactly = 1) { shelters.delete(10L, 7L) }
-    }
-
-    @Test
-    fun `엔티티가 없을 때__삭제하면__내부 메시지 없이 원래의 500을 유지한다`() {
-        // given
-        every { shelters.delete(any(), any()) } throws EntityNotFoundException("secret-table-detail")
-
-        // when
-        val response = mvc.perform(delete("/api/v1/shelters/7"))
-            .andExpect(status().isInternalServerError()).andReturn().response
-
-        // then
-        assertThat(response.contentAsString).doesNotContain("secret-table-detail")
-        verify(exactly = 1) { shelters.delete(10L, 7L) }
     }
 
     @ParameterizedTest

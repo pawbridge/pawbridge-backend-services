@@ -1,10 +1,12 @@
 package com.pawbridge.backend.boot.web
 
 import com.pawbridge.backend.common.error.BusinessException
+import com.pawbridge.backend.common.error.BusinessExceptionTranslator
 import com.pawbridge.backend.common.error.ErrorResponse
 import java.util.Collections
 import java.util.IdentityHashMap
 import org.slf4j.LoggerFactory
+import org.springframework.beans.factory.ObjectProvider
 import org.springframework.beans.TypeMismatchException
 import org.springframework.core.Ordered
 import org.springframework.core.annotation.Order
@@ -44,11 +46,14 @@ import org.springframework.web.servlet.resource.NoResourceFoundException
  * - Spring 표준 예외(타입 불일치, 필수 값 누락, 본문 깨짐, 404, 405, 415 등): [ResponseEntityExceptionHandler]가
  *   정한 상태와 헤더(405의 `Allow` 등)를 그대로 쓰고, 문구만 한국어로 바꾼다. 오류 코드는 상태 이름이다.
  * - 보안 예외: 처리하지 않고 다시 던진다. Spring Security가 설정대로 401이나 403으로 응답한다.
- * - 그 밖의 예외: 500. 예외 문구에는 개인 정보나 SQL 값이 섞일 수 있어 응답과 로그 모두에 싣지 않는다.
+ * - 그 밖의 예외: 모듈이 등록한 변환 규칙([BusinessExceptionTranslator])이 업무 오류로 바꾸면 그대로 응답하고,
+ *   아니면 500. 예외 문구에는 개인 정보나 SQL 값이 섞일 수 있어 응답과 로그 모두에 싣지 않는다.
  */
 @Order(Ordered.LOWEST_PRECEDENCE)
 @RestControllerAdvice
-class CommonExceptionHandler : ResponseEntityExceptionHandler() {
+class CommonExceptionHandler(
+    private val translators: ObjectProvider<BusinessExceptionTranslator>,
+) : ResponseEntityExceptionHandler() {
     @ExceptionHandler(BusinessException::class)
     fun business(failure: BusinessException): ResponseEntity<ErrorResponse> {
         return ResponseEntity.status(failure.status)
@@ -67,6 +72,11 @@ class CommonExceptionHandler : ResponseEntityExceptionHandler() {
 
     @ExceptionHandler(Exception::class)
     fun unexpected(failure: Exception, request: WebRequest): ResponseEntity<Any>? {
+        val translated = translate(failure)
+        if (translated != null) {
+            return ResponseEntity.status(translated.status)
+                .body(ErrorResponse(translated.status, translated.errorCode, translated.message))
+        }
         LOG.error("처리하지 못한 오류(예외 문구 제외):\n{}", diagnosticTrace(failure))
         return handleExceptionInternal(failure, null, HttpHeaders(), HttpStatus.INTERNAL_SERVER_ERROR, request)
     }
@@ -98,7 +108,7 @@ class CommonExceptionHandler : ResponseEntityExceptionHandler() {
                 ?.let { name -> "요청 값 '$name'의 형식이 올바르지 않습니다." }
                 ?: "요청 값의 형식이 올바르지 않습니다."
             is HttpMessageNotReadableException -> "요청 본문 형식이 올바르지 않습니다."
-            is BindException -> invalidFields(failure.bindingResult.fieldErrors.map { it.field })
+            is BindException -> bindingMessage(failure)
             is HandlerMethodValidationException -> "요청 값이 올바르지 않습니다."
             is HttpMediaTypeNotSupportedException -> "지원하지 않는 요청 형식입니다."
             is HttpMediaTypeNotAcceptableException -> "지원하지 않는 응답 형식입니다."
@@ -109,6 +119,31 @@ class CommonExceptionHandler : ResponseEntityExceptionHandler() {
             is ResponseStatusException -> failure.reason?.takeIf { it.isNotBlank() } ?: "요청을 처리할 수 없습니다."
             else -> "요청을 처리할 수 없습니다."
         }
+    }
+
+    private fun translate(failure: Exception): BusinessException? {
+        for (translator in translators.orderedStream()) {
+            val translated = translator.translate(failure)
+            if (translated != null) {
+                return translated
+            }
+        }
+        return null
+    }
+
+    // 형 변환 실패는 Spring 영어 문구와 내부 타입 이름이 들어 있어 어느 값인지만 알린다.
+    // 제약 위반 문구는 요청 객체에 적은 사용자 문구라 "필드: 문구"로 그대로 보낸다.
+    private fun bindingMessage(failure: BindException): String {
+        val errors = failure.bindingResult.fieldErrors
+        val conversions = errors.filter { error -> error.isBindingFailure }
+        if (conversions.isNotEmpty() || errors.isEmpty()) {
+            return invalidFields(conversions.map { error -> error.field })
+        }
+        return errors
+            .map { error -> error.defaultMessage?.let { text -> "${error.field}: $text" } ?: error.field }
+            .distinct()
+            .sorted()
+            .joinToString(", ")
     }
 
     private fun invalidFields(fields: List<String>): String {

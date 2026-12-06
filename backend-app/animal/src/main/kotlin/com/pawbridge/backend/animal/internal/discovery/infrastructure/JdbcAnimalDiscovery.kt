@@ -1,5 +1,6 @@
 package com.pawbridge.backend.animal.internal.discovery.infrastructure
 
+import com.pawbridge.backend.animal.internal.application.AnimalInvalidRequestException
 import com.pawbridge.backend.animal.internal.discovery.application.AnimalDiscovery
 import com.pawbridge.backend.animal.internal.discovery.application.AnimalDiscovery.AgeGroup
 import com.pawbridge.backend.animal.internal.discovery.application.AnimalDiscovery.AnimalStatus
@@ -384,7 +385,7 @@ class JdbcAnimalDiscovery : AnimalDiscovery {
                 return
             }
             if (days < 1 || days > 30) {
-                throw IllegalArgumentException("공고 기한은 1일 이상 30일 이하여야 합니다.")
+                throw AnimalInvalidRequestException("공고 기한은 1일 이상 30일 이하여야 합니다.")
             }
             val today = LocalDate.now()
             conditions.where.add("a.notice_end_date BETWEEN :noticeEndFrom AND :noticeEndTo")
@@ -413,7 +414,7 @@ class JdbcAnimalDiscovery : AnimalDiscovery {
             }
             val normalized = javaTrim(value).lowercase(Locale.ROOT)
             if (normalized.length > 200) {
-                throw IllegalArgumentException("검색어는 200자 이하여야 합니다.")
+                throw AnimalInvalidRequestException("검색어는 200자 이하여야 합니다.")
             }
             return normalized
         }
@@ -421,7 +422,7 @@ class JdbcAnimalDiscovery : AnimalDiscovery {
         private fun terms(value: String): Array<String> {
             val terms = WHITESPACE.split(value)
             if (terms.size > 8) {
-                throw IllegalArgumentException("검색어는 8개 단어 이하여야 합니다.")
+                throw AnimalInvalidRequestException("검색어는 8개 단어 이하여야 합니다.")
             }
             return terms
         }
@@ -440,13 +441,13 @@ class JdbcAnimalDiscovery : AnimalDiscovery {
 
         private fun validatePage(pageable: PageRequest) {
             if (!pageable.paged() || pageable.size() < 1 || pageable.size() > 100 || pageable.number() < 0) {
-                throw IllegalArgumentException("페이지 크기는 1 이상 100 이하여야 합니다.")
+                throw AnimalInvalidRequestException("페이지 크기는 1 이상 100 이하여야 합니다.")
             }
             if (pageable.orders().size > 1) {
-                throw IllegalArgumentException("정렬 기준은 하나만 지정할 수 있습니다.")
+                throw AnimalInvalidRequestException("정렬 기준은 하나만 지정할 수 있습니다.")
             }
             if (pageable.offset() + pageable.size() > 10_000) {
-                throw IllegalArgumentException("검색 결과는 최대 10,000건까지만 조회할 수 있습니다. 검색 조건을 좁혀주세요.")
+                throw AnimalInvalidRequestException("검색 결과는 최대 10,000건까지만 조회할 수 있습니다. 검색 조건을 좁혀주세요.")
             }
         }
 
@@ -456,7 +457,7 @@ class JdbcAnimalDiscovery : AnimalDiscovery {
             val property = order.property!!
             if (property == "relevance") {
                 if (!hasText) {
-                    throw IllegalArgumentException("관련도순 정렬에는 키워드나 품종이 필요합니다.")
+                    throw AnimalInvalidRequestException("관련도순 정렬에는 키워드나 품종이 필요합니다.")
                 }
                 return "relevance DESC,a.created_at DESC NULLS LAST,a.id ASC"
             }
@@ -468,7 +469,7 @@ class JdbcAnimalDiscovery : AnimalDiscovery {
                 "birthYear", "birth_year", "age" -> "a.birth_year"
                 "apmsDesertionNo", "apms_desertion_no" -> "a.apms_desertion_no"
                 "favoriteCount", "favorite_count" -> "a.favorite_count"
-                else -> throw IllegalArgumentException("지원하지 않는 정렬 기준입니다: $property")
+                else -> throw AnimalInvalidRequestException("지원하지 않는 정렬 기준입니다: $property")
             }
             var ascending = order.ascending
             if (property == "age") {

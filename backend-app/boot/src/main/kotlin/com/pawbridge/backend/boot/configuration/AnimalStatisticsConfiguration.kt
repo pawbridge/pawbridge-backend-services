@@ -4,7 +4,6 @@ import com.pawbridge.backend.animal.internal.statistics.application.AnimalStatis
 import com.pawbridge.backend.animal.internal.statistics.infrastructure.JdbcAnimalStatistics
 import com.pawbridge.backend.animal.internal.statistics.web.AdminAnimalStatisticsController
 import com.pawbridge.backend.animal.internal.statistics.web.AnimalStatisticsController
-import com.pawbridge.backend.animal.internal.statistics.web.AnimalStatisticsExceptionHandler
 import javax.sql.DataSource
 import org.springframework.beans.factory.annotation.Qualifier
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty
@@ -31,10 +30,5 @@ class AnimalStatisticsConfiguration {
     @Bean
     fun adminAnimalStatisticsController(statistics: AnimalStatistics): AdminAnimalStatisticsController {
         return AdminAnimalStatisticsController(statistics)
-    }
-
-    @Bean
-    fun animalStatisticsExceptionHandler(): AnimalStatisticsExceptionHandler {
-        return AnimalStatisticsExceptionHandler()
     }
 }

@@ -2,6 +2,7 @@ package com.pawbridge.backend.animal.internal.image.infrastructure
 
 import com.pawbridge.backend.animal.api.AnimalCommandActors
 import com.pawbridge.backend.animal.api.AnimalCommandActors.Actor
+import com.pawbridge.backend.animal.internal.application.AnimalInvalidRequestException
 import io.mockk.confirmVerified
 import io.mockk.every
 import io.mockk.justRun
@@ -145,11 +146,11 @@ class AnimalImageServiceTest {
         val tooMany = assertThatThrownBy { subject.uploadImages(7L, six) }
 
         // then
-        none.isInstanceOf(IllegalArgumentException::class.java)
+        none.isInstanceOf(AnimalInvalidRequestException::class.java)
             .hasMessage("업로드할 파일이 없습니다.")
-        empty.isInstanceOf(IllegalArgumentException::class.java)
+        empty.isInstanceOf(AnimalInvalidRequestException::class.java)
             .hasMessage("업로드할 파일이 없습니다.")
-        tooMany.isInstanceOf(IllegalArgumentException::class.java)
+        tooMany.isInstanceOf(AnimalInvalidRequestException::class.java)
             .hasMessage("최대 5개의 이미지만 업로드할 수 있습니다.")
         confirmVerified(images)
     }

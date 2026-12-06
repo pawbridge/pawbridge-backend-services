@@ -2,6 +2,7 @@ package com.pawbridge.backend.animal.internal.shelter.infrastructure
 
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.fasterxml.jackson.databind.node.ObjectNode
+import com.pawbridge.backend.animal.internal.application.AnimalInvalidRequestException
 import com.pawbridge.backend.animal.internal.discovery.application.IntakeDateRange
 import com.pawbridge.backend.animal.internal.shelter.application.ShelterNotFoundException
 import com.pawbridge.backend.animal.internal.shelter.application.ShelterReads
@@ -177,7 +178,7 @@ class JdbcShelterReads : ShelterReads {
         return discoveryReads.execute {
             val range = IntakeDateRange(from, to)
             if (page < 0 || size < 1 || size > 24 || (page.toLong() + 1) * size > 10_000) {
-                throw IllegalArgumentException("보호소는 페이지당 최대 24개, 결과 10,000개 이내로 조회해주세요.")
+                throw AnimalInvalidRequestException("보호소는 페이지당 최대 24개, 결과 10,000개 이내로 조회해주세요.")
             }
             val params = MapSqlParameterSource().addValue("from", range.from).addValue("to", range.to)
                 .addValue("keyword", like(keyword)).addValue("address", like(address))
@@ -488,7 +489,7 @@ class JdbcShelterReads : ShelterReads {
         private fun like(text: String?): String {
             val value = if (text == null) "" else javaTrim(text)
             if (value.length > 100) {
-                throw IllegalArgumentException("검색어는 100자 이내로 입력해주세요.")
+                throw AnimalInvalidRequestException("검색어는 100자 이내로 입력해주세요.")
             }
             return "%" + value.replace("!", "!!").replace("%", "!%").replace("_", "!_") + "%"
         }

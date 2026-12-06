@@ -7,29 +7,24 @@ import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule
 import com.pawbridge.backend.animal.internal.discovery.application.AnimalDiscovery.AnimalStatus
 import com.pawbridge.backend.animal.internal.discovery.application.AnimalDiscovery.Gender
 import com.pawbridge.backend.animal.internal.discovery.application.AnimalDiscovery.Species
-import com.pawbridge.backend.animal.internal.discovery.application.AnimalNotFoundException
 import com.pawbridge.backend.animal.internal.recommendation.application.AnimalRecommendations
 import com.pawbridge.backend.animal.internal.recommendation.application.AnimalRecommendations.Card
-import com.pawbridge.backend.animal.internal.recommendation.application.RecommendationUnavailableException
+import com.pawbridge.backend.animal.internal.rejection
 import io.mockk.confirmVerified
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.params.ParameterizedTest
-import org.junit.jupiter.params.provider.Arguments
-import org.junit.jupiter.params.provider.MethodSource
-import org.springframework.dao.DataAccessResourceFailureException
 import org.springframework.http.converter.json.MappingJackson2HttpMessageConverter
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 import org.springframework.test.web.servlet.setup.MockMvcBuilders
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException
 import java.nio.charset.StandardCharsets
 import java.time.LocalDate
 import java.time.LocalDateTime
-import java.util.stream.Stream
 
 class AnimalRecommendationControllerTest {
     private val recommendations: AnimalRecommendations = mockk<AnimalRecommendations>()
@@ -37,7 +32,6 @@ class AnimalRecommendationControllerTest {
         .registerModule(JavaTimeModule())
         .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS)
     private val mvc: MockMvc = MockMvcBuilders.standaloneSetup(AnimalRecommendationController(recommendations))
-        .setControllerAdvice(AnimalRecommendationExceptionHandler())
         .setMessageConverters(MappingJackson2HttpMessageConverter(mapper))
         .build()
 
@@ -105,51 +99,18 @@ class AnimalRecommendationControllerTest {
         verify(exactly = 2) { recommendations.recommend(1) }
     }
 
-    @ParameterizedTest
-    @MethodSource("failures")
-    fun `원본이나 상류나 데이터베이스가 실패할 때__비슷한 동물을 조회하면__원래 상태와 안전한 응답 봉투를 유지한다`(
-        failure: RuntimeException,
-        code: Int,
-        message: String,
-    ) {
-        // given
-        every { recommendations.recommend(any()) } throws failure
-
-        // when
-        val response = mvc.perform(get("/api/v1/animals/1/similar")).andExpect(status().`is`(code)).andReturn().response
-
-        // then
-        val actual = json(response.getContentAsString(StandardCharsets.UTF_8))
-        assertThat(actual).isEqualTo(mapper.createObjectNode().put("code", code).put("message", message).putNull("data"))
-        verify(exactly = 1) { recommendations.recommend(1) }
-    }
-
     @Test
-    fun `ID가 숫자가 아닐 때__경로를 바인딩하면__애플리케이션을 호출하지 않고 원래의 포괄 500을 낸다`() {
+    fun `ID가 숫자가 아닐 때__경로를 바인딩하면__애플리케이션을 호출하지 않고 형식 오류로 거절한다`() {
         // given
         // when
-        val result = mvc.perform(get("/api/v1/animals/invalid/similar"))
+        val rejection = mvc.rejection(get("/api/v1/animals/invalid/similar"))
 
         // then
-        result.andExpect(status().isInternalServerError())
+        assertThat(rejection).isInstanceOf(MethodArgumentTypeMismatchException::class.java)
         confirmVerified(recommendations)
     }
 
     private fun json(source: String): JsonNode {
         return mapper.readTree(source)
-    }
-
-    companion object {
-        @JvmStatic
-        fun failures(): Stream<Arguments> = Stream.of(
-            Arguments.of(AnimalNotFoundException(), 404, "동물을 찾을 수 없습니다"),
-            Arguments.of(RecommendationUnavailableException(), 503, "추천 자료를 준비 중입니다. 잠시 후 다시 시도해 주세요"),
-            Arguments.of(
-                DataAccessResourceFailureException("synthetic private database detail"),
-                500,
-                "데이터베이스 오류가 발생했습니다.",
-            ),
-            Arguments.of(IllegalStateException("synthetic private failure"), 500, "서버 내부 오류가 발생했습니다."),
-        )
     }
 }

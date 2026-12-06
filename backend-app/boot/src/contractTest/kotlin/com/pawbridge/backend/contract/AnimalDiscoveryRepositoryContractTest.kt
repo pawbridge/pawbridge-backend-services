@@ -1,5 +1,6 @@
 package com.pawbridge.backend.contract
 
+import com.pawbridge.backend.animal.internal.application.AnimalInvalidRequestException
 import com.pawbridge.backend.animal.internal.command.infrastructure.search.PostgresqlSearchProjector
 import com.pawbridge.backend.animal.internal.discovery.application.AnimalDiscovery
 import com.pawbridge.backend.animal.internal.discovery.application.AnimalDiscovery.AgeGroup
@@ -124,8 +125,8 @@ class AnimalDiscoveryRepositoryContractTest : AnimalRepositoryContractBase() {
 
         // then
         assertThat(ids(result)).isEqualTo(listOf(11L, 12L))
-        assertThatThrownBy { discovery.search(search(noticeEndWithinDays = 0), page()) }.isInstanceOf(IllegalArgumentException::class.java)
-        assertThatThrownBy { discovery.search(search(noticeEndWithinDays = 31), page()) }.isInstanceOf(IllegalArgumentException::class.java)
+        assertThatThrownBy { discovery.search(search(noticeEndWithinDays = 0), page()) }.isInstanceOf(AnimalInvalidRequestException::class.java)
+        assertThatThrownBy { discovery.search(search(noticeEndWithinDays = 31), page()) }.isInstanceOf(AnimalInvalidRequestException::class.java)
     }
 
     @Test
@@ -206,7 +207,7 @@ class AnimalDiscoveryRepositoryContractTest : AnimalRepositoryContractBase() {
             page(0, 101), page(0, 0), page(-1, 5), page(100, 100), page(0, 5, Order("a", true), Order("b", true)),
             page(0, 5, Order("password", true)), page(0, 5, Order("relevance", true)),
         )) {
-            assertThatThrownBy { discovery.search(search(), bad) }.isInstanceOf(IllegalArgumentException::class.java)
+            assertThatThrownBy { discovery.search(search(), bad) }.isInstanceOf(AnimalInvalidRequestException::class.java)
         }
     }
 

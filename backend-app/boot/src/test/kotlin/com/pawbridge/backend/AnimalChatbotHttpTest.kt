@@ -9,6 +9,7 @@ import com.pawbridge.backend.animal.internal.chatbot.web.ChatbotController
 import com.pawbridge.backend.animal.internal.chatbot.web.GeneralChatbotController
 import com.pawbridge.backend.animal.internal.chatbot.web.ChatbotExceptionHandler
 import com.pawbridge.backend.boot.configuration.ReadSecurityConfiguration
+import com.pawbridge.backend.boot.web.CommonExceptionHandler
 import io.mockk.confirmVerified
 import io.mockk.every
 import io.mockk.verify
@@ -36,6 +37,7 @@ import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
         ChatbotController::class,
         GeneralChatbotController::class,
         ChatbotExceptionHandler::class,
+        CommonExceptionHandler::class,
         ReadSecurityConfiguration::class,
         F3TestInputs.SecurityInputs::class,
     ],
@@ -151,9 +153,10 @@ class AnimalChatbotHttpTest {
 
         // then
         val json = mapper.readTree(response.contentAsByteArray)
-        assertThat(json.size()).isEqualTo(3)
+        assertThat(json.size()).isEqualTo(4)
         assertThat(json.path("code").asInt()).isEqualTo(400)
-        assertThat(json.path("message").asText()).isEqualTo("question: question must not be blank")
+        assertThat(json.path("errorCode").asText()).isEqualTo("BAD_REQUEST")
+        assertThat(json.path("message").asText()).isEqualTo("question: 질문을 입력해 주세요.")
         assertThat(json.get("data").isNull()).isTrue()
         confirmVerified(chatbot)
     }

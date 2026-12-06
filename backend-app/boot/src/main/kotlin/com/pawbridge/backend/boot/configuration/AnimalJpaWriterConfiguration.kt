@@ -1,6 +1,7 @@
 package com.pawbridge.backend.boot.configuration
 
 import com.pawbridge.backend.animal.api.AnimalCommandActors
+import com.pawbridge.backend.animal.internal.command.infrastructure.persistence.RollbackCharsetTranslator
 import com.pawbridge.backend.animal.internal.command.infrastructure.repository.AnimalRepository
 import com.pawbridge.backend.animal.internal.command.infrastructure.repository.ShelterRepository
 import com.pawbridge.backend.animal.internal.command.infrastructure.search.SearchDocumentWriter
@@ -26,6 +27,12 @@ import org.springframework.orm.jpa.vendor.HibernateJpaVendorAdapter
 @Configuration(proxyBeanMethods = false)
 @Import(AnimalSearchConfiguration::class, JpaAuditingConfiguration::class)
 class AnimalJpaWriterConfiguration {
+    // animal DB의 문자셋 제약 위반을 공통 어드바이스가 500 대신 400으로 답하게 한다.
+    @Bean
+    fun animalRollbackCharsetTranslator(): RollbackCharsetTranslator {
+        return RollbackCharsetTranslator()
+    }
+
     @Bean
     fun animalCommandEntityManagerFactory(
         @Qualifier("writeDataSource") source: DataSource,

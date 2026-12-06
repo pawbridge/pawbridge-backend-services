@@ -1,9 +1,10 @@
 package com.pawbridge.backend.contract
 
+import com.pawbridge.backend.animal.internal.command.infrastructure.persistence.RollbackCharsetViolationException
+import com.pawbridge.backend.animal.internal.shelter.application.ShelterNotFoundException
 import com.pawbridge.backend.animal.internal.sheltercommand.application.ShelterCommandConflictException
 import com.pawbridge.backend.animal.internal.sheltercommand.application.ShelterCommandForbiddenException
 import com.pawbridge.backend.animal.internal.sheltercommand.application.ShelterCommands
-import jakarta.persistence.EntityNotFoundException
 import java.util.concurrent.Callable
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
@@ -74,7 +75,7 @@ class AnimalShelterCommandJpaContractTest : JpaContractBase() {
         val duplicate = runCatching { shelters.create(ADMIN, create(careRegNo = "CR-A")) }.exceptionOrNull()
 
         // then
-        assertThatThrownBy { shelters.create(ADMIN, create(name = "이모지 😀")) }.isInstanceOf(IllegalArgumentException::class.java)
+        assertThatThrownBy { shelters.create(ADMIN, create(name = "이모지 😀")) }.isInstanceOf(RollbackCharsetViolationException::class.java)
         assertThat(sqlState(duplicate)).isEqualTo("23505")
         assertThat(ContractPostgres.snapshot()).isEqualTo(before)
     }
@@ -99,8 +100,8 @@ class AnimalShelterCommandJpaContractTest : JpaContractBase() {
         for (user in listOf(RIVAL, PLAIN, LEAVING, UNKNOWN)) {
             assertThatThrownBy { shelters.update(user, SHELTER_A, update()) }.isInstanceOf(ShelterCommandForbiddenException::class.java)
         }
-        assertThatThrownBy { shelters.update(ADMIN, 99_999_999L, update()) }.isInstanceOf(EntityNotFoundException::class.java)
-        assertThatThrownBy { shelters.update(KEEPER, SHELTER_A, update(introduction = "😀")) }.isInstanceOf(IllegalArgumentException::class.java)
+        assertThatThrownBy { shelters.update(ADMIN, 99_999_999L, update()) }.isInstanceOf(ShelterNotFoundException::class.java)
+        assertThatThrownBy { shelters.update(KEEPER, SHELTER_A, update(introduction = "😀")) }.isInstanceOf(RollbackCharsetViolationException::class.java)
         assertThat(scalar("SELECT phone FROM pawbridge_animal.shelters WHERE id = ?", SHELTER_A)).isEqualTo("02-777-7777")
     }
 
@@ -126,7 +127,7 @@ class AnimalShelterCommandJpaContractTest : JpaContractBase() {
         assertThatThrownBy { shelters.delete(ADMIN, WITH_ANIMAL) }.isInstanceOf(ShelterCommandConflictException::class.java)
         assertThatThrownBy { shelters.delete(ADMIN, WITH_MEMBER) }.isInstanceOf(ShelterCommandConflictException::class.java)
         assertThatThrownBy { shelters.delete(KEEPER, SHELTER_A) }.isInstanceOf(ShelterCommandForbiddenException::class.java)
-        assertThatThrownBy { shelters.delete(ADMIN, 99_999_999L) }.isInstanceOf(EntityNotFoundException::class.java)
+        assertThatThrownBy { shelters.delete(ADMIN, 99_999_999L) }.isInstanceOf(ShelterNotFoundException::class.java)
         assertThat(count("SELECT count(*) FROM pawbridge_animal.shelters WHERE id IN (?, ?)", WITH_ANIMAL, WITH_MEMBER)).isEqualTo(2)
         assertThat(count("SELECT count(*) FROM pawbridge_animal.shelters WHERE id = ?", EMPTY)).isZero()
         assertThat(count("SELECT count(*) FROM pawbridge_animal.shelter_public_information WHERE shelter_id = ?", EMPTY)).isZero()

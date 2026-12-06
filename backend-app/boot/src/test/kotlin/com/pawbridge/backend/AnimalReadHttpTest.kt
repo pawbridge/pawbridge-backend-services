@@ -5,11 +5,10 @@ import com.ninjasquad.springmockk.MockkBean
 import com.pawbridge.backend.animal.internal.discovery.application.AnimalDiscovery
 import com.pawbridge.backend.animal.internal.discovery.application.AnimalNotFoundException
 import com.pawbridge.backend.animal.internal.discovery.web.AnimalDiscoveryController
-import com.pawbridge.backend.animal.internal.discovery.web.AnimalDiscoveryExceptionHandler
 import com.pawbridge.backend.animal.internal.recommendation.application.AnimalRecommendations
 import com.pawbridge.backend.animal.internal.recommendation.web.AnimalRecommendationController
-import com.pawbridge.backend.animal.internal.recommendation.web.AnimalRecommendationExceptionHandler
 import com.pawbridge.backend.boot.configuration.ReadSecurityConfiguration
+import com.pawbridge.backend.boot.web.CommonExceptionHandler
 import io.mockk.confirmVerified
 import io.mockk.every
 import io.mockk.verify
@@ -39,9 +38,8 @@ import java.time.LocalDate
 @ContextConfiguration(
     classes = [
         AnimalDiscoveryController::class,
-        AnimalDiscoveryExceptionHandler::class,
+        CommonExceptionHandler::class,
         AnimalRecommendationController::class,
-        AnimalRecommendationExceptionHandler::class,
         ReadSecurityConfiguration::class,
         F3TestInputs.SecurityInputs::class,
     ],
@@ -151,7 +149,7 @@ class AnimalReadHttpTest {
     }
 
     @Test
-    fun `추가 조회 오류가 났을 때__공개 질의가 컨트롤러에 닿으면__404와 비공개 데이터베이스 500을 유지한다`() {
+    fun `추가 조회 오류가 났을 때__공개 질의가 컨트롤러에 닿으면__404와 문구를 숨긴 500을 준다`() {
         // given
         every { animals.findByApmsDesertionNo("missing") } throws AnimalNotFoundException()
         every { animals.findExpiringSoonAnimals(any()) } throws DataAccessResourceFailureException("synthetic private SQL")
@@ -166,7 +164,7 @@ class AnimalReadHttpTest {
             .andExpect(jsonPath("$.message").value("동물을 찾을 수 없습니다"))
         failing.andExpect(status().isInternalServerError())
             .andExpect(jsonPath("$.code").value(500))
-            .andExpect(jsonPath("$.message").value("데이터베이스 오류가 발생했습니다."))
+            .andExpect(jsonPath("$.message").value("서버 내부 오류가 발생했습니다."))
         verify(exactly = 1) { animals.findByApmsDesertionNo("missing") }
         verify(exactly = 1) { animals.findExpiringSoonAnimals(any()) }
         confirmVerified(animals, recommendations)

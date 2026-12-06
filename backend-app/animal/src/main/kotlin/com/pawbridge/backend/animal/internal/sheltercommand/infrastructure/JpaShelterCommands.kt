@@ -4,13 +4,13 @@ import com.pawbridge.backend.animal.api.AnimalCommandActors
 import com.pawbridge.backend.animal.api.AnimalCommandActors.Actor
 import com.pawbridge.backend.animal.api.AnimalShelterMembers
 import com.pawbridge.backend.animal.internal.command.infrastructure.entity.Shelter
-import com.pawbridge.backend.animal.internal.command.infrastructure.persistence.PostgresqlRollbackCharsetViolation
+import com.pawbridge.backend.animal.internal.command.infrastructure.persistence.RollbackCharsetViolationException
 import com.pawbridge.backend.animal.internal.command.infrastructure.search.SearchDocumentWriter
+import com.pawbridge.backend.animal.internal.shelter.application.ShelterNotFoundException
 import com.pawbridge.backend.animal.internal.sheltercommand.application.ShelterCommandConflictException
 import com.pawbridge.backend.animal.internal.sheltercommand.application.ShelterCommandForbiddenException
 import com.pawbridge.backend.animal.internal.sheltercommand.application.ShelterCommands
 import jakarta.persistence.EntityManager
-import jakarta.persistence.EntityNotFoundException
 import org.springframework.orm.jpa.JpaTransactionManager
 import org.springframework.transaction.TransactionDefinition
 import org.springframework.transaction.support.TransactionOperations
@@ -133,9 +133,9 @@ class JpaShelterCommands(
             .setParameter("id", id)
             .resultList
         if (lockedRows.isEmpty()) {
-            throw EntityNotFoundException("Shelter not found: $id")
+            throw ShelterNotFoundException()
         }
-        return entities.find(Shelter::class.java, id) ?: throw EntityNotFoundException("Shelter not found: $id")
+        return entities.find(Shelter::class.java, id) ?: throw ShelterNotFoundException()
     }
 
     private fun existsByShelterId(id: Long?): Boolean {
@@ -154,7 +154,7 @@ class JpaShelterCommands(
         private fun requireRollbackCharset(vararg values: String?) {
             for (value in values) {
                 if (value != null && value.codePoints().anyMatch { code -> code > Char.MAX_VALUE.code }) {
-                    throw IllegalArgumentException(PostgresqlRollbackCharsetViolation.MESSAGE)
+                    throw RollbackCharsetViolationException()
                 }
             }
         }

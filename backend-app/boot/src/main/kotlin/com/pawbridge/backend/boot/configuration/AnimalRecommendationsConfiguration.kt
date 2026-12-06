@@ -6,7 +6,6 @@ import com.pawbridge.backend.animal.internal.recommendation.application.AnimalRe
 import com.pawbridge.backend.animal.internal.recommendation.infrastructure.JdbcAnimalRecommendations
 import com.pawbridge.backend.animal.internal.recommendation.infrastructure.PythonAnimalRecommendations
 import com.pawbridge.backend.animal.internal.recommendation.web.AnimalRecommendationController
-import com.pawbridge.backend.animal.internal.recommendation.web.AnimalRecommendationExceptionHandler
 import javax.sql.DataSource
 import org.springframework.beans.factory.annotation.Qualifier
 import org.springframework.beans.factory.annotation.Value
@@ -40,10 +39,5 @@ class AnimalRecommendationsConfiguration {
     @Bean
     fun animalRecommendationController(recommendations: AnimalRecommendations): AnimalRecommendationController {
         return AnimalRecommendationController(recommendations)
-    }
-
-    @Bean
-    fun animalRecommendationExceptionHandler(): AnimalRecommendationExceptionHandler {
-        return AnimalRecommendationExceptionHandler()
     }
 }

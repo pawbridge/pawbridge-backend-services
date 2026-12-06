@@ -4,7 +4,6 @@ import com.pawbridge.backend.animal.internal.discovery.application.AnimalDiscove
 import com.pawbridge.backend.animal.internal.discovery.infrastructure.JdbcAnimalDiscovery
 import com.pawbridge.backend.animal.internal.discovery.infrastructure.KoreanSearchAnalyzer
 import com.pawbridge.backend.animal.internal.discovery.web.AnimalDiscoveryController
-import com.pawbridge.backend.animal.internal.discovery.web.AnimalDiscoveryExceptionHandler
 import javax.sql.DataSource
 import org.springframework.beans.factory.annotation.Qualifier
 import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression
@@ -34,11 +33,5 @@ class AnimalDiscoveryConfiguration {
     @ConditionalOnProperty(prefix = "pawbridge.animal-discovery", name = ["enabled"], havingValue = "true")
     fun animalDiscoveryController(animals: AnimalDiscovery): AnimalDiscoveryController {
         return AnimalDiscoveryController(animals)
-    }
-
-    @Bean
-    @ConditionalOnProperty(prefix = "pawbridge.animal-discovery", name = ["enabled"], havingValue = "true")
-    fun animalDiscoveryExceptionHandler(): AnimalDiscoveryExceptionHandler {
-        return AnimalDiscoveryExceptionHandler()
     }
 }
