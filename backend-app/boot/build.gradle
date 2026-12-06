@@ -41,6 +41,7 @@ dependencies {
     implementation 'org.springframework.data:spring-data-jpa'
     runtimeOnly 'org.postgresql:postgresql'
     runtimeOnly 'org.springframework:spring-aspects'
+    implementation project(':common')
     implementation project(':user')
     implementation project(':community')
     implementation project(':animal')

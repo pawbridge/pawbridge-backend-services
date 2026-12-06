@@ -69,15 +69,20 @@ subprojects {
 
         dependencies {
             // Versions come from the Spring Boot platform each module already imports.
-            implementation 'org.jetbrains.kotlin:kotlin-reflect'
-            implementation 'com.fasterxml.jackson.module:jackson-module-kotlin'
+            // :common은 오류 타입만 두고 Spring 버전표를 가져오지 않으므로, 버전을 그 표에 기대는 의존은 넣지 않는다.
+            if (project.path != ':common') {
+                implementation 'org.jetbrains.kotlin:kotlin-reflect'
+                implementation 'com.fasterxml.jackson.module:jackson-module-kotlin'
+            }
             testImplementation platform('org.junit:junit-bom:5.11.4')
             testImplementation 'org.junit.jupiter:junit-jupiter'
             testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
             // Test doubles and fake data shared by every module (versions pinned here, once):
             // MockK 1.13.x targets Kotlin 1.9, springmockk 4.0.x targets Spring Boot 3, Datafaker 2.x needs Java 17+.
             testImplementation 'io.mockk:mockk:1.13.17'
-            testImplementation 'com.ninja-squad:springmockk:4.0.2'
+            if (project.path != ':common') {
+                testImplementation 'com.ninja-squad:springmockk:4.0.2'
+            }
             testImplementation 'net.datafaker:datafaker:2.4.2'
         }
 

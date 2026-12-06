@@ -1,0 +1,3 @@
+// 여러 모듈이 함께 쓰는 오류 타입만 둔다. 다른 모듈과 외부 라이브러리는 쓰지 않는다.
+// 경계 규칙(gradle/architecture.gradle)이 컴파일된 클래스를 읽어 이를 확인한다.
+plugins { id 'java-library' }

@@ -7,6 +7,7 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.IOException;
+import java.util.List;
 import java.util.Map;
 
 import static org.gradle.testkit.runner.TaskOutcome.SUCCESS;
@@ -418,5 +419,59 @@ class BusinessPackageArchitectureTest extends BusinessBuildFixture {
         assertPackageRejected(result, "APPLICATION_DEPENDENCY",
                 "com.pawbridge.backend.store.internal.infrastructure.StoreStore");
         assertCompiled("store", "internal.application.TechnicalApplication");
+    }
+
+    @Test
+    void givenModulesDependOnCommonErrorTypes_whenCheck_thenAllowsThemInEveryRole() throws IOException {
+        // common의 오류 타입(가짜 빌드의 FixtureFailure)은 JDK만 쓰므로 API 서명과 도메인에서도 부모 예외로 쓸 수 있다.
+        for (String module : List.of("user", "community", "animal", "store", "payment")) {
+            appendModuleBuild(module, "dependencies { implementation project(':common') }");
+        }
+        javaSource("animal", "api.AnimalUnavailable", """
+                public class AnimalUnavailable extends com.pawbridge.backend.common.error.FixtureFailure {
+                    public AnimalUnavailable() { super("unavailable"); }
+                }
+                """);
+        javaSource("user", "internal.domain.UserBlocked", """
+                public class UserBlocked extends com.pawbridge.backend.common.error.FixtureFailure {
+                    public UserBlocked() { super("blocked"); }
+                }
+                """);
+        javaSource("store", "internal.application.StoreClosed", """
+                public class StoreClosed extends com.pawbridge.backend.common.error.FixtureFailure {
+                    public StoreClosed() { super("closed"); }
+                }
+                """);
+
+        BuildResult result = runner("check").build();
+
+        assertTask(result, ":verifyArchitecture", SUCCESS);
+        assertTask(result, ":verifyBusinessPackages", SUCCESS);
+        assertCompiled("animal", "api.AnimalUnavailable");
+        assertCompiled("user", "internal.domain.UserBlocked");
+        assertCompiled("store", "internal.application.StoreClosed");
+    }
+
+    @Test
+    void givenCommonReferencesTechnology_whenCheck_thenRejectsCommonRule() throws IOException {
+        technicalDeclarations("common", Map.of("org.springframework.http.HttpStatus", "public enum HttpStatus { NOT_FOUND }"));
+        javaSource("common", "error.StatusFailure", """
+                public class StatusFailure extends RuntimeException { org.springframework.http.HttpStatus status; }
+                """);
+
+        BuildResult result = runner("check").buildAndFail();
+
+        assertPackageRejected(result, "COMMON_JDK_ONLY", "org.springframework.http.HttpStatus");
+        assertCompiled("common", "error.StatusFailure");
+    }
+
+    @Test
+    void givenCommonClassOutsideErrorPackage_whenCheck_thenRejectsCommonRule() throws IOException {
+        javaSource("common", "util.Strings", "public final class Strings { private Strings() {} }");
+
+        BuildResult result = runner("check").buildAndFail();
+
+        assertPackageRejected(result, "COMMON_ERROR_ONLY", "com.pawbridge.backend.common.util.Strings");
+        assertCompiled("common", "util.Strings");
     }
 }

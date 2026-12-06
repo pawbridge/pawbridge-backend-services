@@ -73,6 +73,7 @@ import com.pawbridge.backend.boot.configuration.VisitCollectionConfiguration
 import com.pawbridge.backend.boot.configuration.VisitReadConfiguration
 import com.pawbridge.backend.boot.configuration.PostWriteSettings
 import com.pawbridge.backend.boot.configuration.ReadDatabaseSettings
+import com.pawbridge.backend.boot.web.CommonExceptionHandler
 import java.util.function.Function
 import org.springframework.boot.SpringApplication
 import org.springframework.boot.SpringBootConfiguration
@@ -179,6 +180,8 @@ import org.springframework.context.annotation.Import
     NoteExpiryConfiguration::class,
     ChatbotRetentionConfiguration::class,
     MemberCleanupConfiguration::class,
+    // 모든 예외를 받는 공통 어드바이스. 순서를 지정하지 않은 모듈 어드바이스보다 뒤에 등록되도록 마지막에 둔다.
+    CommonExceptionHandler::class,
 )
 class PawBridgeApplication {
     companion object {
