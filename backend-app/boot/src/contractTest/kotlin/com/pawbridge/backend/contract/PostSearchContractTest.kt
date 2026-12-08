@@ -100,7 +100,7 @@ class PostSearchContractTest : PostContractTestBase() {
         // then
         for (reply in listOf(stale, staleAgain)) {
             assertThat(reply.status).isEqualTo(503)
-            assertThat(reply.text).isEqualTo("""{"code":503,"message":"검색 서비스를 사용할 수 없습니다.","data":null}""")
+            assertThat(reply.text).isEqualTo("""{"code":503,"errorCode":"SEARCH_UNAVAILABLE","message":"검색 서비스를 사용할 수 없습니다.","data":null}""")
         }
         assertThat(repaired).hasSize(1)
     }
@@ -150,7 +150,7 @@ class PostSearchContractTest : PostContractTestBase() {
 
         // then
         assertThat(failed.status).isEqualTo(500)
-        assertThat(failed.text).isEqualTo("""{"code":500,"message":"서버 에러!","data":null}""")
+        assertThat(failed.text).isEqualTo("""{"code":500,"errorCode":"INTERNAL_SERVER_ERROR","message":"서버 내부 오류가 발생했습니다.","data":null}""")
         assertThat(search("강아지")).hasSize(1)
     }
 

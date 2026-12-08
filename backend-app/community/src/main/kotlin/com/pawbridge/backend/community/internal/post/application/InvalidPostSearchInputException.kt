@@ -1,7 +1,6 @@
 package com.pawbridge.backend.community.internal.post.application
 
-class InvalidPostSearchInputException : RuntimeException {
-    constructor() : super("검색 입력을 확인해 주세요.")
+import com.pawbridge.backend.common.error.BusinessException
 
-    constructor(cause: Throwable?) : super("검색 입력을 확인해 주세요.", cause)
-}
+class InvalidPostSearchInputException(cause: Throwable? = null) :
+    BusinessException(400, "INVALID_SEARCH_INPUT", "검색 입력을 확인해 주세요.", cause)

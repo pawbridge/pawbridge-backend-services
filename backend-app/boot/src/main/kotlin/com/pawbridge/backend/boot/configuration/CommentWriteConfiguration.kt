@@ -9,11 +9,8 @@ import com.pawbridge.backend.community.internal.comment.application.UpdateCommen
 import com.pawbridge.backend.community.internal.comment.infrastructure.JdbcCommentDeletion
 import com.pawbridge.backend.community.internal.comment.infrastructure.JdbcCommentWriter
 import com.pawbridge.backend.community.internal.comment.web.CommentCreateController
-import com.pawbridge.backend.community.internal.comment.web.CommentCreateExceptionHandler
 import com.pawbridge.backend.community.internal.comment.web.CommentDeleteController
-import com.pawbridge.backend.community.internal.comment.web.CommentDeleteExceptionHandler
 import com.pawbridge.backend.community.internal.comment.web.CommentUpdateController
-import com.pawbridge.backend.community.internal.comment.web.CommentUpdateExceptionHandler
 import com.pawbridge.backend.community.internal.post.application.PostReader
 import com.pawbridge.backend.user.api.UserNicknameQuery
 import org.springframework.beans.factory.annotation.Qualifier
@@ -43,11 +40,6 @@ class CommentWriteConfiguration {
     }
 
     @Bean
-    fun commentCreateExceptionHandler(): CommentCreateExceptionHandler {
-        return CommentCreateExceptionHandler()
-    }
-
-    @Bean
     fun commentDeletion(
         @Qualifier("writeJdbc") jdbc: JdbcTemplate,
         @Qualifier("writeTransaction") transaction: TransactionTemplate,
@@ -58,11 +50,6 @@ class CommentWriteConfiguration {
     @Bean
     fun commentDeleteController(deletion: CommentDeletion): CommentDeleteController {
         return CommentDeleteController(deletion)
-    }
-
-    @Bean
-    fun commentDeleteExceptionHandler(): CommentDeleteExceptionHandler {
-        return CommentDeleteExceptionHandler()
     }
 
     @Bean
@@ -77,10 +64,5 @@ class CommentWriteConfiguration {
     @Bean
     fun commentUpdateController(updateComment: UpdateComment): CommentUpdateController {
         return CommentUpdateController(updateComment)
-    }
-
-    @Bean
-    fun commentUpdateExceptionHandler(): CommentUpdateExceptionHandler {
-        return CommentUpdateExceptionHandler()
     }
 }

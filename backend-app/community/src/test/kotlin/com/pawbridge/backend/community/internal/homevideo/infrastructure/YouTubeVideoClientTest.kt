@@ -1,6 +1,7 @@
 package com.pawbridge.backend.community.internal.homevideo.infrastructure
 
 import com.fasterxml.jackson.databind.ObjectMapper
+import com.pawbridge.backend.community.internal.homevideo.application.HomeVideoSourceUnavailableException
 import com.sun.net.httpserver.HttpServer
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
@@ -9,7 +10,6 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.ValueSource
-import org.springframework.web.server.ResponseStatusException
 import java.net.InetSocketAddress
 import java.net.URI
 import java.net.http.HttpClient
@@ -156,13 +156,16 @@ class YouTubeVideoClientTest {
 
         // then
         thrown
-            .isInstanceOf(ResponseStatusException::class.java)
+            .isInstanceOf(HomeVideoSourceUnavailableException::class.java)
             .hasMessageNotContaining("synthetic-key")
             .hasMessageNotContaining("http://")
             .hasMessageNotContaining("key=")
             .hasNoCause()
             .satisfies({ e ->
-                assertThat((e as ResponseStatusException).statusCode.value()).isEqualTo(503)
+                val failure = e as HomeVideoSourceUnavailableException
+                assertThat(failure.status).isEqualTo(503)
+                assertThat(failure.errorCode).isEqualTo("VIDEO_SOURCE_UNAVAILABLE")
+                assertThat(failure.message).isEqualTo("YouTube 정보를 확인하지 못했습니다. 잠시 후 다시 시도해 주세요.")
             })
     }
 
@@ -176,7 +179,7 @@ class YouTubeVideoClientTest {
 
         // then
         thrown
-            .isInstanceOf(ResponseStatusException::class.java)
+            .isInstanceOf(HomeVideoSourceUnavailableException::class.java)
             .hasNoCause()
     }
 
@@ -190,7 +193,7 @@ class YouTubeVideoClientTest {
 
         // then
         thrown
-            .isInstanceOf(ResponseStatusException::class.java)
+            .isInstanceOf(HomeVideoSourceUnavailableException::class.java)
             .hasNoCause()
             .hasMessageNotContaining("synthetic-key")
     }
@@ -261,7 +264,7 @@ class YouTubeVideoClientTest {
 
         // then
         thrown
-            .isInstanceOf(ResponseStatusException::class.java)
+            .isInstanceOf(HomeVideoSourceUnavailableException::class.java)
             .hasNoCause()
             .hasMessageNotContaining("synthetic-key")
     }
@@ -328,7 +331,7 @@ class YouTubeVideoClientTest {
 
         // then
         thrown
-            .isInstanceOf(ResponseStatusException::class.java)
+            .isInstanceOf(HomeVideoSourceUnavailableException::class.java)
             .hasNoCause()
             .hasMessageNotContaining("synthetic-key")
     }

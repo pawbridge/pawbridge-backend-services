@@ -7,7 +7,6 @@ import com.pawbridge.backend.boot.web.CommonExceptionHandler
 import com.pawbridge.backend.community.internal.post.application.ListPosts
 import com.pawbridge.backend.community.internal.post.application.ReadPost
 import com.pawbridge.backend.community.internal.post.web.PostReadController
-import com.pawbridge.backend.community.internal.post.web.PostReadExceptionHandler
 import com.pawbridge.backend.user.internal.nickname.application.ChangeUserNickname
 import com.pawbridge.backend.user.internal.nickname.application.NicknameDuplicateException
 import com.pawbridge.backend.user.internal.nickname.web.UserNicknameController
@@ -54,7 +53,6 @@ import java.util.stream.Stream
         UserNicknameController::class,
         UserProfileController::class,
         PostReadController::class,
-        PostReadExceptionHandler::class,
         ReadSecurityConfiguration::class,
         F3TestInputs.SecurityInputs::class,
         CommonExceptionHandler::class,

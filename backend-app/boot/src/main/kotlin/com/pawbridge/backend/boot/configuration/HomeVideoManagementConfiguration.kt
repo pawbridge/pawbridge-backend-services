@@ -17,14 +17,8 @@ import com.pawbridge.backend.community.internal.homevideo.infrastructure.JpaCura
 import com.pawbridge.backend.community.internal.homevideo.infrastructure.JpaHomeVideoCandidateStore
 import com.pawbridge.backend.community.internal.homevideo.infrastructure.OpenAiCandidateJudge
 import com.pawbridge.backend.community.internal.homevideo.infrastructure.YouTubeVideoClient
-import jakarta.persistence.EntityManagerFactory
 import com.pawbridge.backend.community.internal.homevideo.web.HomeVideoManagementController
-import com.pawbridge.backend.community.internal.homevideo.web.HomeVideoManagementExceptionHandler
-import java.net.URI
-import java.net.http.HttpClient
-import java.time.Clock
-import java.time.Duration
-import javax.sql.DataSource
+import jakarta.persistence.EntityManagerFactory
 import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.ObjectProvider
 import org.springframework.beans.factory.annotation.Qualifier
@@ -47,6 +41,11 @@ import org.springframework.scheduling.annotation.Scheduled
 import org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler
 import org.springframework.transaction.support.TransactionTemplate
 import org.springframework.util.ErrorHandler
+import java.net.URI
+import java.net.http.HttpClient
+import java.time.Clock
+import java.time.Duration
+import javax.sql.DataSource
 
 @Configuration(proxyBeanMethods = false)
 @ConditionalOnProperty(
@@ -95,11 +94,6 @@ class HomeVideoManagementConfiguration {
     @Bean
     fun homeVideoManagementController(management: HomeVideoManagement): HomeVideoManagementController {
         return HomeVideoManagementController(management)
-    }
-
-    @Bean
-    fun homeVideoManagementExceptionHandler(): HomeVideoManagementExceptionHandler {
-        return HomeVideoManagementExceptionHandler()
     }
 
     @Configuration(proxyBeanMethods = false)

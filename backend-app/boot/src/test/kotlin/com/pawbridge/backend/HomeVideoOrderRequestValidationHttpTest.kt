@@ -1,10 +1,10 @@
 package com.pawbridge.backend
 
+import com.ninjasquad.springmockk.MockkBean
 import com.pawbridge.backend.boot.configuration.ReadSecurityConfiguration
+import com.pawbridge.backend.boot.web.CommonExceptionHandler
 import com.pawbridge.backend.community.internal.homevideo.application.HomeVideoManagement
 import com.pawbridge.backend.community.internal.homevideo.web.HomeVideoManagementController
-import com.pawbridge.backend.community.internal.homevideo.web.HomeVideoManagementExceptionHandler
-import com.ninjasquad.springmockk.MockkBean
 import io.mockk.confirmVerified
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
@@ -14,6 +14,7 @@ import org.springframework.http.MediaType
 import org.springframework.test.context.ContextConfiguration
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put
+import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 
 /**
@@ -28,9 +29,9 @@ import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 @ContextConfiguration(
     classes = [
         HomeVideoManagementController::class,
-        HomeVideoManagementExceptionHandler::class,
         ReadSecurityConfiguration::class,
         F3TestInputs.SecurityInputs::class,
+        CommonExceptionHandler::class,
     ],
 )
 class HomeVideoOrderRequestValidationHttpTest {
@@ -52,7 +53,10 @@ class HomeVideoOrderRequestValidationHttpTest {
         val result = mvc.perform(request)
 
         // then
-        result.andExpect(status().isBadRequest())
+        result
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.errorCode").value("BAD_REQUEST"))
+            .andExpect(jsonPath("$.message").value("ids[0]: 영상 ID가 비었습니다."))
         confirmVerified(videos)
     }
 }

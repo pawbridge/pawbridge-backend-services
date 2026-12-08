@@ -1,7 +1,6 @@
 package com.pawbridge.backend.community.internal.post.application
 
-class PostSearchUnavailableException : RuntimeException {
-    constructor() : super("검색 서비스를 사용할 수 없습니다.")
+import com.pawbridge.backend.common.error.BusinessException
 
-    constructor(cause: Throwable?) : super("검색 서비스를 사용할 수 없습니다.", cause)
-}
+class PostSearchUnavailableException(cause: Throwable? = null) :
+    BusinessException(503, "SEARCH_UNAVAILABLE", "검색 서비스를 사용할 수 없습니다.", cause)

@@ -9,13 +9,9 @@ import com.pawbridge.backend.community.internal.comment.application.CreateCommen
 import com.pawbridge.backend.community.internal.comment.application.ListComments
 import com.pawbridge.backend.community.internal.comment.application.UpdateComment
 import com.pawbridge.backend.community.internal.comment.web.CommentCreateController
-import com.pawbridge.backend.community.internal.comment.web.CommentCreateExceptionHandler
 import com.pawbridge.backend.community.internal.comment.web.CommentDeleteController
-import com.pawbridge.backend.community.internal.comment.web.CommentDeleteExceptionHandler
 import com.pawbridge.backend.community.internal.comment.web.CommentReadController
-import com.pawbridge.backend.community.internal.comment.web.CommentReadExceptionHandler
 import com.pawbridge.backend.community.internal.comment.web.CommentUpdateController
-import com.pawbridge.backend.community.internal.comment.web.CommentUpdateExceptionHandler
 import com.pawbridge.backend.community.internal.post.application.DeletePost
 import com.pawbridge.backend.community.internal.post.application.ListPosts
 import com.pawbridge.backend.community.internal.post.application.ReadAdminPosts
@@ -23,14 +19,10 @@ import com.pawbridge.backend.community.internal.post.application.ReadPost
 import com.pawbridge.backend.community.internal.post.application.UpdatePost
 import com.pawbridge.backend.community.internal.post.web.AdminPostDeleteController
 import com.pawbridge.backend.community.internal.post.web.AdminPostReadController
-import com.pawbridge.backend.community.internal.post.web.AdminPostReadExceptionHandler
 import com.pawbridge.backend.community.internal.post.web.AdminPostUpdateController
 import com.pawbridge.backend.community.internal.post.web.PostDeleteController
-import com.pawbridge.backend.community.internal.post.web.PostDeleteExceptionHandler
 import com.pawbridge.backend.community.internal.post.web.PostReadController
-import com.pawbridge.backend.community.internal.post.web.PostReadExceptionHandler
 import com.pawbridge.backend.community.internal.post.web.PostUpdateController
-import com.pawbridge.backend.community.internal.post.web.PostUpdateExceptionHandler
 import io.mockk.confirmVerified
 import io.mockk.mockk
 import org.assertj.core.api.Assertions.assertThat
@@ -49,6 +41,7 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multi
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put
 import org.springframework.test.web.servlet.setup.MockMvcBuilders
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException
 import java.nio.charset.StandardCharsets
 import java.util.stream.Stream
 
@@ -57,10 +50,11 @@ import java.util.stream.Stream
  * chat controllers.
  *
  * The path variables are Kotlin primitives, so the value fails with MethodArgumentTypeMismatchException before the
- * handler runs. The feature advice catch-alls used to turn that into a 500; each advice now answers 400 in the
- * feature's own `{code, message, data}` envelope and the use case is never reached.
+ * handler runs. The feature advice catch-alls used to turn that into a 500; now the request stops with a type
+ * mismatch and the use case is never reached. Posts and comments get their 400 body from the boot common advice
+ * (PathVariableHttpTest checks it); the chat advice still answers in its own `{code, message, data}` envelope.
  *
- * Standalone MockMvc with the module exception handlers and mocked use cases only. It does not cover the
+ * Standalone MockMvc with the chat exception handler and mocked use cases only. It does not cover the
  * servlet container, the security filter chain or error dispatch.
  */
 class CommunityPathVariableRegressionTest {
@@ -90,35 +84,27 @@ class CommunityPathVariableRegressionTest {
     fun setUp() {
         postReadMvc = MockMvcBuilders
             .standaloneSetup(PostReadController(readPost, listPosts))
-            .setControllerAdvice(PostReadExceptionHandler())
             .build()
         adminPostReadMvc = MockMvcBuilders
             .standaloneSetup(AdminPostReadController(readAdminPosts, readPost))
-            .setControllerAdvice(AdminPostReadExceptionHandler())
             .build()
         postDeleteMvc = MockMvcBuilders
             .standaloneSetup(PostDeleteController(deletePost), AdminPostDeleteController(deletePost))
-            .setControllerAdvice(PostDeleteExceptionHandler())
             .build()
         postUpdateMvc = MockMvcBuilders
             .standaloneSetup(PostUpdateController(updatePost), AdminPostUpdateController(updatePost))
-            .setControllerAdvice(PostUpdateExceptionHandler())
             .build()
         commentCreateMvc = MockMvcBuilders
             .standaloneSetup(CommentCreateController(createComment))
-            .setControllerAdvice(CommentCreateExceptionHandler())
             .build()
         commentUpdateMvc = MockMvcBuilders
             .standaloneSetup(CommentUpdateController(updateComment))
-            .setControllerAdvice(CommentUpdateExceptionHandler())
             .build()
         commentDeleteMvc = MockMvcBuilders
             .standaloneSetup(CommentDeleteController(commentDeletion))
-            .setControllerAdvice(CommentDeleteExceptionHandler())
             .build()
         commentReadMvc = MockMvcBuilders
             .standaloneSetup(CommentReadController(listComments))
-            .setControllerAdvice(CommentReadExceptionHandler())
             .build()
         chatMvc = MockMvcBuilders
             .standaloneSetup(MemberChatController(chats, tickets))
@@ -136,7 +122,7 @@ class CommunityPathVariableRegressionTest {
         val result = mvc(route).perform(route.request(segment)).andReturn()
 
         // then
-        assertBadRequest(result)
+        assertBadRequest(route, result)
         confirmVerified(
             readPost, listPosts, readAdminPosts, deletePost, updatePost,
             createComment, updateComment, commentDeletion, listComments, chats, tickets,
@@ -191,8 +177,12 @@ class CommunityPathVariableRegressionTest {
             Stream.of(BLANK_SEGMENT, NON_NUMERIC).map { Arguments.of(route, it) }
         }
 
-        /** 400 in the feature's `{code, message, data}` envelope, with no use case call. */
-        private fun assertBadRequest(result: MvcResult) {
+        /** 게시글과 댓글은 형식 오류로 멈춘다. 채팅은 아직 자기 어드바이스의 400 봉투로 응답한다. */
+        private fun assertBadRequest(route: Route, result: MvcResult) {
+            if (route.controller != "chat") {
+                assertThat(result.resolvedException).isInstanceOf(MethodArgumentTypeMismatchException::class.java)
+                return
+            }
             assertThat(result.response.status).isEqualTo(400)
             assertThat(result.response.getContentAsString(StandardCharsets.UTF_8)).isEqualTo(BAD_REQUEST_BODY)
         }

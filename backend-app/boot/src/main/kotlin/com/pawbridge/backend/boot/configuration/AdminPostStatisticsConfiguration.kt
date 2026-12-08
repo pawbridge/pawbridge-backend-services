@@ -3,8 +3,6 @@ package com.pawbridge.backend.boot.configuration
 import com.pawbridge.backend.community.internal.post.application.AdminPostStatisticsQuery
 import com.pawbridge.backend.community.internal.post.infrastructure.JdbcAdminPostStatisticsQuery
 import com.pawbridge.backend.community.internal.post.web.AdminPostStatisticsController
-import com.pawbridge.backend.community.internal.post.web.AdminPostStatisticsExceptionHandler
-import java.time.Clock
 import org.springframework.beans.factory.annotation.Qualifier
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
@@ -12,6 +10,7 @@ import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.jdbc.support.JdbcTransactionManager
 import org.springframework.transaction.TransactionDefinition
 import org.springframework.transaction.support.TransactionTemplate
+import java.time.Clock
 
 @Configuration(proxyBeanMethods = false)
 class AdminPostStatisticsConfiguration {
@@ -39,10 +38,5 @@ class AdminPostStatisticsConfiguration {
     @Bean
     fun adminPostStatisticsController(statistics: AdminPostStatisticsQuery): AdminPostStatisticsController {
         return AdminPostStatisticsController(statistics)
-    }
-
-    @Bean
-    fun adminPostStatisticsExceptionHandler(): AdminPostStatisticsExceptionHandler {
-        return AdminPostStatisticsExceptionHandler()
     }
 }

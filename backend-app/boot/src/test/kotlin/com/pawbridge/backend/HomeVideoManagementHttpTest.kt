@@ -1,6 +1,8 @@
 package com.pawbridge.backend
 
+import com.ninjasquad.springmockk.MockkBean
 import com.pawbridge.backend.boot.configuration.ReadSecurityConfiguration
+import com.pawbridge.backend.boot.web.CommonExceptionHandler
 import com.pawbridge.backend.community.internal.homevideo.application.HomeVideo
 import com.pawbridge.backend.community.internal.homevideo.application.HomeVideoManagement
 import com.pawbridge.backend.community.internal.homevideo.application.HomeVideoManagement.Board
@@ -8,9 +10,8 @@ import com.pawbridge.backend.community.internal.homevideo.application.HomeVideoM
 import com.pawbridge.backend.community.internal.homevideo.application.HomeVideoManagement.Order
 import com.pawbridge.backend.community.internal.homevideo.application.HomeVideoManagement.Publication
 import com.pawbridge.backend.community.internal.homevideo.application.HomeVideoManagement.Save
+import com.pawbridge.backend.community.internal.homevideo.application.HomeVideoSourceUnavailableException
 import com.pawbridge.backend.community.internal.homevideo.web.HomeVideoManagementController
-import com.pawbridge.backend.community.internal.homevideo.web.HomeVideoManagementExceptionHandler
-import com.ninjasquad.springmockk.MockkBean
 import io.mockk.confirmVerified
 import io.mockk.every
 import io.mockk.verify
@@ -50,9 +51,9 @@ import java.util.stream.Stream
 @ContextConfiguration(
     classes = [
         HomeVideoManagementController::class,
-        HomeVideoManagementExceptionHandler::class,
         ReadSecurityConfiguration::class,
         F3TestInputs.SecurityInputs::class,
+        CommonExceptionHandler::class,
     ],
 )
 class HomeVideoManagementHttpTest {
@@ -122,7 +123,7 @@ class HomeVideoManagementHttpTest {
 
     @ParameterizedTest
     @ValueSource(strings = ["malformed", "negative", "uuid"])
-    fun `본문이나 리비전이나 ID가 잘못됐을 때__관리자가 바인딩하면__업무 호출 없이 원래의 400을 유지한다`(kind: String) {
+    fun `본문이나 리비전이나 ID가 잘못됐을 때__관리자가 바인딩하면__업무 호출 없이 무엇이 틀렸는지 400으로 알린다`(kind: String) {
         // given
         val call = if (kind == "uuid") put("$ROOT/bad-id") else post(ROOT)
         val body = if (kind == "malformed") {
@@ -135,11 +136,16 @@ class HomeVideoManagementHttpTest {
         val result = mvc.perform(call.header("Authorization", admin()).contentType(MediaType.APPLICATION_JSON).content(body))
 
         // then
+        val message = when (kind) {
+            "malformed" -> "요청 본문 형식이 올바르지 않습니다."
+            "negative" -> "revision: 목록 버전은 0 이상이어야 합니다."
+            else -> "요청 값 'id'의 형식이 올바르지 않습니다."
+        }
         result
             .andExpect(status().isBadRequest())
             .andExpect(
                 content().json(
-                    "{\"code\":400,\"message\":\"영상 주소와 요청 형식을 확인해 주세요.\",\"data\":null}",
+                    "{\"code\":400,\"errorCode\":\"BAD_REQUEST\",\"message\":\"$message\",\"data\":null}",
                     JsonCompareMode.STRICT,
                 ),
             )
@@ -148,9 +154,10 @@ class HomeVideoManagementHttpTest {
 
     @ParameterizedTest
     @MethodSource("failures")
-    fun `원천이나 업무나 예기치 못한 실패가 났을 때__관리자가 읽으면__안전한 오류 형태를 그대로 유지한다`(
+    fun `원천이나 업무나 예기치 못한 실패가 났을 때__관리자가 읽으면__상태와 오류 코드와 안전한 문구로 응답한다`(
         failure: RuntimeException,
         code: Int,
+        errorCode: String,
         message: String,
     ) {
         // given
@@ -164,7 +171,7 @@ class HomeVideoManagementHttpTest {
             .andExpect(status().`is`(code))
             .andExpect(
                 content().json(
-                    "{\"code\":" + code + ",\"message\":\"" + message + "\",\"data\":null}",
+                    "{\"code\":" + code + ",\"errorCode\":\"" + errorCode + "\",\"message\":\"" + message + "\",\"data\":null}",
                     JsonCompareMode.STRICT,
                 ),
             )
@@ -196,25 +203,25 @@ class HomeVideoManagementHttpTest {
         @JvmStatic
         fun failures(): Stream<Arguments> {
             return Stream.of(
-                Arguments.of(ResponseStatusException(HttpStatus.BAD_REQUEST, "고정400"), 400, "고정400"),
-                Arguments.of(ResponseStatusException(HttpStatus.NOT_FOUND, "영상을 찾지 못했습니다."), 404, "영상을 찾지 못했습니다."),
+                Arguments.of(ResponseStatusException(HttpStatus.BAD_REQUEST, "고정400"), 400, "BAD_REQUEST", "고정400"),
+                Arguments.of(ResponseStatusException(HttpStatus.NOT_FOUND, "영상을 찾지 못했습니다."), 404, "NOT_FOUND", "영상을 찾지 못했습니다."),
                 Arguments.of(
                     ResponseStatusException(HttpStatus.CONFLICT, "다른 관리자가 변경했습니다. 목록을 다시 불러와 주세요."),
                     409,
+                    "CONFLICT",
                     "다른 관리자가 변경했습니다. 목록을 다시 불러와 주세요.",
                 ),
                 Arguments.of(
-                    ResponseStatusException(
-                        HttpStatus.SERVICE_UNAVAILABLE,
-                        "YouTube 정보를 확인하지 못했습니다. 잠시 후 다시 시도해 주세요.",
-                    ),
+                    HomeVideoSourceUnavailableException(),
                     503,
+                    "VIDEO_SOURCE_UNAVAILABLE",
                     "YouTube 정보를 확인하지 못했습니다. 잠시 후 다시 시도해 주세요.",
                 ),
                 Arguments.of(
                     DataAccessResourceFailureException("synthetic-private-key SQL"),
-                    503,
-                    "영상을 처리하지 못했습니다. 잠시 후 다시 시도해 주세요.",
+                    500,
+                    "INTERNAL_SERVER_ERROR",
+                    "서버 내부 오류가 발생했습니다.",
                 ),
             )
         }
