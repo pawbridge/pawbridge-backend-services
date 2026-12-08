@@ -1,5 +1,7 @@
 package com.pawbridge.backend
 
+import com.fasterxml.jackson.databind.ObjectMapper
+import com.pawbridge.backend.boot.web.CommonExceptionHandler
 import com.pawbridge.backend.community.internal.comment.web.CommentCreateController
 import com.pawbridge.backend.community.internal.comment.web.CommentCreateExceptionHandler
 import com.pawbridge.backend.community.internal.comment.web.CommentDeleteController
@@ -43,19 +45,12 @@ import com.pawbridge.backend.community.internal.post.web.PostUpdateExceptionHand
 import com.pawbridge.backend.store.internal.payment.web.MockOrderPaymentController
 import com.pawbridge.backend.store.internal.payment.web.MockOrderPaymentExceptionHandler
 import com.pawbridge.backend.user.internal.adminupdate.web.AdminUserUpdateController
-import com.pawbridge.backend.user.internal.adminupdate.web.AdminUserUpdateExceptionHandler
 import com.pawbridge.backend.user.internal.animalactivity.web.UserAnimalActivitiesController
-import com.pawbridge.backend.user.internal.animalactivity.web.UserAnimalActivitiesExceptionHandler
 import com.pawbridge.backend.user.internal.deletion.web.AdminUserDeletionController
-import com.pawbridge.backend.user.internal.deletion.web.AdminUserDeletionExceptionHandler
 import com.pawbridge.backend.user.internal.favorite.web.FavoriteStatusController
-import com.pawbridge.backend.user.internal.favorite.web.FavoriteStatusExceptionHandler
 import com.pawbridge.backend.user.internal.profile.web.AdminUserDetailController
 import com.pawbridge.backend.user.internal.profile.web.UserProfileController
-import com.pawbridge.backend.user.internal.profile.web.UserProfileExceptionHandler
 import com.pawbridge.backend.user.internal.statistics.web.TotalUserCountController
-import com.pawbridge.backend.user.internal.statistics.web.TotalUserCountExceptionHandler
-import com.fasterxml.jackson.databind.ObjectMapper
 import io.mockk.mockkClass
 import org.springframework.beans.factory.support.BeanDefinitionRegistry
 import org.springframework.beans.factory.support.GenericBeanDefinition
@@ -103,18 +98,16 @@ class AllControllers {
 
         val HANDLERS: List<KClass<*>> = listOf(
             AdminPostReadExceptionHandler::class, PostReadExceptionHandler::class, PostDeleteExceptionHandler::class,
-            PostUpdateExceptionHandler::class, AdminUserDeletionExceptionHandler::class,
-            UserProfileExceptionHandler::class, AdminUserUpdateExceptionHandler::class,
-            CommentCreateExceptionHandler::class, CommentReadExceptionHandler::class,
+            PostUpdateExceptionHandler::class, CommentCreateExceptionHandler::class, CommentReadExceptionHandler::class,
             CommentDeleteExceptionHandler::class, CommentUpdateExceptionHandler::class,
-            FavoriteStatusExceptionHandler::class, NoteBlockCreateExceptionHandler::class,
-            NoteBlockRemoveExceptionHandler::class, NoteBlockStatusExceptionHandler::class,
+            NoteBlockCreateExceptionHandler::class, NoteBlockRemoveExceptionHandler::class, NoteBlockStatusExceptionHandler::class,
             NoteBlockListExceptionHandler::class, NoteDeletionExceptionHandler::class,
             NoteFavoriteExceptionHandler::class, NoteReadMutationExceptionHandler::class,
             NoteStreamExceptionHandler::class, NoteRecipientExceptionHandler::class,
             NoteNotificationsExceptionHandler::class, PrivateNoteReadExceptionHandler::class,
-            TotalUserCountExceptionHandler::class, UserAnimalActivitiesExceptionHandler::class,
             MockOrderPaymentExceptionHandler::class,
+            // 운영처럼 모듈 어드바이스보다 뒤에 등록한다.
+            CommonExceptionHandler::class,
         )
 
     }

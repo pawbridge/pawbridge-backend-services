@@ -2,6 +2,7 @@ package com.pawbridge.backend
 
 import com.ninjasquad.springmockk.MockkBean
 import com.pawbridge.backend.boot.configuration.ReadSecurityConfiguration
+import com.pawbridge.backend.boot.web.CommonExceptionHandler
 import com.pawbridge.backend.user.internal.session.application.AuthSessionRejectedException
 import com.pawbridge.backend.user.internal.session.application.AuthSessionRejectedException.Reason
 import com.pawbridge.backend.user.internal.session.application.AuthSessions
@@ -51,6 +52,7 @@ import java.util.Date
     classes = [
         AuthSessionHttpTest.Controller::class,
         AuthSessionExceptionHandler::class,
+        CommonExceptionHandler::class,
         ReadSecurityConfiguration::class,
         F3TestInputs.SecurityInputs::class,
     ],
@@ -134,7 +136,7 @@ class AuthSessionHttpTest {
             .andExpect(header().string("Set-Cookie", CLEAR_COOKIE))
             .andExpect(
                 content().json(
-                    "{\"code\":401,\"message\":\"리프레시 토큰을 찾을 수 없습니다.\",\"data\":null}",
+                    "{\"code\":401,\"errorCode\":\"REFRESH_TOKEN_MISSING\",\"message\":\"리프레시 토큰을 찾을 수 없습니다.\",\"data\":null}",
                     JsonCompareMode.STRICT,
                 ),
             )
@@ -154,7 +156,7 @@ class AuthSessionHttpTest {
         response.andExpect(status().isUnauthorized())
             .andExpect(header().string("Set-Cookie", CLEAR_COOKIE))
             .andExpect(
-                content().json("{\"code\":401,\"message\":\"유효하지 않은 토큰입니다.\",\"data\":null}", JsonCompareMode.STRICT),
+                content().json("{\"code\":401,\"errorCode\":\"INVALID_TOKEN\",\"message\":\"유효하지 않은 토큰입니다.\",\"data\":null}", JsonCompareMode.STRICT),
             )
     }
 
@@ -264,9 +266,9 @@ class AuthSessionHttpTest {
         // then
         refresh.andExpect(status().isInternalServerError())
             .andExpect(header().doesNotExist("Set-Cookie"))
-            .andExpect(content().json("{\"code\":500,\"message\":\"서버 에러!\",\"data\":null}", JsonCompareMode.STRICT))
+            .andExpect(content().json("{\"code\":500,\"errorCode\":\"INTERNAL_SERVER_ERROR\",\"message\":\"서버 내부 오류가 발생했습니다.\",\"data\":null}", JsonCompareMode.STRICT))
         logout.andExpect(status().isInternalServerError())
-        assertThat(output.all).contains("Auth session request failed (TransactionSystemException)")
+        assertThat(output.all).contains("org.springframework.transaction.TransactionSystemException")
             .doesNotContain("synthetic-private-token", "synthetic-private-sql", PRESENTED)
     }
 

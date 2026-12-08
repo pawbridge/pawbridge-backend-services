@@ -3,6 +3,7 @@ package com.pawbridge.backend
 import com.ninjasquad.springmockk.MockkBean
 import com.pawbridge.backend.boot.configuration.AdminPostReadConfiguration
 import com.pawbridge.backend.boot.configuration.ReadSecurityConfiguration
+import com.pawbridge.backend.boot.web.CommonExceptionHandler
 import com.pawbridge.backend.community.internal.post.application.PostPageReader
 import com.pawbridge.backend.community.internal.post.application.ReadAdminPosts
 import com.pawbridge.backend.community.internal.post.application.ReadPost
@@ -12,7 +13,6 @@ import com.pawbridge.backend.user.internal.animalactivity.application.ShelterMem
 import com.pawbridge.backend.user.internal.animalactivity.application.UserAnimalActivities
 import com.pawbridge.backend.user.internal.animalactivity.web.FavoriteNotificationsController
 import com.pawbridge.backend.user.internal.animalactivity.web.UserAnimalActivitiesController
-import com.pawbridge.backend.user.internal.animalactivity.web.UserAnimalActivitiesExceptionHandler
 import com.pawbridge.backend.user.internal.favorite.application.FavoriteStatusQuery
 import com.pawbridge.backend.user.internal.favorite.web.FavoriteStatusController
 import com.pawbridge.backend.user.internal.profile.application.UserNotFoundException
@@ -49,11 +49,11 @@ import java.time.LocalDateTime
     classes = [
         UserAnimalActivitiesController::class,
         FavoriteNotificationsController::class,
-        UserAnimalActivitiesExceptionHandler::class,
         FavoriteStatusController::class,
         AdminPostReadConfiguration::class,
         ReadSecurityConfiguration::class,
         F3TestInputs.SecurityInputs::class,
+        CommonExceptionHandler::class,
     ],
 )
 class UserAnimalActivitiesHttpTest {
@@ -194,6 +194,13 @@ class UserAnimalActivitiesHttpTest {
         } else {
             500
         }
+        val expectedCode = when (phase) {
+            "duplicate" -> "FAVORITE_ALREADY_EXISTS"
+            "missing" -> "FAVORITE_NOT_FOUND"
+            "animal" -> "ANIMAL_NOT_FOUND"
+            "user" -> "USER_NOT_FOUND"
+            else -> "INTERNAL_SERVER_ERROR"
+        }
         val request = if (phase == "missing") delete("/api/v1/favorites/8") else post("/api/v1/favorites/8")
 
         // when
@@ -203,7 +210,9 @@ class UserAnimalActivitiesHttpTest {
             .andReturn().response
 
         // then
-        assertThat(response.contentAsString).doesNotContain("synthetic-private-secret")
+        assertThat(response.contentAsString)
+            .doesNotContain("synthetic-private-secret")
+            .contains("\"errorCode\":\"$expectedCode\"")
         assertThat(response.getHeader("Cache-Control")).contains("no-store")
         if (phase == "missing") {
             verify(exactly = 1) { activities.remove(7, 8) }
@@ -225,7 +234,8 @@ class UserAnimalActivitiesHttpTest {
         // then
         result
             .andExpect(status().isInternalServerError())
-            .andExpect(jsonPath("$.message").value("서버 에러!"))
+            .andExpect(jsonPath("$.errorCode").value("INTERNAL_SERVER_ERROR"))
+            .andExpect(jsonPath("$.message").value("서버 내부 오류가 발생했습니다."))
         verify(exactly = 1) { activities.registered(7, UserAnimalActivities.PageRequest(0, 20, "createdAt,desc")) }
         cleared()
     }
@@ -242,6 +252,7 @@ class UserAnimalActivitiesHttpTest {
         result
             .andExpect(status().isForbidden())
             .andExpect(jsonPath("$.code").value(403))
+            .andExpect(jsonPath("$.errorCode").value("SHELTER_MEMBERSHIP_REQUIRED"))
             .andExpect(jsonPath("$.message").value("보호소 회원만 등록한 동물을 조회할 수 있습니다."))
         verify(exactly = 1) { activities.registered(7, UserAnimalActivities.PageRequest(0, 20, "createdAt,desc")) }
         cleared()

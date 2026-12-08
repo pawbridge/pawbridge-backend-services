@@ -3,6 +3,7 @@ package com.pawbridge.backend
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.ninjasquad.springmockk.MockkBean
 import com.pawbridge.backend.boot.configuration.ReadSecurityConfiguration
+import com.pawbridge.backend.boot.web.CommonExceptionHandler
 import com.pawbridge.backend.community.internal.post.application.ListPosts
 import com.pawbridge.backend.community.internal.post.application.ReadPost
 import com.pawbridge.backend.community.internal.post.web.PostReadController
@@ -10,11 +11,9 @@ import com.pawbridge.backend.community.internal.post.web.PostReadExceptionHandle
 import com.pawbridge.backend.user.internal.nickname.application.ChangeUserNickname
 import com.pawbridge.backend.user.internal.nickname.application.NicknameDuplicateException
 import com.pawbridge.backend.user.internal.nickname.web.UserNicknameController
-import com.pawbridge.backend.user.internal.nickname.web.UserNicknameExceptionHandler
 import com.pawbridge.backend.user.internal.profile.application.UserNotFoundException
 import com.pawbridge.backend.user.internal.profile.application.UserProfileQuery
 import com.pawbridge.backend.user.internal.profile.web.UserProfileController
-import com.pawbridge.backend.user.internal.profile.web.UserProfileExceptionHandler
 import io.jsonwebtoken.Jwts
 import io.jsonwebtoken.security.Keys
 import io.mockk.confirmVerified
@@ -53,13 +52,12 @@ import java.util.stream.Stream
 @ContextConfiguration(
     classes = [
         UserNicknameController::class,
-        UserNicknameExceptionHandler::class,
         UserProfileController::class,
-        UserProfileExceptionHandler::class,
         PostReadController::class,
         PostReadExceptionHandler::class,
         ReadSecurityConfiguration::class,
         F3TestInputs.SecurityInputs::class,
+        CommonExceptionHandler::class,
     ],
 )
 class UserNicknameHttpTest {
@@ -164,6 +162,7 @@ class UserNicknameHttpTest {
         val result = mvc.perform(request)
             .andExpect(status().isBadRequest())
             .andExpect(jsonPath("$.code").value(400))
+            .andExpect(jsonPath("$.errorCode").value("BAD_REQUEST"))
             .andReturn()
 
         // then
@@ -193,7 +192,7 @@ class UserNicknameHttpTest {
             .andExpect(status().isBadRequest())
             .andExpect(
                 content().json(
-                    "{\"code\":400,\"message\":\"요청 본문 형식이 올바르지 않습니다.\",\"data\":null}",
+                    "{\"code\":400,\"errorCode\":\"BAD_REQUEST\",\"message\":\"요청 본문 형식이 올바르지 않습니다.\",\"data\":null}",
                     JsonCompareMode.STRICT,
                 ),
             )
@@ -218,7 +217,7 @@ class UserNicknameHttpTest {
             .andExpect(status().isBadRequest())
             .andExpect(
                 content().json(
-                    "{\"code\":400,\"message\":\"존재하지 않는 회원입니다.\",\"data\":null}",
+                    "{\"code\":400,\"errorCode\":\"USER_NOT_FOUND\",\"message\":\"존재하지 않는 회원입니다.\",\"data\":null}",
                     JsonCompareMode.STRICT,
                 ),
             )
@@ -243,7 +242,7 @@ class UserNicknameHttpTest {
             .andExpect(status().isConflict())
             .andExpect(
                 content().json(
-                    "{\"code\":409,\"message\":\"이미 사용 중인 닉네임입니다.\",\"data\":null}",
+                    "{\"code\":409,\"errorCode\":\"NICKNAME_DUPLICATE\",\"message\":\"이미 사용 중인 닉네임입니다.\",\"data\":null}",
                     JsonCompareMode.STRICT,
                 ),
             )

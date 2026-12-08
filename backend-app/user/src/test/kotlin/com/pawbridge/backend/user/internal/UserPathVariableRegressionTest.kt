@@ -2,26 +2,20 @@ package com.pawbridge.backend.user.internal
 
 import com.pawbridge.backend.user.internal.adminupdate.application.AdminUserUpdate
 import com.pawbridge.backend.user.internal.adminupdate.web.AdminUserUpdateController
-import com.pawbridge.backend.user.internal.adminupdate.web.AdminUserUpdateExceptionHandler
 import com.pawbridge.backend.user.internal.animalactivity.application.UserAnimalActivities
 import com.pawbridge.backend.user.internal.animalactivity.web.UserAnimalActivitiesController
-import com.pawbridge.backend.user.internal.animalactivity.web.UserAnimalActivitiesExceptionHandler
 import com.pawbridge.backend.user.internal.deletion.application.UserDeletion
 import com.pawbridge.backend.user.internal.deletion.web.AdminUserDeletionController
-import com.pawbridge.backend.user.internal.deletion.web.AdminUserDeletionExceptionHandler
 import com.pawbridge.backend.user.internal.favorite.application.FavoriteStatusQuery
 import com.pawbridge.backend.user.internal.favorite.web.FavoriteStatusController
-import com.pawbridge.backend.user.internal.favorite.web.FavoriteStatusExceptionHandler
 import com.pawbridge.backend.user.internal.profile.application.UserProfile
 import com.pawbridge.backend.user.internal.profile.application.UserProfileQuery
 import com.pawbridge.backend.user.internal.profile.web.AdminUserDetailController
-import com.pawbridge.backend.user.internal.profile.web.UserProfileExceptionHandler
 import io.mockk.confirmVerified
 import io.mockk.every
 import io.mockk.justRun
 import io.mockk.mockk
 import io.mockk.verify
-import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertInstanceOf
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -38,9 +32,9 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders
 import org.springframework.web.bind.MissingPathVariableException
 import org.springframework.web.bind.support.WebDataBinderFactory
 import org.springframework.web.context.request.NativeWebRequest
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException
 import org.springframework.web.method.support.HandlerMethodArgumentResolver
 import org.springframework.web.method.support.ModelAndViewContainer
-import java.nio.charset.StandardCharsets
 
 /**
  * Locks in the Java behaviour of user path variables after the Java to Kotlin conversion.
@@ -51,8 +45,9 @@ import java.nio.charset.StandardCharsets
  * fails with [MissingPathVariableException] before the handler runs. Every path variable of the
  * controllers below must keep that behaviour.
  *
- * Standalone MockMvc with the module exception handlers and mocked services only. It does not cover the
- * servlet container, the security filter chain or error dispatch.
+ * Standalone MockMvc with mocked services only. The error body comes from the boot common advice, so this test
+ * checks which exception stopped the request; PathVariableHttpTest in boot checks the body. It does not cover
+ * the servlet container, the security filter chain or error dispatch.
  */
 class UserPathVariableRegressionTest {
     private val update: AdminUserUpdate = mockk<AdminUserUpdate>()
@@ -71,25 +66,20 @@ class UserPathVariableRegressionTest {
     fun setUp() {
         updateMvc = MockMvcBuilders
             .standaloneSetup(AdminUserUpdateController(update))
-            .setControllerAdvice(AdminUserUpdateExceptionHandler())
             .build()
         deletionMvc = MockMvcBuilders
             .standaloneSetup(AdminUserDeletionController(deletion))
-            .setControllerAdvice(AdminUserDeletionExceptionHandler())
             .build()
         favoriteMvc = MockMvcBuilders
             .standaloneSetup(FavoriteStatusController(favorites))
             .setCustomArgumentResolvers(FixedPrincipalResolver(PRINCIPAL_ID))
-            .setControllerAdvice(FavoriteStatusExceptionHandler())
             .build()
         detailMvc = MockMvcBuilders
             .standaloneSetup(AdminUserDetailController(profiles))
-            .setControllerAdvice(UserProfileExceptionHandler())
             .build()
         activityMvc = MockMvcBuilders
             .standaloneSetup(UserAnimalActivitiesController(activities))
             .setCustomArgumentResolvers(FixedPrincipalResolver(PRINCIPAL_ID))
-            .setControllerAdvice(UserAnimalActivitiesExceptionHandler())
             .build()
     }
 
@@ -290,22 +280,13 @@ class UserPathVariableRegressionTest {
 
     // helpers
 
-    /** 400 in the feature's `{code, message, data}` envelope. */
+    /** 숫자로 바꿀 수 없는 경로 값은 형식 오류로 멈춘다. 응답 본문은 boot 공통 어드바이스가 만든다. */
     private fun assertInvalidPathVariable(result: MvcResult) {
-        assertEquals(400, result.response.status)
-        assertEquals(
-            "{\"code\":400,\"message\":\"요청 경로의 식별자 형식이 올바르지 않습니다.\",\"data\":null}",
-            result.response.getContentAsString(StandardCharsets.UTF_8),
-        )
+        assertInstanceOf(MethodArgumentTypeMismatchException::class.java, result.resolvedException)
     }
 
-    /**
-     * Java original: no module handler matches, so Spring's default resolver answers 400 with an empty body
-     * and MissingPathVariableException is the resolved exception.
-     */
+    /** Java original: a blank segment stops with MissingPathVariableException before the service runs. */
     private fun assertJavaOriginalMissingPathVariable(result: MvcResult) {
-        assertEquals(400, result.response.status)
-        assertEquals("", result.response.getContentAsString(StandardCharsets.UTF_8))
         assertInstanceOf(MissingPathVariableException::class.java, result.resolvedException)
     }
 

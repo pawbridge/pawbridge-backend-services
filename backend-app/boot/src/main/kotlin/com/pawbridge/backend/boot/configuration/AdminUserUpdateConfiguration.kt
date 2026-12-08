@@ -3,10 +3,7 @@ package com.pawbridge.backend.boot.configuration
 import com.pawbridge.backend.user.internal.adminupdate.application.AdminUserUpdate
 import com.pawbridge.backend.user.internal.adminupdate.infrastructure.JdbcAdminUserUpdate
 import com.pawbridge.backend.user.internal.adminupdate.web.AdminUserUpdateController
-import com.pawbridge.backend.user.internal.adminupdate.web.AdminUserUpdateExceptionHandler
 import com.pawbridge.backend.user.internal.session.application.UserSessionRevoker
-import java.time.LocalDateTime
-import java.util.function.Supplier
 import org.springframework.beans.factory.ObjectProvider
 import org.springframework.beans.factory.annotation.Qualifier
 import org.springframework.context.annotation.Bean
@@ -14,6 +11,8 @@ import org.springframework.context.annotation.Configuration
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.jdbc.support.JdbcTransactionManager
 import org.springframework.transaction.support.TransactionTemplate
+import java.time.LocalDateTime
+import java.util.function.Supplier
 
 @Configuration(proxyBeanMethods = false)
 class AdminUserUpdateConfiguration {
@@ -33,10 +32,5 @@ class AdminUserUpdateConfiguration {
     @Bean
     fun adminUserUpdateController(members: AdminUserUpdate): AdminUserUpdateController {
         return AdminUserUpdateController(members)
-    }
-
-    @Bean
-    fun adminUserUpdateExceptionHandler(): AdminUserUpdateExceptionHandler {
-        return AdminUserUpdateExceptionHandler()
     }
 }

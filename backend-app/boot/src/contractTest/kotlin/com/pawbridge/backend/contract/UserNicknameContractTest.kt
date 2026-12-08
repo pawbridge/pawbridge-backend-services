@@ -139,7 +139,7 @@ class UserNicknameContractTest : ApiContractTestBase() {
             }
             assertThat(denied.first.status).`as`("$column same value").isEqualTo(200)
             assertThat(denied.second.status).`as`("$column new value").isEqualTo(500)
-            assertThat(denied.second.message).isEqualTo("서버 에러!")
+            assertThat(denied.second.message).isEqualTo("서버 내부 오류가 발생했습니다.")
             assertThat(denied.third.status).isEqualTo(401)
             assertThat(denied.third.message).isEqualTo("인증 토큰이 필요합니다.")
             for (secret in listOf("F13변경", "F13회복", "F13타인", "contract-$ME@fixture.invalid", accessToken(ME),

@@ -2,10 +2,10 @@ package com.pawbridge.backend
 
 import com.ninjasquad.springmockk.MockkBean
 import com.pawbridge.backend.boot.configuration.ReadSecurityConfiguration
+import com.pawbridge.backend.boot.web.CommonExceptionHandler
 import com.pawbridge.backend.user.internal.deletion.application.MemberCleanupUnavailableException
 import com.pawbridge.backend.user.internal.deletion.application.UserDeletion
 import com.pawbridge.backend.user.internal.deletion.web.AdminUserDeletionController
-import com.pawbridge.backend.user.internal.deletion.web.AdminUserDeletionExceptionHandler
 import com.pawbridge.backend.user.internal.profile.application.UserNotFoundException
 import io.mockk.confirmVerified
 import io.mockk.every
@@ -39,9 +39,9 @@ import java.util.stream.Stream
 @ContextConfiguration(
     classes = [
         AdminUserDeletionController::class,
-        AdminUserDeletionExceptionHandler::class,
         ReadSecurityConfiguration::class,
         F3TestInputs.SecurityInputs::class,
+        CommonExceptionHandler::class,
     ],
 )
 class AdminUserDeletionHttpTest {
@@ -84,6 +84,7 @@ class AdminUserDeletionHttpTest {
     fun `승인된 삭제 실패__범위 지정 어드바이스가 처리하면__내부 정보 없이 사용자 상태를 유지한다`(
         failure: RuntimeException,
         status: Int,
+        errorCode: String,
         message: String,
     ) {
         // given
@@ -98,7 +99,7 @@ class AdminUserDeletionHttpTest {
             .andExpect(header().doesNotExist("Set-Cookie"))
             .andExpect(
                 content().json(
-                    "{\"code\":" + status + ",\"message\":\"" + message + "\",\"data\":null}",
+                    "{\"code\":" + status + ",\"errorCode\":\"" + errorCode + "\",\"message\":\"" + message + "\",\"data\":null}",
                     JsonCompareMode.STRICT,
                 ),
             )
@@ -121,12 +122,13 @@ class AdminUserDeletionHttpTest {
         @JvmStatic
         fun failures(): Stream<Arguments> {
             return Stream.of(
-                Arguments.of(UserNotFoundException(), 400, "존재하지 않는 회원입니다."),
-                Arguments.of(MemberCleanupUnavailableException(), 503, "쪽지 정리가 완료되지 않았습니다. 회원 삭제를 다시 시도해 주세요."),
+                Arguments.of(UserNotFoundException(), 400, "USER_NOT_FOUND", "존재하지 않는 회원입니다."),
+                Arguments.of(MemberCleanupUnavailableException(), 503, "MEMBER_CLEANUP_UNAVAILABLE", "쪽지 정리가 완료되지 않았습니다. 회원 삭제를 다시 시도해 주세요."),
                 Arguments.of(
                     DataAccessResourceFailureException("synthetic-private-query", SQLException("synthetic-private-password")),
                     500,
-                    "서버 에러!",
+                    "INTERNAL_SERVER_ERROR",
+                    "서버 내부 오류가 발생했습니다.",
                 ),
             )
         }

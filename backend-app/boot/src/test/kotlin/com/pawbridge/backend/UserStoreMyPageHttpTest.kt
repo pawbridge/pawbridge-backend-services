@@ -2,19 +2,23 @@ package com.pawbridge.backend
 
 import com.ninjasquad.springmockk.MockkBean
 import com.pawbridge.backend.boot.configuration.ReadSecurityConfiguration
+import com.pawbridge.backend.boot.web.CommonExceptionHandler
+import com.pawbridge.backend.user.internal.profile.application.UserNotFoundException
 import com.pawbridge.backend.user.internal.storemypage.application.StoreMyPage
 import com.pawbridge.backend.user.internal.storemypage.web.StoreMyPageController
-import com.pawbridge.backend.user.internal.storemypage.web.StoreMyPageExceptionHandler
 import io.mockk.confirmVerified
 import io.mockk.every
 import io.mockk.verify
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.ValueSource
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.autoconfigure.security.servlet.UserDetailsServiceAutoConfiguration
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest
 import org.springframework.security.core.context.SecurityContextHolder
 import org.springframework.test.context.ContextConfiguration
+import org.springframework.test.json.JsonCompareMode
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.content
@@ -30,9 +34,9 @@ import java.time.LocalDateTime
 @ContextConfiguration(
     classes = [
         StoreMyPageController::class,
-        StoreMyPageExceptionHandler::class,
         ReadSecurityConfiguration::class,
         F3TestInputs.SecurityInputs::class,
+        CommonExceptionHandler::class,
     ],
 )
 class UserStoreMyPageHttpTest {
@@ -96,6 +100,29 @@ class UserStoreMyPageHttpTest {
             .andExpect(jsonPath("$.data.content[0].price").value(35000))
             .andExpect(jsonPath("$.data.content[0].options.Color").value("Red"))
             .andExpect(jsonPath("$.data.totalPages").value(1))
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = [true, false])
+    fun `회원이 없거나 원격 호출이 실패했을 때__찜 목록을 조회하면__회원 없음 400이나 원격 내용 없는 500으로 응답한다`(
+        missing: Boolean,
+    ) {
+        // given
+        every { myPage.wishlists(any(), any()) } throws
+            if (missing) UserNotFoundException() else IllegalStateException("synthetic-secret-store-body")
+
+        // when
+        val result = mvc.perform(get(ROOT + "wishlists").header("Authorization", "Bearer " + F3TestInputs.token(7, "ROLE_USER")))
+
+        // then
+        val expected = if (missing) {
+            "{\"code\":400,\"errorCode\":\"USER_NOT_FOUND\",\"message\":\"존재하지 않는 회원입니다.\",\"data\":null}"
+        } else {
+            "{\"code\":500,\"errorCode\":\"INTERNAL_SERVER_ERROR\",\"message\":\"서버 내부 오류가 발생했습니다.\",\"data\":null}"
+        }
+        result
+            .andExpect(status().`is`(if (missing) 400 else 500))
+            .andExpect(content().json(expected, JsonCompareMode.STRICT))
     }
 
     companion object {

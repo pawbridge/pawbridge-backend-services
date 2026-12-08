@@ -1,11 +1,12 @@
 package com.pawbridge.backend
 
 import com.pawbridge.backend.boot.configuration.UserNicknameConfiguration
+import com.pawbridge.backend.boot.web.CommonExceptionHandler
+import com.pawbridge.backend.common.error.BusinessExceptionTranslator
 import com.pawbridge.backend.user.internal.nickname.application.ChangeUserNickname
 import com.pawbridge.backend.user.internal.nickname.application.NicknameDuplicateException
 import com.pawbridge.backend.user.internal.nickname.application.UserNicknameStore
 import com.pawbridge.backend.user.internal.nickname.web.UserNicknameController
-import com.pawbridge.backend.user.internal.nickname.web.UserNicknameExceptionHandler
 import com.pawbridge.backend.user.internal.profile.application.UserNotFoundException
 import io.mockk.justRun
 import io.mockk.mockk
@@ -174,13 +175,14 @@ class UserNicknameTransactionTest {
     fun `저장 뒤 커밋이 실패할 때__프록시로 요청하면__성공 없이 구조화된 문자셋 정보만 분류한다`(
         failure: RuntimeException,
         expectedStatus: Int,
+        errorCode: String,
         message: String,
     ) {
         // given
         transactions.commitFailure = failure
         val assembled = context!!
         val mvc = MockMvcBuilders.standaloneSetup(assembled.getBean(UserNicknameController::class.java))
-            .setControllerAdvice(assembled.getBean(UserNicknameExceptionHandler::class.java))
+            .setControllerAdvice(CommonExceptionHandler(assembled.getBeanProvider(BusinessExceptionTranslator::class.java)))
             .setCustomArgumentResolvers(AuthenticationPrincipalArgumentResolver())
             .build()
         SecurityContextHolder.getContext().authentication = UsernamePasswordAuthenticationToken(7L, null, listOf())
@@ -197,7 +199,7 @@ class UserNicknameTransactionTest {
             .andExpect(status().`is`(expectedStatus))
             .andExpect(
                 content().json(
-                    "{\"code\":" + expectedStatus + ",\"message\":\"" + message + "\",\"data\":null}",
+                    "{\"code\":" + expectedStatus + ",\"errorCode\":\"" + errorCode + "\",\"message\":\"" + message + "\",\"data\":null}",
                     JsonCompareMode.STRICT,
                 ),
             )
@@ -312,16 +314,19 @@ class UserNicknameTransactionTest {
     }
 
     companion object {
+        private const val INTERNAL = "서버 내부 오류가 발생했습니다."
+
         @JvmStatic
         fun commitFailures(): Stream<Arguments> {
             return Stream.of(
-                Arguments.of(TransactionSystemException("synthetic-private-commit-message"), 500, "서버 에러!"),
+                Arguments.of(TransactionSystemException("synthetic-private-commit-message"), 500, "INTERNAL_SERVER_ERROR", INTERNAL),
                 Arguments.of(
                     TransactionSystemException(
                         "synthetic-private-commit-message",
                         postgres("23514", "ck_rollback_charset_users"),
                     ),
                     400,
+                    "UNSUPPORTED_CHARACTERS",
                     "일부 이모지 등 지원하지 않는 문자를 제외해 주세요.",
                 ),
                 Arguments.of(
@@ -330,7 +335,8 @@ class UserNicknameTransactionTest {
                         postgres("23505", "uk_users_nickname_folded"),
                     ),
                     500,
-                    "서버 에러!",
+                    "INTERNAL_SERVER_ERROR",
+                    INTERNAL,
                 ),
             )
         }

@@ -5,8 +5,6 @@ import com.pawbridge.backend.user.internal.profile.application.UserProfileQuery
 import com.pawbridge.backend.user.internal.storemypage.application.StoreMyPage
 import com.pawbridge.backend.user.internal.storemypage.infrastructure.ModuleStoreMyPage
 import com.pawbridge.backend.user.internal.storemypage.web.StoreMyPageController
-import com.pawbridge.backend.user.internal.storemypage.web.StoreMyPageExceptionHandler
-import javax.sql.DataSource
 import org.springframework.beans.factory.annotation.Qualifier
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty
 import org.springframework.context.annotation.Bean
@@ -16,6 +14,7 @@ import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.jdbc.support.JdbcTransactionManager
 import org.springframework.transaction.TransactionDefinition
 import org.springframework.transaction.support.TransactionTemplate
+import javax.sql.DataSource
 
 @Configuration(proxyBeanMethods = false)
 @ConditionalOnProperty(
@@ -56,10 +55,5 @@ class UserStoreMyPageConfiguration {
     @Bean
     fun storeMyPageController(myPage: StoreMyPage): StoreMyPageController {
         return StoreMyPageController(myPage)
-    }
-
-    @Bean
-    fun storeMyPageExceptionHandler(): StoreMyPageExceptionHandler {
-        return StoreMyPageExceptionHandler()
     }
 }

@@ -2,11 +2,11 @@ package com.pawbridge.backend
 
 import com.ninjasquad.springmockk.MockkBean
 import com.pawbridge.backend.boot.configuration.ReadSecurityConfiguration
+import com.pawbridge.backend.boot.web.CommonExceptionHandler
 import com.pawbridge.backend.user.internal.profile.application.UserNotFoundException
 import com.pawbridge.backend.user.internal.profile.application.UserProfile
 import com.pawbridge.backend.user.internal.profile.application.UserProfileQuery
 import com.pawbridge.backend.user.internal.profile.web.AdminUserDetailController
-import com.pawbridge.backend.user.internal.profile.web.UserProfileExceptionHandler
 import io.mockk.confirmVerified
 import io.mockk.every
 import io.mockk.verify
@@ -38,9 +38,9 @@ import java.util.stream.Stream
 @ContextConfiguration(
     classes = [
         AdminUserDetailController::class,
-        UserProfileExceptionHandler::class,
         ReadSecurityConfiguration::class,
         F3TestInputs.SecurityInputs::class,
+        CommonExceptionHandler::class,
     ],
 )
 class AdminUserDetailHttpTest {
@@ -97,6 +97,7 @@ class AdminUserDetailHttpTest {
     fun `없는 회원 또는 조회 실패__관리자가 조회하면__기존 안전한 사용자 어드바이스를 재사용한다`(
         failure: RuntimeException,
         status: Int,
+        errorCode: String,
         message: String,
     ) {
         // given
@@ -111,7 +112,7 @@ class AdminUserDetailHttpTest {
             .andExpect(header().doesNotExist("Set-Cookie"))
             .andExpect(
                 content().json(
-                    "{\"code\":" + status + ",\"message\":\"" + message + "\",\"data\":null}",
+                    "{\"code\":" + status + ",\"errorCode\":\"" + errorCode + "\",\"message\":\"" + message + "\",\"data\":null}",
                     JsonCompareMode.STRICT,
                 ),
             )
@@ -134,11 +135,12 @@ class AdminUserDetailHttpTest {
         @JvmStatic
         fun failures(): Stream<Arguments> {
             return Stream.of(
-                Arguments.of(UserNotFoundException(), 400, "존재하지 않는 회원입니다."),
+                Arguments.of(UserNotFoundException(), 400, "USER_NOT_FOUND", "존재하지 않는 회원입니다."),
                 Arguments.of(
                     DataAccessResourceFailureException("synthetic-private-query", SQLException("synthetic-private-password")),
                     500,
-                    "서버 에러!",
+                    "INTERNAL_SERVER_ERROR",
+                    "서버 내부 오류가 발생했습니다.",
                 ),
             )
         }
