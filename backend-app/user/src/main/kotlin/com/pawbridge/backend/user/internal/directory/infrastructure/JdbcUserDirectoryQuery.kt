@@ -1,5 +1,6 @@
 package com.pawbridge.backend.user.internal.directory.infrastructure
 
+import com.pawbridge.backend.user.internal.application.UserInvalidRequestException
 import com.pawbridge.backend.user.internal.directory.application.UserDirectoryQuery
 import com.pawbridge.backend.user.internal.directory.application.UserDirectoryQuery.Order
 import com.pawbridge.backend.user.internal.directory.application.UserDirectoryQuery.Request
@@ -87,7 +88,7 @@ class JdbcUserDirectoryQuery(
             var column = SORT_COLUMNS[property]
             // Deliberately limited to the existing seven-column reader grant; do not select/order secrets.
             if (column == null) {
-                throw IllegalArgumentException("Unsupported user directory sort property")
+                throw UserInvalidRequestException("지원하지 않는 정렬 기준입니다.")
             }
             if (order.ignoreCase && STRING_SORTS.contains(property)) {
                 column = "lower($column)"

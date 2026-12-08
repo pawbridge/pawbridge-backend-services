@@ -2,6 +2,7 @@ package com.pawbridge.backend
 
 import com.ninjasquad.springmockk.MockkBean
 import com.pawbridge.backend.boot.configuration.ReadSecurityConfiguration
+import com.pawbridge.backend.boot.web.CommonExceptionHandler
 import com.pawbridge.backend.community.internal.note.application.NoteFavoriteMutation
 import com.pawbridge.backend.community.internal.note.application.SetPrivateNoteFavorite
 import com.pawbridge.backend.community.internal.note.web.NoteFavoriteController
@@ -11,7 +12,6 @@ import com.pawbridge.backend.user.api.ContactMemberQuery
 import com.pawbridge.backend.user.api.ContactMemberUnavailableException
 import com.pawbridge.backend.user.internal.statistics.application.TotalUserCountQuery
 import com.pawbridge.backend.user.internal.statistics.web.TotalUserCountController
-import com.pawbridge.backend.user.internal.statistics.web.TotalUserCountExceptionHandler
 import io.jsonwebtoken.Jwts
 import io.mockk.confirmVerified
 import io.mockk.every
@@ -51,9 +51,9 @@ import java.util.stream.Stream
         NoteFavoriteExceptionHandler::class,
         SetPrivateNoteFavorite::class,
         TotalUserCountController::class,
-        TotalUserCountExceptionHandler::class,
         ReadSecurityConfiguration::class,
         F3TestInputs.SecurityInputs::class,
+        CommonExceptionHandler::class,
     ],
 )
 class NoteFavoriteHttpTest {

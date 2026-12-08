@@ -65,7 +65,7 @@ class AdminUserCountContractTest : NoteContractBase() {
         val recovered = withoutWrites { get(PATH, admin) }
 
         // then
-        assertSecurity(failed, 500, "서버 에러!")
+        assertError(failed, 500, "INTERNAL_SERVER_ERROR", "서버 내부 오류가 발생했습니다.")
         assertSecurity(stillDenied, 403, "관리자 권한이 필요합니다.")
         assertCount(recovered, total())
     }

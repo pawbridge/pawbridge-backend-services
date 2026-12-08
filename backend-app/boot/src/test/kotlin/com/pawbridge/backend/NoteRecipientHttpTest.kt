@@ -3,6 +3,7 @@ package com.pawbridge.backend
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.ninjasquad.springmockk.MockkBean
 import com.pawbridge.backend.boot.configuration.ReadSecurityConfiguration
+import com.pawbridge.backend.boot.web.CommonExceptionHandler
 import com.pawbridge.backend.community.internal.note.application.NoteBlockReader
 import com.pawbridge.backend.community.internal.note.application.ReadNoteRecipient
 import com.pawbridge.backend.community.internal.note.web.NoteRecipientController
@@ -16,7 +17,6 @@ import com.pawbridge.backend.user.api.ContactMemberQuery
 import com.pawbridge.backend.user.api.ContactMemberUnavailableException
 import com.pawbridge.backend.user.internal.favorite.application.FavoriteStatusQuery
 import com.pawbridge.backend.user.internal.favorite.web.FavoriteStatusController
-import com.pawbridge.backend.user.internal.favorite.web.FavoriteStatusExceptionHandler
 import io.mockk.confirmVerified
 import io.mockk.every
 import io.mockk.verify
@@ -58,11 +58,11 @@ import java.util.stream.Stream
         NoteRecipientExceptionHandler::class,
         ReadNoteRecipient::class,
         FavoriteStatusController::class,
-        FavoriteStatusExceptionHandler::class,
         PostReadController::class,
         PostReadExceptionHandler::class,
         ReadSecurityConfiguration::class,
         F3TestInputs.SecurityInputs::class,
+        CommonExceptionHandler::class,
     ],
 )
 class NoteRecipientHttpTest {

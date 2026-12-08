@@ -12,7 +12,6 @@ import com.pawbridge.backend.user.api.ContactMemberQuery
 import com.pawbridge.backend.user.internal.deletion.application.UserDeletion
 import com.pawbridge.backend.user.internal.deletion.infrastructure.JdbcUserDeletion
 import com.pawbridge.backend.user.internal.deletion.web.AdminUserDeletionController
-import com.pawbridge.backend.user.internal.deletion.web.AdminUserDeletionExceptionHandler
 import com.pawbridge.backend.user.internal.session.application.UserSessionRevoker
 import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.ObjectProvider
@@ -91,10 +90,5 @@ class MemberCleanupConfiguration(
     @Bean
     fun adminUserDeletionController(deletion: UserDeletion): AdminUserDeletionController {
         return AdminUserDeletionController(deletion)
-    }
-
-    @Bean
-    fun adminUserDeletionExceptionHandler(): AdminUserDeletionExceptionHandler {
-        return AdminUserDeletionExceptionHandler()
     }
 }

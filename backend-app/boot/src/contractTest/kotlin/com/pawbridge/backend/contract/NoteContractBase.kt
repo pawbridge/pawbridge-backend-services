@@ -315,6 +315,15 @@ abstract class NoteContractBase : ContractTestBase() {
         assertThat(reply.json).isEqualTo(obj("code" to status, "message" to message, "data" to null))
     }
 
+    /** boot 공통 어드바이스의 오류 응답. [assertSecurity]와 같은 헤더에 오류 코드가 더해진다. */
+    protected fun assertError(reply: Reply, status: Int, errorCode: String, message: String) {
+        assertThat(reply.status).`as`(reply.text).isEqualTo(status)
+        assertThat(reply.header("Set-Cookie")).isNull()
+        assertThat(reply.header("Cache-Control")).isEqualTo(SECURITY_CACHE_CONTROL)
+        assertThat(reply.json)
+            .isEqualTo(obj("code" to status, "errorCode" to errorCode, "message" to message, "data" to null))
+    }
+
     /** An empty 200 answer of a mutation: `no-store`, no cookie, no body. */
     protected fun assertEmptyOk(reply: Reply) {
         assertThat(reply.status).`as`(reply.text).isEqualTo(200)

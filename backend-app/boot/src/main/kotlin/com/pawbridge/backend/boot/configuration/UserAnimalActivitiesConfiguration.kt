@@ -10,7 +10,6 @@ import com.pawbridge.backend.user.internal.animalactivity.infrastructure.JdbcUse
 import com.pawbridge.backend.user.internal.animalactivity.infrastructure.ModuleUserAnimalLookup
 import com.pawbridge.backend.user.internal.animalactivity.web.FavoriteNotificationsController
 import com.pawbridge.backend.user.internal.animalactivity.web.UserAnimalActivitiesController
-import com.pawbridge.backend.user.internal.animalactivity.web.UserAnimalActivitiesExceptionHandler
 import org.springframework.beans.factory.annotation.Qualifier
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty
 import org.springframework.context.annotation.Bean
@@ -70,11 +69,6 @@ class UserAnimalActivitiesConfiguration {
     @Bean
     fun userAnimalActivitiesController(activities: UserAnimalActivities): UserAnimalActivitiesController {
         return UserAnimalActivitiesController(activities)
-    }
-
-    @Bean
-    fun userAnimalActivitiesExceptionHandler(): UserAnimalActivitiesExceptionHandler {
-        return UserAnimalActivitiesExceptionHandler()
     }
 }
 
