@@ -3,7 +3,6 @@ package com.pawbridge.backend
 import com.pawbridge.backend.animal.internal.statistics.application.AnimalStatistics
 import com.pawbridge.backend.animal.internal.statistics.web.AdminAnimalStatisticsController
 import com.pawbridge.backend.animal.internal.statistics.web.AnimalStatisticsController
-import com.pawbridge.backend.animal.internal.statistics.web.AnimalStatisticsExceptionHandler
 import com.pawbridge.backend.boot.configuration.AnimalShelterConfiguration
 import com.pawbridge.backend.boot.configuration.AnimalStatisticsConfiguration
 import io.mockk.confirmVerified
@@ -41,7 +40,6 @@ class AnimalStatisticsConfigurationTest {
                 .doesNotHaveBean(AnimalStatistics::class.java)
                 .doesNotHaveBean(AnimalStatisticsController::class.java)
                 .doesNotHaveBean(AdminAnimalStatisticsController::class.java)
-                .doesNotHaveBean(AnimalStatisticsExceptionHandler::class.java)
                 .doesNotHaveBean(DataSource::class.java)
                 .doesNotHaveBean(PlatformTransactionManager::class.java)
         }
@@ -77,7 +75,6 @@ class AnimalStatisticsConfigurationTest {
                 .hasSingleBean(AnimalStatistics::class.java)
                 .hasSingleBean(AnimalStatisticsController::class.java)
                 .hasSingleBean(AdminAnimalStatisticsController::class.java)
-                .hasSingleBean(AnimalStatisticsExceptionHandler::class.java)
             assertThat(PawBridgeApplication::class.java.getAnnotation(Import::class.java).value.map { it.java })
                 .contains(AnimalShelterConfiguration::class.java, AnimalStatisticsConfiguration::class.java)
         }

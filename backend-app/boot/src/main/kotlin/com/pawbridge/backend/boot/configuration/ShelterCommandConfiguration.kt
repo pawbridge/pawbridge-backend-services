@@ -6,7 +6,6 @@ import com.pawbridge.backend.animal.internal.command.infrastructure.search.Searc
 import com.pawbridge.backend.animal.internal.sheltercommand.application.ShelterCommands
 import com.pawbridge.backend.animal.internal.sheltercommand.infrastructure.JpaShelterCommands
 import com.pawbridge.backend.animal.internal.sheltercommand.web.ShelterCommandController
-import com.pawbridge.backend.animal.internal.sheltercommand.web.ShelterCommandExceptionHandler
 import com.pawbridge.backend.user.internal.shelter.infrastructure.JdbcAnimalShelterMembers
 import jakarta.persistence.EntityManager
 import javax.sql.DataSource
@@ -53,10 +52,5 @@ class ShelterCommandConfiguration {
     @Bean
     fun shelterCommandController(shelters: ShelterCommands): ShelterCommandController {
         return ShelterCommandController(shelters)
-    }
-
-    @Bean
-    fun shelterCommandExceptionHandler(): ShelterCommandExceptionHandler {
-        return ShelterCommandExceptionHandler()
     }
 }

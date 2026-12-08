@@ -6,4 +6,4 @@ pluginManagement {
 }
 
 rootProject.name = 'pawbridge-backend-app'
-include 'boot', 'user', 'community', 'animal', 'store', 'payment'
+include 'boot', 'common', 'user', 'community', 'animal', 'store', 'payment'

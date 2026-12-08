@@ -37,19 +37,21 @@
   },
   "DELETE /api/v1/animals/{id} | 경로 값 형식 오류" : {
     "request" : "DELETE /api/v1/animals/abc",
-    "status" : 500,
+    "status" : 400,
     "body" : {
-      "code" : 500,
-      "message" : "서버 내부 오류가 발생했습니다.",
+      "code" : 400,
+      "errorCode" : "BAD_REQUEST",
+      "message" : "요청 값 'id'의 형식이 올바르지 않습니다.",
       "data" : null
     }
   },
   "DELETE /api/v1/animals/{id} | 기본" : {
     "request" : "DELETE /api/v1/animals/999999999",
-    "status" : 500,
+    "status" : 404,
     "body" : {
-      "code" : 500,
-      "message" : "서버 내부 오류가 발생했습니다.",
+      "code" : 404,
+      "errorCode" : "ANIMAL_NOT_FOUND",
+      "message" : "동물을 찾을 수 없습니다",
       "data" : null
     }
   },
@@ -275,19 +277,21 @@
   },
   "DELETE /api/v1/shelters/{id} | 경로 값 형식 오류" : {
     "request" : "DELETE /api/v1/shelters/abc",
-    "status" : 500,
+    "status" : 400,
     "body" : {
-      "code" : 500,
-      "message" : "서버 내부 오류가 발생했습니다.",
+      "code" : 400,
+      "errorCode" : "BAD_REQUEST",
+      "message" : "요청 값 'id'의 형식이 올바르지 않습니다.",
       "data" : null
     }
   },
   "DELETE /api/v1/shelters/{id} | 기본" : {
     "request" : "DELETE /api/v1/shelters/999999999",
-    "status" : 500,
+    "status" : 404,
     "body" : {
-      "code" : 500,
-      "message" : "서버 내부 오류가 발생했습니다.",
+      "code" : 404,
+      "errorCode" : "SHELTER_NOT_FOUND",
+      "message" : "보호소를 찾을 수 없습니다",
       "data" : null
     }
   },
@@ -414,6 +418,7 @@
     "status" : 400,
     "body" : {
       "code" : 400,
+      "errorCode" : "BAD_REQUEST",
       "message" : "필수 요청 파라미터 'startDate'(이)가 누락되었습니다.",
       "data" : null
     }
@@ -428,6 +433,7 @@
     "status" : 400,
     "body" : {
       "code" : 400,
+      "errorCode" : "BAD_REQUEST",
       "message" : "필수 요청 파라미터 'startDate'(이)가 누락되었습니다.",
       "data" : null
     }
@@ -579,7 +585,8 @@
     "status" : 400,
     "body" : {
       "code" : 400,
-      "message" : "검색 조건 값이 올바르지 않습니다: species, gender, neuterStatus, status, minAge, maxAge, shelterId, intakeFrom, intakeTo, ageGroup, noticeEndWithinDays",
+      "errorCode" : "BAD_REQUEST",
+      "message" : "요청 값이 올바르지 않습니다: ageGroup, gender, intakeFrom, intakeTo, maxAge, minAge, neuterStatus, noticeEndWithinDays, shelterId, species, status",
       "data" : null
     }
   },
@@ -588,6 +595,7 @@
     "status" : 404,
     "body" : {
       "code" : 404,
+      "errorCode" : "ANIMAL_NOT_FOUND",
       "message" : "동물을 찾을 수 없습니다",
       "data" : null
     }
@@ -602,10 +610,11 @@
   },
   "GET /api/v1/animals/stats/regional | 쿼리 값 형식 오류" : {
     "request" : "GET /api/v1/animals/stats/regional?endDate=abc&startDate=abc",
-    "status" : 500,
+    "status" : 400,
     "body" : {
-      "code" : 500,
-      "message" : "서버 내부 오류가 발생했습니다.",
+      "code" : 400,
+      "errorCode" : "BAD_REQUEST",
+      "message" : "요청 값 'startDate'의 형식이 올바르지 않습니다.",
       "data" : null
     }
   },
@@ -615,10 +624,11 @@
   },
   "GET /api/v1/animals/stats/status | 쿼리 값 형식 오류" : {
     "request" : "GET /api/v1/animals/stats/status?endDate=abc&startDate=abc",
-    "status" : 500,
+    "status" : 400,
     "body" : {
-      "code" : 500,
-      "message" : "서버 내부 오류가 발생했습니다.",
+      "code" : 400,
+      "errorCode" : "BAD_REQUEST",
+      "message" : "요청 값 'startDate'의 형식이 올바르지 않습니다.",
       "data" : null
     }
   },
@@ -640,6 +650,7 @@
     "status" : 404,
     "body" : {
       "code" : 404,
+      "errorCode" : "ANIMAL_NOT_FOUND",
       "message" : "동물을 찾을 수 없습니다",
       "data" : null
     }
@@ -658,6 +669,7 @@
     "status" : 404,
     "body" : {
       "code" : 404,
+      "errorCode" : "ANIMAL_NOT_FOUND",
       "message" : "동물을 찾을 수 없습니다",
       "data" : null
     }
@@ -1061,6 +1073,7 @@
     "status" : 404,
     "body" : {
       "code" : 404,
+      "errorCode" : "SHELTER_NOT_FOUND",
       "message" : "보호소를 찾을 수 없습니다",
       "data" : null
     }
@@ -1092,6 +1105,7 @@
     "status" : 404,
     "body" : {
       "code" : 404,
+      "errorCode" : "SHELTER_NOT_FOUND",
       "message" : "보호소를 찾을 수 없습니다",
       "data" : null
     }
@@ -1110,6 +1124,7 @@
     "status" : 400,
     "body" : {
       "code" : 400,
+      "errorCode" : "BAD_REQUEST",
       "message" : "필수 요청 파라미터 'from'(이)가 누락되었습니다.",
       "data" : null
     }
@@ -1233,10 +1248,11 @@
   },
   "PATCH /api/v1/animals/{id}/description | 경로 값 형식 오류" : {
     "request" : "PATCH /api/v1/animals/abc/description",
-    "status" : 500,
+    "status" : 400,
     "body" : {
-      "code" : 500,
-      "message" : "서버 내부 오류가 발생했습니다.",
+      "code" : 400,
+      "errorCode" : "BAD_REQUEST",
+      "message" : "요청 값 'id'의 형식이 올바르지 않습니다.",
       "data" : null
     }
   },
@@ -1245,7 +1261,8 @@
     "status" : 400,
     "body" : {
       "code" : 400,
-      "message" : "잘못된 요청 형식입니다.",
+      "errorCode" : "BAD_REQUEST",
+      "message" : "요청 본문 형식이 올바르지 않습니다.",
       "data" : null
     }
   },
@@ -1254,16 +1271,18 @@
     "status" : 400,
     "body" : {
       "code" : 400,
-      "message" : "잘못된 요청 형식입니다.",
+      "errorCode" : "BAD_REQUEST",
+      "message" : "요청 본문 형식이 올바르지 않습니다.",
       "data" : null
     }
   },
   "PATCH /api/v1/animals/{id}/status | 경로 값 형식 오류" : {
     "request" : "PATCH /api/v1/animals/abc/status",
-    "status" : 500,
+    "status" : 400,
     "body" : {
-      "code" : 500,
-      "message" : "서버 내부 오류가 발생했습니다.",
+      "code" : 400,
+      "errorCode" : "BAD_REQUEST",
+      "message" : "요청 값 'id'의 형식이 올바르지 않습니다.",
       "data" : null
     }
   },
@@ -1272,7 +1291,8 @@
     "status" : 400,
     "body" : {
       "code" : 400,
-      "message" : "잘못된 요청 형식입니다.",
+      "errorCode" : "BAD_REQUEST",
+      "message" : "요청 본문 형식이 올바르지 않습니다.",
       "data" : null
     }
   },
@@ -1281,7 +1301,8 @@
     "status" : 400,
     "body" : {
       "code" : 400,
-      "message" : "잘못된 요청 형식입니다.",
+      "errorCode" : "BAD_REQUEST",
+      "message" : "요청 본문 형식이 올바르지 않습니다.",
       "data" : null
     }
   },
@@ -1465,7 +1486,8 @@
     "status" : 400,
     "body" : {
       "code" : 400,
-      "message" : "잘못된 요청 형식입니다.",
+      "errorCode" : "BAD_REQUEST",
+      "message" : "요청 본문 형식이 올바르지 않습니다.",
       "data" : null
     }
   },
@@ -1474,7 +1496,8 @@
     "status" : 400,
     "body" : {
       "code" : 400,
-      "message" : "잘못된 요청 형식입니다.",
+      "errorCode" : "BAD_REQUEST",
+      "message" : "요청 본문 형식이 올바르지 않습니다.",
       "data" : null
     }
   },
@@ -1512,10 +1535,11 @@
   },
   "POST /api/v1/animals/{animalId}/chat/messages | 경로 값 형식 오류" : {
     "request" : "POST /api/v1/animals/abc/chat/messages",
-    "status" : 500,
+    "status" : 400,
     "body" : {
-      "code" : 500,
-      "message" : "서버 내부 오류가 발생했습니다.",
+      "code" : 400,
+      "errorCode" : "BAD_REQUEST",
+      "message" : "요청 값 'animalId'의 형식이 올바르지 않습니다.",
       "data" : null
     }
   },
@@ -1524,6 +1548,7 @@
     "status" : 400,
     "body" : {
       "code" : 400,
+      "errorCode" : "BAD_REQUEST",
       "message" : "요청 본문 형식이 올바르지 않습니다.",
       "data" : null
     }
@@ -1533,6 +1558,7 @@
     "status" : 400,
     "body" : {
       "code" : 400,
+      "errorCode" : "BAD_REQUEST",
       "message" : "요청 본문 형식이 올바르지 않습니다.",
       "data" : null
     }
@@ -1578,6 +1604,7 @@
     "status" : 400,
     "body" : {
       "code" : 400,
+      "errorCode" : "BAD_REQUEST",
       "message" : "요청 본문 형식이 올바르지 않습니다.",
       "data" : null
     }
@@ -1587,6 +1614,7 @@
     "status" : 400,
     "body" : {
       "code" : 400,
+      "errorCode" : "BAD_REQUEST",
       "message" : "요청 본문 형식이 올바르지 않습니다.",
       "data" : null
     }
@@ -1770,40 +1798,40 @@
     "request" : "POST /api/v1/payments/confirm",
     "status" : 400,
     "body" : {
-      "timestamp" : "<가변>",
-      "status" : 400,
-      "error" : "Bad Request",
-      "path" : "/api/v1/payments/confirm"
+      "code" : 400,
+      "errorCode" : "BAD_REQUEST",
+      "message" : "요청 본문 형식이 올바르지 않습니다.",
+      "data" : null
     }
   },
   "POST /api/v1/payments/confirm | 본문 깨짐" : {
     "request" : "POST /api/v1/payments/confirm body={",
     "status" : 400,
     "body" : {
-      "timestamp" : "<가변>",
-      "status" : 400,
-      "error" : "Bad Request",
-      "path" : "/api/v1/payments/confirm"
+      "code" : 400,
+      "errorCode" : "BAD_REQUEST",
+      "message" : "요청 본문 형식이 올바르지 않습니다.",
+      "data" : null
     }
   },
   "POST /api/v1/posts | 기본" : {
     "request" : "POST /api/v1/posts",
     "status" : 415,
     "body" : {
-      "timestamp" : "<가변>",
-      "status" : 415,
-      "error" : "Unsupported Media Type",
-      "path" : "/api/v1/posts"
+      "code" : 415,
+      "errorCode" : "UNSUPPORTED_MEDIA_TYPE",
+      "message" : "지원하지 않는 요청 형식입니다.",
+      "data" : null
     }
   },
   "POST /api/v1/posts | 쿼리 값 형식 오류" : {
     "request" : "POST /api/v1/posts?boardType=abc",
     "status" : 415,
     "body" : {
-      "timestamp" : "<가변>",
-      "status" : 415,
-      "error" : "Unsupported Media Type",
-      "path" : "/api/v1/posts"
+      "code" : 415,
+      "errorCode" : "UNSUPPORTED_MEDIA_TYPE",
+      "message" : "지원하지 않는 요청 형식입니다.",
+      "data" : null
     }
   },
   "POST /api/v1/products | 기본" : {
@@ -1828,10 +1856,10 @@
     "request" : "POST /api/v1/reports",
     "status" : 415,
     "body" : {
-      "timestamp" : "<가변>",
-      "status" : 415,
-      "error" : "Unsupported Media Type",
-      "path" : "/api/v1/reports"
+      "code" : 415,
+      "errorCode" : "UNSUPPORTED_MEDIA_TYPE",
+      "message" : "지원하지 않는 요청 형식입니다.",
+      "data" : null
     }
   },
   "POST /api/v1/shelters | 기본" : {
@@ -1839,7 +1867,8 @@
     "status" : 400,
     "body" : {
       "code" : 400,
-      "message" : "잘못된 요청 형식입니다.",
+      "errorCode" : "BAD_REQUEST",
+      "message" : "요청 본문 형식이 올바르지 않습니다.",
       "data" : null
     }
   },
@@ -1848,7 +1877,8 @@
     "status" : 400,
     "body" : {
       "code" : 400,
-      "message" : "잘못된 요청 형식입니다.",
+      "errorCode" : "BAD_REQUEST",
+      "message" : "요청 본문 형식이 올바르지 않습니다.",
       "data" : null
     }
   },
@@ -1892,20 +1922,20 @@
     "request" : "PUT /api/v1/admin/posts/abc",
     "status" : 415,
     "body" : {
-      "timestamp" : "<가변>",
-      "status" : 415,
-      "error" : "Unsupported Media Type",
-      "path" : "/api/v1/admin/posts/abc"
+      "code" : 415,
+      "errorCode" : "UNSUPPORTED_MEDIA_TYPE",
+      "message" : "지원하지 않는 요청 형식입니다.",
+      "data" : null
     }
   },
   "PUT /api/v1/admin/posts/{postId} | 기본" : {
     "request" : "PUT /api/v1/admin/posts/999999999",
     "status" : 415,
     "body" : {
-      "timestamp" : "<가변>",
-      "status" : 415,
-      "error" : "Unsupported Media Type",
-      "path" : "/api/v1/admin/posts/999999999"
+      "code" : 415,
+      "errorCode" : "UNSUPPORTED_MEDIA_TYPE",
+      "message" : "지원하지 않는 요청 형식입니다.",
+      "data" : null
     }
   },
   "PUT /api/v1/admin/users/{userId} | 경로 값 형식 오류" : {
@@ -2009,10 +2039,11 @@
   },
   "PUT /api/v1/animals/{id} | 경로 값 형식 오류" : {
     "request" : "PUT /api/v1/animals/abc",
-    "status" : 500,
+    "status" : 400,
     "body" : {
-      "code" : 500,
-      "message" : "서버 내부 오류가 발생했습니다.",
+      "code" : 400,
+      "errorCode" : "BAD_REQUEST",
+      "message" : "요청 값 'id'의 형식이 올바르지 않습니다.",
       "data" : null
     }
   },
@@ -2021,7 +2052,8 @@
     "status" : 400,
     "body" : {
       "code" : 400,
-      "message" : "잘못된 요청 형식입니다.",
+      "errorCode" : "BAD_REQUEST",
+      "message" : "요청 본문 형식이 올바르지 않습니다.",
       "data" : null
     }
   },
@@ -2030,7 +2062,8 @@
     "status" : 400,
     "body" : {
       "code" : 400,
-      "message" : "잘못된 요청 형식입니다.",
+      "errorCode" : "BAD_REQUEST",
+      "message" : "요청 본문 형식이 올바르지 않습니다.",
       "data" : null
     }
   },
@@ -2234,48 +2267,49 @@
     "request" : "PUT /api/v1/posts/abc",
     "status" : 415,
     "body" : {
-      "timestamp" : "<가변>",
-      "status" : 415,
-      "error" : "Unsupported Media Type",
-      "path" : "/api/v1/posts/abc"
+      "code" : 415,
+      "errorCode" : "UNSUPPORTED_MEDIA_TYPE",
+      "message" : "지원하지 않는 요청 형식입니다.",
+      "data" : null
     }
   },
   "PUT /api/v1/posts/{postId} | 기본" : {
     "request" : "PUT /api/v1/posts/999999999",
     "status" : 415,
     "body" : {
-      "timestamp" : "<가변>",
-      "status" : 415,
-      "error" : "Unsupported Media Type",
-      "path" : "/api/v1/posts/999999999"
+      "code" : 415,
+      "errorCode" : "UNSUPPORTED_MEDIA_TYPE",
+      "message" : "지원하지 않는 요청 형식입니다.",
+      "data" : null
     }
   },
   "PUT /api/v1/reports/{reportId} | 경로 값 형식 오류" : {
     "request" : "PUT /api/v1/reports/abc",
     "status" : 415,
     "body" : {
-      "timestamp" : "<가변>",
-      "status" : 415,
-      "error" : "Unsupported Media Type",
-      "path" : "/api/v1/reports/abc"
+      "code" : 415,
+      "errorCode" : "UNSUPPORTED_MEDIA_TYPE",
+      "message" : "지원하지 않는 요청 형식입니다.",
+      "data" : null
     }
   },
   "PUT /api/v1/reports/{reportId} | 기본" : {
     "request" : "PUT /api/v1/reports/999999999",
     "status" : 415,
     "body" : {
-      "timestamp" : "<가변>",
-      "status" : 415,
-      "error" : "Unsupported Media Type",
-      "path" : "/api/v1/reports/999999999"
+      "code" : 415,
+      "errorCode" : "UNSUPPORTED_MEDIA_TYPE",
+      "message" : "지원하지 않는 요청 형식입니다.",
+      "data" : null
     }
   },
   "PUT /api/v1/shelters/{id} | 경로 값 형식 오류" : {
     "request" : "PUT /api/v1/shelters/abc",
-    "status" : 500,
+    "status" : 400,
     "body" : {
-      "code" : 500,
-      "message" : "서버 내부 오류가 발생했습니다.",
+      "code" : 400,
+      "errorCode" : "BAD_REQUEST",
+      "message" : "요청 값 'id'의 형식이 올바르지 않습니다.",
       "data" : null
     }
   },
@@ -2284,7 +2318,8 @@
     "status" : 400,
     "body" : {
       "code" : 400,
-      "message" : "잘못된 요청 형식입니다.",
+      "errorCode" : "BAD_REQUEST",
+      "message" : "요청 본문 형식이 올바르지 않습니다.",
       "data" : null
     }
   },
@@ -2293,7 +2328,8 @@
     "status" : 400,
     "body" : {
       "code" : 400,
-      "message" : "잘못된 요청 형식입니다.",
+      "errorCode" : "BAD_REQUEST",
+      "message" : "요청 본문 형식이 올바르지 않습니다.",
       "data" : null
     }
   },

@@ -1,6 +1,7 @@
 package com.pawbridge.backend.contract
 
 import com.fasterxml.jackson.databind.JsonNode
+import com.pawbridge.backend.boot.web.CommonExceptionHandler
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.fasterxml.jackson.databind.SerializationFeature
 import com.fasterxml.jackson.databind.node.JsonNodeFactory
@@ -23,7 +24,10 @@ import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.RequestPart
 import org.springframework.web.method.HandlerMethod
 import org.springframework.web.multipart.MultipartFile
+import org.springframework.web.servlet.HandlerExceptionResolver
+import org.springframework.web.servlet.handler.HandlerExceptionResolverComposite
 import org.springframework.web.servlet.mvc.method.RequestMappingInfo
+import org.springframework.web.servlet.mvc.method.annotation.ExceptionHandlerExceptionResolver
 import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping
 
 /**
@@ -48,6 +52,25 @@ class ErrorResponseContractTest : AllRoutesContractTestBase() {
     @Autowired
     @Qualifier("requestMappingHandlerMapping")
     private lateinit var mapping: RequestMappingHandlerMapping
+
+    @Autowired
+    @Qualifier("handlerExceptionResolver")
+    private lateinit var resolvers: HandlerExceptionResolver
+
+    @Test
+    fun `운영 앱 구성일 때__어드바이스 순서를 보면__모든 예외를 받는 공통 어드바이스가 맨 뒤다`() {
+        // given: 순서를 지정하지 않은 모듈 어드바이스와 공통 어드바이스는 순서 값이 같아 등록 순서로 갈린다.
+        val resolver = (resolvers as HandlerExceptionResolverComposite).exceptionResolvers
+            .filterIsInstance<ExceptionHandlerExceptionResolver>()
+            .single()
+
+        // when: Spring이 예외를 처리할 때 어드바이스를 보는 순서
+        val advices = resolver.exceptionHandlerAdviceCache.keys.map { it.beanType }
+
+        // then
+        assertThat(advices.last()).isEqualTo(CommonExceptionHandler::class.java)
+        assertThat(advices.count { it == CommonExceptionHandler::class.java }).isEqualTo(1)
+    }
 
     @Test
     fun `등록된 모든 API에 오류 요청을 보내면__상태 코드와 본문이 기록 파일과 같다`() {

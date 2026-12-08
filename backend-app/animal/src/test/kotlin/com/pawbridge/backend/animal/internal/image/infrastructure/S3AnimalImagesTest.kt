@@ -1,5 +1,6 @@
 package com.pawbridge.backend.animal.internal.image.infrastructure
 
+import com.pawbridge.backend.animal.internal.application.AnimalInvalidRequestException
 import io.mockk.confirmVerified
 import io.mockk.every
 import io.mockk.mockk
@@ -87,13 +88,13 @@ class S3AnimalImagesTest {
         val tooLarge = assertThatThrownBy { subject.uploadImage(oversized) }
 
         // then
-        missing.isInstanceOf(IllegalArgumentException::class.java)
+        missing.isInstanceOf(AnimalInvalidRequestException::class.java)
             .hasMessage("파일이 비어있습니다.")
-        empty.isInstanceOf(IllegalArgumentException::class.java)
+        empty.isInstanceOf(AnimalInvalidRequestException::class.java)
             .hasMessage("파일이 비어있습니다.")
-        disallowed.isInstanceOf(IllegalArgumentException::class.java)
+        disallowed.isInstanceOf(AnimalInvalidRequestException::class.java)
             .hasMessageStartingWith("허용되지 않는 파일 형식입니다. 허용: ")
-        tooLarge.isInstanceOf(IllegalArgumentException::class.java)
+        tooLarge.isInstanceOf(AnimalInvalidRequestException::class.java)
             .hasMessage("파일 크기는 10MB를 초과할 수 없습니다.")
         confirmVerified(client)
     }

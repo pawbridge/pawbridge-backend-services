@@ -2,6 +2,7 @@ package com.pawbridge.backend.animal.internal.command.infrastructure.service
 
 import com.pawbridge.backend.animal.api.AnimalCommandActors
 import com.pawbridge.backend.animal.api.AnimalCommandActors.Actor
+import com.pawbridge.backend.animal.internal.application.AnimalInvalidRequestException
 import com.pawbridge.backend.animal.internal.command.infrastructure.dto.request.CreateAnimalRequest
 import com.pawbridge.backend.animal.internal.command.infrastructure.dto.request.UpdateAnimalDescriptionRequest
 import com.pawbridge.backend.animal.internal.command.infrastructure.dto.request.UpdateAnimalRequest
@@ -13,7 +14,8 @@ import com.pawbridge.backend.animal.internal.command.infrastructure.mapper.Anima
 import com.pawbridge.backend.animal.internal.command.infrastructure.repository.AnimalRepository
 import com.pawbridge.backend.animal.internal.command.infrastructure.repository.ShelterRepository
 import com.pawbridge.backend.animal.internal.command.infrastructure.search.SearchDocumentWriter
-import jakarta.persistence.EntityNotFoundException
+import com.pawbridge.backend.animal.internal.discovery.application.AnimalNotFoundException
+import com.pawbridge.backend.animal.internal.shelter.application.ShelterNotFoundException
 import org.slf4j.LoggerFactory
 import org.springframework.orm.jpa.JpaTransactionManager
 import org.springframework.transaction.TransactionDefinition
@@ -107,7 +109,7 @@ class AnimalCommandService(
     private fun ownedAnimal(verifiedUserId: Long?, id: Long?): Animal {
         val actor = currentActor(verifiedUserId)
         val animal = animalRepository.findByIdForUpdate(id)
-            .orElseThrow { EntityNotFoundException("Animal not found: $id") }
+            .orElseThrow { AnimalNotFoundException() }
         requireShelter(actor, animal.shelter?.careRegNo)
         return animal
     }
@@ -125,7 +127,7 @@ class AnimalCommandService(
     private fun create(request: CreateAnimalRequest): AnimalDetailResponse {
         // Shelter 조회 (careRegNo로)
         val shelter = shelterRepository.findByCareRegNo(request.careRegNo)
-            .orElseThrow { EntityNotFoundException("Shelter not found: " + request.careRegNo) }
+            .orElseThrow { ShelterNotFoundException() }
 
         // apiSource 기본값 처리 (미입력 시 MANUAL)
         if (request.apiSource == null) {
@@ -133,7 +135,7 @@ class AnimalCommandService(
         }
 
         if (request.apiSource != ApiSource.MANUAL && hasNoNoticeNumber(request)) {
-            throw IllegalArgumentException("수동 등록 외 데이터는 공고번호가 필요합니다.")
+            throw AnimalInvalidRequestException("수동 등록 외 데이터는 공고번호가 필요합니다.")
         }
 
         // 수동 등록 시 공고번호 자동 생성
@@ -239,7 +241,7 @@ class AnimalCommandService(
                 url in storedPhotos &&
                 animalRepository.countPhotoReferences(url) == 0L
             if (!attachable) {
-                throw IllegalArgumentException("등록할 수 없는 사진 주소입니다. 사진을 다시 올려 주세요.")
+                throw AnimalInvalidRequestException("등록할 수 없는 사진 주소입니다. 사진을 다시 올려 주세요.")
             }
         }
     }

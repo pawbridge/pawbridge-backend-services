@@ -1,5 +1,6 @@
 package com.pawbridge.backend.animal.internal.statistics.infrastructure
 
+import com.pawbridge.backend.animal.internal.application.AnimalInvalidRequestException
 import com.pawbridge.backend.animal.internal.statistics.application.AnimalStatistics
 import com.pawbridge.backend.animal.internal.statistics.application.AnimalStatistics.DailyCount
 import com.pawbridge.backend.animal.internal.statistics.application.AnimalStatistics.IntakeTrend
@@ -132,7 +133,7 @@ class JdbcAnimalStatistics : AnimalStatistics {
                 endDate.isAfter(LocalDate.now(clock)) ||
                 ChronoUnit.DAYS.between(startDate, endDate) >= 366
             ) {
-                throw IllegalArgumentException("오늘까지 최대 366일의 올바른 조회 기간이 필요합니다.")
+                throw AnimalInvalidRequestException("오늘까지 최대 366일의 올바른 조회 기간이 필요합니다.")
             }
             val previousDate = startDate.minusDays(1)
             val rows = daily("a.happen_date", previousDate, endDate)

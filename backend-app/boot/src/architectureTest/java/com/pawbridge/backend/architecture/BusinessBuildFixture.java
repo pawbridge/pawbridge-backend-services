@@ -25,7 +25,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 abstract class BusinessBuildFixture {
-    static final List<String> MODULES = List.of("boot", "user", "community", "animal", "store", "payment");
+    static final List<String> MODULES = List.of("boot", "common", "user", "community", "animal", "store", "payment");
 
     @TempDir
     static Path testKitDirectory;
@@ -40,7 +40,7 @@ abstract class BusinessBuildFixture {
         fixture = Files.createDirectory(temporaryDirectory.resolve("backend-app"));
         write("settings.gradle", """
                 rootProject.name = 'pawbridge-backend-app'
-                include 'boot', 'user', 'community', 'animal', 'store', 'payment'
+                include 'boot', 'common', 'user', 'community', 'animal', 'store', 'payment'
                 """);
         write("gradle.properties", """
                 org.gradle.jvmargs=-Xmx192m -Dfile.encoding=UTF-8
@@ -77,6 +77,7 @@ abstract class BusinessBuildFixture {
                     implementation project(':animal')
                     implementation project(':store')
                     implementation project(':payment')
+                    implementation project(':common')
                 }
                 """);
 
@@ -87,12 +88,17 @@ abstract class BusinessBuildFixture {
         Files.copy(guard, fixture.resolve("gradle/architecture.gradle"));
         // Apply the actual business module scripts and production guard entry. The
         // boot fixture is a plain Java consumer so it cannot recursively run TestKit.
-        for (String module : List.of("user", "community", "animal", "store", "payment")) {
+        for (String module : List.of("common", "user", "community", "animal", "store", "payment")) {
             Files.createDirectories(fixture.resolve(module));
             Files.copy(productionBuild.resolve(module + "/build.gradle"),
                     fixture.resolve(module + "/build.gradle"));
         }
 
+        javaSource("common", "error.FixtureFailure", """
+                public abstract class FixtureFailure extends RuntimeException {
+                    protected FixtureFailure(String message) { super(message); }
+                }
+                """);
         javaSource("user", "api.UserLookup", """
                 public interface UserLookup { String displayName(String userId); }
                 """);
@@ -268,7 +274,7 @@ abstract class BusinessBuildFixture {
                         return false;
                     }
                     String detail = line.substring(start + violationPrefix.length());
-                    if (rule.equals("BUSINESS_PACKAGE")) {
+                    if (rule.equals("BUSINESS_PACKAGE") || rule.equals("COMMON_ERROR_ONLY")) {
                         return detail.contains(offendingType);
                     }
                     int target = detail.indexOf(" -> ");

@@ -6,11 +6,11 @@ import com.pawbridge.backend.animal.internal.command.infrastructure.entity.Anima
 import com.pawbridge.backend.animal.internal.command.infrastructure.entity.BaseTimeEntity
 import com.pawbridge.backend.animal.internal.command.infrastructure.entity.ShelterPublicInformation
 import com.pawbridge.backend.animal.internal.command.infrastructure.entity.Shelter
+import com.pawbridge.backend.animal.internal.command.infrastructure.persistence.RollbackCharsetTranslator
 import com.pawbridge.backend.animal.internal.command.infrastructure.repository.AnimalRepository
 import com.pawbridge.backend.animal.internal.command.infrastructure.repository.ShelterRepository
 import com.pawbridge.backend.animal.internal.command.infrastructure.service.AnimalCommandService
 import com.pawbridge.backend.animal.internal.command.web.AnimalCommandController
-import com.pawbridge.backend.animal.internal.command.web.AnimalCommandExceptionHandler
 import com.pawbridge.backend.animal.internal.discovery.application.AnimalDiscovery
 import com.pawbridge.backend.animal.internal.discovery.infrastructure.KoreanSearchAnalyzer
 import com.pawbridge.backend.animal.internal.discovery.web.AnimalDiscoveryController
@@ -60,7 +60,7 @@ class AnimalCommandConfigurationTest {
                 .doesNotHaveBean(AnimalCommandService::class.java)
                 .doesNotHaveBean(AnimalCommandActors::class.java)
                 .doesNotHaveBean(AnimalCommandController::class.java)
-                .doesNotHaveBean(AnimalCommandExceptionHandler::class.java)
+                .doesNotHaveBean(RollbackCharsetTranslator::class.java)
                 .doesNotHaveBean(KoreanSearchAnalyzer::class.java)
                 .doesNotHaveBean("jpaAuditingHandler")
         }
@@ -120,7 +120,7 @@ class AnimalCommandConfigurationTest {
             owned.set(context.getBean(KoreanSearchAnalyzer::class.java))
             assertThat(context)
                 .hasSingleBean(AnimalCommandController::class.java)
-                .hasSingleBean(AnimalCommandExceptionHandler::class.java)
+                .hasSingleBean(RollbackCharsetTranslator::class.java)
                 .doesNotHaveBean(AnimalDiscovery::class.java)
                 .doesNotHaveBean(AnimalDiscoveryController::class.java)
                 .doesNotHaveBean(AnimalRecommendations::class.java)
