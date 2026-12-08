@@ -1,6 +1,9 @@
-package com.pawbridge.backend.user.internal.nickname.web
+package com.pawbridge.backend.user.internal.infrastructure
 
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.MethodSource
@@ -12,11 +15,11 @@ import java.sql.BatchUpdateException
 import java.sql.SQLException
 import java.util.stream.Stream
 
-class UserNicknameExceptionHandlerTest {
-    private val handler = UserNicknameExceptionHandler()
+class UserRollbackCharsetTranslatorTest {
+    private val translator = UserRollbackCharsetTranslator()
 
     @Test
-    fun `구조화된 사용자 문자셋 실패가 커밋에서 감싸졌을 때__처리하면__고정된 문자셋 400 응답을 돌려준다`() {
+    fun `커밋 실패에 회원 문자셋 제약 위반이 감싸였을 때__변환하면__지원하지 않는 문자 400 업무 오류가 된다`() {
         // given
         val failure = TransactionSystemException(
             "synthetic private commit text",
@@ -24,46 +27,43 @@ class UserNicknameExceptionHandlerTest {
         )
 
         // when
-        val response = handler.serverError(failure)
+        val translated = translator.translate(failure)
 
         // then
-        assertEquals(400, response.statusCode.value())
-        assertEquals(
-            UserNicknameController.Response<Void>(400, "일부 이모지 등 지원하지 않는 문자를 제외해 주세요.", null),
-            response.body,
-        )
+        assertNotNull(translated)
+        assertEquals(400, translated!!.status)
+        assertEquals("UNSUPPORTED_CHARACTERS", translated.errorCode)
+        assertEquals("일부 이모지 등 지원하지 않는 문자를 제외해 주세요.", translated.message)
+        assertSame(failure, translated.cause)
     }
 
     @Test
-    fun `사용자 문자셋 메타데이터가 JDBC 다음 예외에 있을 때__처리하면__중첩된 배치 메타데이터를 인식한다`() {
+    fun `제약 정보가 JDBC 다음 예외에 있을 때__변환하면__배치 안의 위반도 알아본다`() {
         // given
         val batch = BatchUpdateException("synthetic private batch text", "23514", IntArray(0))
         batch.nextException = error("23514", "pawbridge_user", "ck_rollback_charset_users")
 
         // when
-        val response = handler.serverError(DataIntegrityViolationException("synthetic private SQL", batch))
+        val translated = translator.translate(DataIntegrityViolationException("synthetic private SQL", batch))
 
         // then
-        assertEquals(400, response.statusCode.value())
+        assertEquals("UNSUPPORTED_CHARACTERS", translated?.errorCode)
     }
 
     @ParameterizedTest
-    @MethodSource("nonCharsetFailures")
-    fun `문자셋이 아닌 다른 데이터베이스 실패나 구조 없는 실패일 때__처리하면__안전한 서버 오류를 유지한다`(
-        failure: RuntimeException,
-    ) {
+    @MethodSource("otherFailures")
+    fun `다른 상태나 다른 스키마나 다른 제약이나 구조 없는 실패일 때__변환하면__바꾸지 않는다`(failure: RuntimeException) {
         // given
         // when
-        val response = handler.serverError(failure)
+        val translated = translator.translate(failure)
 
         // then
-        assertEquals(500, response.statusCode.value())
-        assertEquals(UserNicknameController.Response<Void>(500, "서버 에러!", null), response.body)
+        assertNull(translated)
     }
 
     companion object {
         @JvmStatic
-        fun nonCharsetFailures(): Stream<RuntimeException> = Stream.of(
+        fun otherFailures(): Stream<RuntimeException> = Stream.of(
             DataIntegrityViolationException("synthetic", error("23505", "pawbridge_user", "ck_rollback_charset_users")),
             DataIntegrityViolationException("synthetic", error("23514", "pawbridge_community", "ck_rollback_charset_users")),
             DataIntegrityViolationException("synthetic", error("23514", "pawbridge_user", "business_constraint")),

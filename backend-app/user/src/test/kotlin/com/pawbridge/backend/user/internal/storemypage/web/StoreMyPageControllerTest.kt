@@ -2,21 +2,17 @@ package com.pawbridge.backend.user.internal.storemypage.web
 
 import com.fasterxml.jackson.databind.JsonNode
 import com.fasterxml.jackson.databind.ObjectMapper
-import com.pawbridge.backend.user.internal.profile.application.UserNotFoundException
 import com.pawbridge.backend.user.internal.storemypage.application.StoreMyPage
 import io.mockk.confirmVerified
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
-import org.junit.jupiter.api.Assertions.assertArrayEquals
 import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.ValueSource
 import org.springframework.data.domain.PageRequest
 import org.springframework.data.domain.Sort
-import org.springframework.web.bind.annotation.RestControllerAdvice
 
 class StoreMyPageControllerTest {
     @ParameterizedTest
@@ -90,31 +86,5 @@ class StoreMyPageControllerTest {
         }
         verify(exactly = 1) { pages.cart(7L) }
         confirmVerified(pages)
-    }
-
-    @ParameterizedTest
-    @ValueSource(booleans = [false, true])
-    fun `회원이 없거나 원격 호출이 실패했을 때__범위 지정 어드바이스가 응답하면__원래 400 또는 원격 메시지 없는 고정 500을 유지한다`(
-        missing: Boolean,
-    ) {
-        // given
-        val handler = StoreMyPageExceptionHandler()
-
-        // when
-        val response = if (missing) {
-            handler.missing(UserNotFoundException())
-        } else {
-            handler.unavailable(IllegalStateException("synthetic-secret-store-body"))
-        }
-
-        // then
-        assertEquals(if (missing) 400 else 500, response.statusCode.value())
-        assertEquals(if (missing) "존재하지 않는 회원입니다." else "서버 에러!", response.body!!.message)
-        assertNull(response.body!!.data)
-        assertFalse(ObjectMapper().writeValueAsString(response.body).contains("synthetic-secret-store-body"))
-        assertArrayEquals(
-            arrayOf<Class<*>>(StoreMyPageController::class.java),
-            StoreMyPageExceptionHandler::class.java.getAnnotation(RestControllerAdvice::class.java).assignableTypes.map { type -> type.java }.toTypedArray(),
-        )
     }
 }

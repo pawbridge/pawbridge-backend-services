@@ -6,16 +6,15 @@ import ch.qos.logback.core.read.ListAppender
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.ninjasquad.springmockk.MockkBean
 import com.pawbridge.backend.boot.configuration.ReadSecurityConfiguration
+import com.pawbridge.backend.boot.web.CommonExceptionHandler
 import com.pawbridge.backend.community.internal.post.application.ListPosts
 import com.pawbridge.backend.community.internal.post.application.ReadPost
 import com.pawbridge.backend.community.internal.post.web.PostReadController
 import com.pawbridge.backend.community.internal.post.web.PostReadExceptionHandler
 import com.pawbridge.backend.user.internal.favorite.application.FavoriteStatusQuery
 import com.pawbridge.backend.user.internal.favorite.web.FavoriteStatusController
-import com.pawbridge.backend.user.internal.favorite.web.FavoriteStatusExceptionHandler
 import com.pawbridge.backend.user.internal.profile.application.UserProfileQuery
 import com.pawbridge.backend.user.internal.profile.web.UserProfileController
-import com.pawbridge.backend.user.internal.profile.web.UserProfileExceptionHandler
 import io.mockk.confirmVerified
 import io.mockk.every
 import io.mockk.verify
@@ -49,13 +48,12 @@ import java.util.stream.Stream
 @ContextConfiguration(
     classes = [
         FavoriteStatusController::class,
-        FavoriteStatusExceptionHandler::class,
         UserProfileController::class,
-        UserProfileExceptionHandler::class,
         PostReadController::class,
         PostReadExceptionHandler::class,
         ReadSecurityConfiguration::class,
         F3TestInputs.SecurityInputs::class,
+        CommonExceptionHandler::class,
     ],
 )
 class FavoriteStatusHttpTest {
@@ -165,7 +163,7 @@ class FavoriteStatusHttpTest {
         // then
         result
             .andExpect(status().isInternalServerError())
-            .andExpect(content().json("{\"code\":500,\"message\":\"서버 에러!\",\"data\":null}", JsonCompareMode.STRICT))
+            .andExpect(content().json("{\"code\":500,\"errorCode\":\"INTERNAL_SERVER_ERROR\",\"message\":\"서버 내부 오류가 발생했습니다.\",\"data\":null}", JsonCompareMode.STRICT))
         assertThat(appender.list).isNotEmpty()
         assertThat(appender.list).allSatisfy { event ->
             assertThat(event.throwableProxy).isNull()

@@ -22,15 +22,17 @@
     "status" : 400,
     "body" : {
       "code" : 400,
-      "message" : "요청 경로의 식별자 형식이 올바르지 않습니다.",
+      "errorCode" : "BAD_REQUEST",
+      "message" : "요청 값 'userId'의 형식이 올바르지 않습니다.",
       "data" : null
     }
   },
   "DELETE /api/v1/admin/users/{userId} | 기본" : {
     "request" : "DELETE /api/v1/admin/users/999999999",
-    "status" : 400,
+    "status" : 404,
     "body" : {
-      "code" : 400,
+      "code" : 404,
+      "errorCode" : "USER_NOT_FOUND",
       "message" : "존재하지 않는 회원입니다.",
       "data" : null
     }
@@ -135,7 +137,8 @@
     "status" : 400,
     "body" : {
       "code" : 400,
-      "message" : "요청 경로의 식별자 형식이 올바르지 않습니다.",
+      "errorCode" : "BAD_REQUEST",
+      "message" : "요청 값 'animalId'의 형식이 올바르지 않습니다.",
       "data" : null
     }
   },
@@ -144,6 +147,7 @@
     "status" : 404,
     "body" : {
       "code" : 404,
+      "errorCode" : "FAVORITE_NOT_FOUND",
       "message" : "찜 내역을 찾을 수 없습니다.",
       "data" : null
     }
@@ -456,7 +460,8 @@
     "status" : 400,
     "body" : {
       "code" : 400,
-      "message" : "요청 값의 형식이 올바르지 않습니다.",
+      "errorCode" : "BAD_REQUEST",
+      "message" : "요청 값 'role'의 형식이 올바르지 않습니다.",
       "data" : null
     }
   },
@@ -474,6 +479,7 @@
     "status" : 400,
     "body" : {
       "code" : 400,
+      "errorCode" : "BAD_REQUEST",
       "message" : "필수 요청 파라미터 'startDate'(이)가 누락되었습니다.",
       "data" : null
     }
@@ -493,6 +499,7 @@
     "status" : 404,
     "body" : {
       "code" : 404,
+      "errorCode" : "SHELTER_APPLICATION_NOT_FOUND",
       "message" : "보호소 신청을 찾을 수 없습니다.",
       "data" : null
     }
@@ -503,10 +510,11 @@
   },
   "GET /api/v1/admin/users/shelters/{careRegNo}/members | 쿼리 값 형식 오류" : {
     "request" : "GET /api/v1/admin/users/shelters/contract-missing/members?page=abc&size=abc",
-    "status" : 500,
+    "status" : 400,
     "body" : {
-      "code" : 500,
-      "message" : "서버 에러!",
+      "code" : 400,
+      "errorCode" : "BAD_REQUEST",
+      "message" : "요청 값 'page'의 형식이 올바르지 않습니다.",
       "data" : null
     }
   },
@@ -515,16 +523,18 @@
     "status" : 400,
     "body" : {
       "code" : 400,
+      "errorCode" : "BAD_REQUEST",
       "message" : "필수 요청 파라미터 'startDate'(이)가 누락되었습니다.",
       "data" : null
     }
   },
   "GET /api/v1/admin/users/stats/daily-signups | 쿼리 값 형식 오류" : {
     "request" : "GET /api/v1/admin/users/stats/daily-signups?endDate=abc&startDate=abc",
-    "status" : 500,
+    "status" : 400,
     "body" : {
-      "code" : 500,
-      "message" : "서버 에러!",
+      "code" : 400,
+      "errorCode" : "BAD_REQUEST",
+      "message" : "요청 값 'startDate'의 형식이 올바르지 않습니다.",
       "data" : null
     }
   },
@@ -541,15 +551,17 @@
     "status" : 400,
     "body" : {
       "code" : 400,
-      "message" : "요청 경로의 식별자 형식이 올바르지 않습니다.",
+      "errorCode" : "BAD_REQUEST",
+      "message" : "요청 값 'userId'의 형식이 올바르지 않습니다.",
       "data" : null
     }
   },
   "GET /api/v1/admin/users/{userId} | 기본" : {
     "request" : "GET /api/v1/admin/users/999999999",
-    "status" : 400,
+    "status" : 404,
     "body" : {
-      "code" : 400,
+      "code" : 404,
+      "errorCode" : "USER_NOT_FOUND",
       "message" : "존재하지 않는 회원입니다.",
       "data" : null
     }
@@ -781,10 +793,11 @@
   },
   "GET /api/v1/favorites/{animalId}/check | 경로 값 형식 오류" : {
     "request" : "GET /api/v1/favorites/abc/check",
-    "status" : 500,
+    "status" : 400,
     "body" : {
-      "code" : 500,
-      "message" : "서버 에러!",
+      "code" : 400,
+      "errorCode" : "BAD_REQUEST",
+      "message" : "요청 값 'animalId'의 형식이 올바르지 않습니다.",
       "data" : null
     }
   },
@@ -1159,6 +1172,7 @@
     "status" : 403,
     "body" : {
       "code" : 403,
+      "errorCode" : "SHELTER_MEMBERSHIP_REQUIRED",
       "message" : "보호소 회원만 등록한 동물을 조회할 수 있습니다.",
       "data" : null
     }
@@ -1169,10 +1183,11 @@
   },
   "GET /api/v1/users/me/shelter-applications | 쿼리 값 형식 오류" : {
     "request" : "GET /api/v1/users/me/shelter-applications?page=abc&size=abc",
-    "status" : 500,
+    "status" : 400,
     "body" : {
-      "code" : 500,
-      "message" : "서버 에러!",
+      "code" : 400,
+      "errorCode" : "BAD_REQUEST",
+      "message" : "요청 값 'page'의 형식이 올바르지 않습니다.",
       "data" : null
     }
   },
@@ -1382,6 +1397,7 @@
     "status" : 400,
     "body" : {
       "code" : 400,
+      "errorCode" : "BAD_REQUEST",
       "message" : "요청 본문 형식이 올바르지 않습니다.",
       "data" : null
     }
@@ -1391,6 +1407,7 @@
     "status" : 400,
     "body" : {
       "code" : 400,
+      "errorCode" : "BAD_REQUEST",
       "message" : "요청 본문 형식이 올바르지 않습니다.",
       "data" : null
     }
@@ -1405,6 +1422,7 @@
     "status" : 400,
     "body" : {
       "code" : 400,
+      "errorCode" : "BAD_REQUEST",
       "message" : "요청 본문 형식이 올바르지 않습니다.",
       "data" : null
     }
@@ -1414,6 +1432,7 @@
     "status" : 400,
     "body" : {
       "code" : 400,
+      "errorCode" : "BAD_REQUEST",
       "message" : "요청 본문 형식이 올바르지 않습니다.",
       "data" : null
     }
@@ -1651,7 +1670,8 @@
     "status" : 400,
     "body" : {
       "code" : 400,
-      "message" : "요청 경로의 식별자 형식이 올바르지 않습니다.",
+      "errorCode" : "BAD_REQUEST",
+      "message" : "요청 값 'animalId'의 형식이 올바르지 않습니다.",
       "data" : null
     }
   },
@@ -1660,6 +1680,7 @@
     "status" : 404,
     "body" : {
       "code" : 404,
+      "errorCode" : "ANIMAL_NOT_FOUND",
       "message" : "동물을 찾을 수 없습니다",
       "data" : null
     }
@@ -1887,6 +1908,7 @@
     "status" : 400,
     "body" : {
       "code" : 400,
+      "errorCode" : "BAD_REQUEST",
       "message" : "요청 본문 형식이 올바르지 않습니다.",
       "data" : null
     }
@@ -1896,6 +1918,7 @@
     "status" : 400,
     "body" : {
       "code" : 400,
+      "errorCode" : "BAD_REQUEST",
       "message" : "요청 본문 형식이 올바르지 않습니다.",
       "data" : null
     }
@@ -1943,7 +1966,8 @@
     "status" : 400,
     "body" : {
       "code" : 400,
-      "message" : "요청 경로의 식별자 형식이 올바르지 않습니다.",
+      "errorCode" : "BAD_REQUEST",
+      "message" : "요청 값 'userId'의 형식이 올바르지 않습니다.",
       "data" : null
     }
   },
@@ -1952,6 +1976,7 @@
     "status" : 400,
     "body" : {
       "code" : 400,
+      "errorCode" : "BAD_REQUEST",
       "message" : "요청 본문 형식이 올바르지 않습니다.",
       "data" : null
     }
@@ -1961,6 +1986,7 @@
     "status" : 400,
     "body" : {
       "code" : 400,
+      "errorCode" : "BAD_REQUEST",
       "message" : "요청 본문 형식이 올바르지 않습니다.",
       "data" : null
     }
@@ -2338,6 +2364,7 @@
     "status" : 400,
     "body" : {
       "code" : 400,
+      "errorCode" : "BAD_REQUEST",
       "message" : "요청 본문 형식이 올바르지 않습니다.",
       "data" : null
     }
@@ -2347,6 +2374,7 @@
     "status" : 400,
     "body" : {
       "code" : 400,
+      "errorCode" : "BAD_REQUEST",
       "message" : "요청 본문 형식이 올바르지 않습니다.",
       "data" : null
     }

@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.ObjectMapper
 import com.fasterxml.jackson.databind.node.ObjectNode
 import com.ninjasquad.springmockk.MockkBean
 import com.pawbridge.backend.boot.configuration.ReadSecurityConfiguration
+import com.pawbridge.backend.boot.web.CommonExceptionHandler
 import com.pawbridge.backend.community.internal.note.application.ListNoteBlocks
 import com.pawbridge.backend.community.internal.note.application.ListPrivateNotes
 import com.pawbridge.backend.community.internal.note.application.NoteBlockListReader
@@ -28,7 +29,6 @@ import com.pawbridge.backend.user.api.ContactMemberUnavailableException
 import com.pawbridge.backend.user.api.ContactMembersQuery
 import com.pawbridge.backend.user.internal.statistics.application.TotalUserCountQuery
 import com.pawbridge.backend.user.internal.statistics.web.TotalUserCountController
-import com.pawbridge.backend.user.internal.statistics.web.TotalUserCountExceptionHandler
 import io.mockk.confirmVerified
 import io.mockk.every
 import io.mockk.verify
@@ -83,9 +83,9 @@ import java.util.stream.Stream
         NoteBlockListExceptionHandler::class,
         ListNoteBlocks::class,
         TotalUserCountController::class,
-        TotalUserCountExceptionHandler::class,
         ReadSecurityConfiguration::class,
         F3TestInputs.SecurityInputs::class,
+        CommonExceptionHandler::class,
     ],
 )
 class PrivateNoteListHttpTest {

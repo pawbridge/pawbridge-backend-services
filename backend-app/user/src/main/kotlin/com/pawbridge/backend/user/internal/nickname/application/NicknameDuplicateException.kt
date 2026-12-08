@@ -1,3 +1,5 @@
 package com.pawbridge.backend.user.internal.nickname.application
 
-class NicknameDuplicateException : RuntimeException("이미 사용 중인 닉네임입니다.")
+import com.pawbridge.backend.common.error.BusinessException
+
+class NicknameDuplicateException : BusinessException(409, "NICKNAME_DUPLICATE", "이미 사용 중인 닉네임입니다.")
