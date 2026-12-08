@@ -98,8 +98,8 @@ class AdviceScopeHttpTest {
                     TransactionSystemException("synthetic-status-commit")
             },
             Row(
-                "회원 없음", "/api/v1/users/me", user, 400,
-                "{\"code\":400,\"errorCode\":\"USER_NOT_FOUND\",\"message\":\"존재하지 않는 회원입니다.\",\"data\":null}",
+                "회원 없음", "/api/v1/users/me", user, 404,
+                "{\"code\":404,\"errorCode\":\"USER_NOT_FOUND\",\"message\":\"존재하지 않는 회원입니다.\",\"data\":null}",
             ) { every { RelaxedBeans.mock<UserProfileQuery>().require(any()) } throws UserNotFoundException() },
         )
     }

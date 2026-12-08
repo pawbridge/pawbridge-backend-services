@@ -109,7 +109,7 @@ class UserNicknameContractTest : ApiContractTestBase() {
     }
 
     @Test
-    fun `회원 행이 없을 때__변경하면__400 안내이고 아무것도 바뀌지 않는다`() {
+    fun `회원 행이 없을 때__변경하면__404 안내이고 아무것도 바뀌지 않는다`() {
         // given
         execute("DELETE FROM pawbridge_user.users WHERE user_id = ?", OTHER)
 
@@ -117,7 +117,7 @@ class UserNicknameContractTest : ApiContractTestBase() {
         val reply = assertNoSideEffects { put("F13변경", token = accessToken(OTHER)) }
 
         // then
-        assertThat(reply.status).isEqualTo(400)
+        assertThat(reply.status).isEqualTo(404)
         assertThat(reply.message).isEqualTo("존재하지 않는 회원입니다.")
     }
 

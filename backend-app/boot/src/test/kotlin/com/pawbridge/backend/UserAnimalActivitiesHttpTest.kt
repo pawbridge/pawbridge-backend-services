@@ -190,7 +190,7 @@ class UserAnimalActivitiesHttpTest {
         } else if (phase == "missing" || phase == "animal") {
             404
         } else if (phase == "user") {
-            400
+            404
         } else {
             500
         }

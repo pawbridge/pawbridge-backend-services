@@ -103,7 +103,7 @@ class UserProfileContractTest : ApiContractTestBase() {
     }
 
     @Test
-    fun `회원 행이 없을 때__프로필을 조회하면__400 안내이고 다른 회원에게는 영향이 없다`() {
+    fun `회원 행이 없을 때__프로필을 조회하면__404 안내이고 다른 회원에게는 영향이 없다`() {
         // given
         execute("DELETE FROM pawbridge_user.users WHERE user_id = ?", OTHER)
 
@@ -112,8 +112,8 @@ class UserProfileContractTest : ApiContractTestBase() {
         val mine = profile(accessToken(ME))
 
         // then
-        assertThat(missing.status).isEqualTo(400)
-        assertThat(missing.text).isEqualTo("""{"code":400,"errorCode":"USER_NOT_FOUND","message":"존재하지 않는 회원입니다.","data":null}""")
+        assertThat(missing.status).isEqualTo(404)
+        assertThat(missing.text).isEqualTo("""{"code":404,"errorCode":"USER_NOT_FOUND","message":"존재하지 않는 회원입니다.","data":null}""")
         assertThat(mine.status).isEqualTo(200)
     }
 

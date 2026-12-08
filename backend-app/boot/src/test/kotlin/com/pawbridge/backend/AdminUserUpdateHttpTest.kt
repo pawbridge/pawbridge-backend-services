@@ -207,7 +207,7 @@ class AdminUserUpdateHttpTest {
                 ),
             )
             return Stream.of(
-                Arguments.of(UserNotFoundException(), 400, "USER_NOT_FOUND", "존재하지 않는 회원입니다."),
+                Arguments.of(UserNotFoundException(), 404, "USER_NOT_FOUND", "존재하지 않는 회원입니다."),
                 Arguments.of(ShelterApprovalRequiredException(), 400, "SHELTER_APPROVAL_REQUIRED", "보호소 권한은 담당자 신청 승인으로 부여해야 합니다."),
                 Arguments.of(NicknameDuplicateException(), 409, "NICKNAME_DUPLICATE", "이미 사용 중인 닉네임입니다."),
                 Arguments.of(DataIntegrityViolationException("synthetic unique race"), 500, "INTERNAL_SERVER_ERROR", INTERNAL),

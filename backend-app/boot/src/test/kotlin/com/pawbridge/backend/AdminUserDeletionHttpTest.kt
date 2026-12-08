@@ -122,7 +122,7 @@ class AdminUserDeletionHttpTest {
         @JvmStatic
         fun failures(): Stream<Arguments> {
             return Stream.of(
-                Arguments.of(UserNotFoundException(), 400, "USER_NOT_FOUND", "존재하지 않는 회원입니다."),
+                Arguments.of(UserNotFoundException(), 404, "USER_NOT_FOUND", "존재하지 않는 회원입니다."),
                 Arguments.of(MemberCleanupUnavailableException(), 503, "MEMBER_CLEANUP_UNAVAILABLE", "쪽지 정리가 완료되지 않았습니다. 회원 삭제를 다시 시도해 주세요."),
                 Arguments.of(
                     DataAccessResourceFailureException("synthetic-private-query", SQLException("synthetic-private-password")),

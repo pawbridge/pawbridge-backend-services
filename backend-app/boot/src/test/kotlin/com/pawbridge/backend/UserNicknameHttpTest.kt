@@ -214,10 +214,10 @@ class UserNicknameHttpTest {
 
         // then
         result
-            .andExpect(status().isBadRequest())
+            .andExpect(status().isNotFound())
             .andExpect(
                 content().json(
-                    "{\"code\":400,\"errorCode\":\"USER_NOT_FOUND\",\"message\":\"존재하지 않는 회원입니다.\",\"data\":null}",
+                    "{\"code\":404,\"errorCode\":\"USER_NOT_FOUND\",\"message\":\"존재하지 않는 회원입니다.\",\"data\":null}",
                     JsonCompareMode.STRICT,
                 ),
             )

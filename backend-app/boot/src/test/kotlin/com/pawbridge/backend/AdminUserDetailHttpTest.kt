@@ -135,7 +135,7 @@ class AdminUserDetailHttpTest {
         @JvmStatic
         fun failures(): Stream<Arguments> {
             return Stream.of(
-                Arguments.of(UserNotFoundException(), 400, "USER_NOT_FOUND", "존재하지 않는 회원입니다."),
+                Arguments.of(UserNotFoundException(), 404, "USER_NOT_FOUND", "존재하지 않는 회원입니다."),
                 Arguments.of(
                     DataAccessResourceFailureException("synthetic-private-query", SQLException("synthetic-private-password")),
                     500,

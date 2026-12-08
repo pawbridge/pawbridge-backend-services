@@ -196,7 +196,7 @@ class UserProfileHttpTest {
     }
 
     @Test
-    fun `인증된 회원이 더는 없을 때__내 정보를 조회하면__프로필 대체 없이 원래 400을 유지한다`() {
+    fun `인증된 회원이 더는 없을 때__내 정보를 조회하면__프로필 대체 없이 404로 응답한다`() {
         // given
         every { profiles.require(any()) } throws UserNotFoundException()
 
@@ -207,10 +207,10 @@ class UserProfileHttpTest {
 
         // then
         result
-            .andExpect(status().isBadRequest())
+            .andExpect(status().isNotFound())
             .andExpect(
                 content().json(
-                    "{\"code\":400,\"errorCode\":\"USER_NOT_FOUND\",\"message\":\"존재하지 않는 회원입니다.\",\"data\":null}",
+                    "{\"code\":404,\"errorCode\":\"USER_NOT_FOUND\",\"message\":\"존재하지 않는 회원입니다.\",\"data\":null}",
                     JsonCompareMode.STRICT,
                 ),
             )

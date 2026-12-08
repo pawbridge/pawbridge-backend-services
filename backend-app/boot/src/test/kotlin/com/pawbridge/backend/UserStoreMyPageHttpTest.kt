@@ -104,7 +104,7 @@ class UserStoreMyPageHttpTest {
 
     @ParameterizedTest
     @ValueSource(booleans = [true, false])
-    fun `회원이 없거나 원격 호출이 실패했을 때__찜 목록을 조회하면__회원 없음 400이나 원격 내용 없는 500으로 응답한다`(
+    fun `회원이 없거나 원격 호출이 실패했을 때__찜 목록을 조회하면__회원 없음 404나 원격 내용 없는 500으로 응답한다`(
         missing: Boolean,
     ) {
         // given
@@ -116,12 +116,12 @@ class UserStoreMyPageHttpTest {
 
         // then
         val expected = if (missing) {
-            "{\"code\":400,\"errorCode\":\"USER_NOT_FOUND\",\"message\":\"존재하지 않는 회원입니다.\",\"data\":null}"
+            "{\"code\":404,\"errorCode\":\"USER_NOT_FOUND\",\"message\":\"존재하지 않는 회원입니다.\",\"data\":null}"
         } else {
             "{\"code\":500,\"errorCode\":\"INTERNAL_SERVER_ERROR\",\"message\":\"서버 내부 오류가 발생했습니다.\",\"data\":null}"
         }
         result
-            .andExpect(status().`is`(if (missing) 400 else 500))
+            .andExpect(status().`is`(if (missing) 404 else 500))
             .andExpect(content().json(expected, JsonCompareMode.STRICT))
     }
 

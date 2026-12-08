@@ -29,9 +29,9 @@
   },
   "DELETE /api/v1/admin/users/{userId} | 기본" : {
     "request" : "DELETE /api/v1/admin/users/999999999",
-    "status" : 400,
+    "status" : 404,
     "body" : {
-      "code" : 400,
+      "code" : 404,
       "errorCode" : "USER_NOT_FOUND",
       "message" : "존재하지 않는 회원입니다.",
       "data" : null
@@ -558,9 +558,9 @@
   },
   "GET /api/v1/admin/users/{userId} | 기본" : {
     "request" : "GET /api/v1/admin/users/999999999",
-    "status" : 400,
+    "status" : 404,
     "body" : {
-      "code" : 400,
+      "code" : 404,
       "errorCode" : "USER_NOT_FOUND",
       "message" : "존재하지 않는 회원입니다.",
       "data" : null

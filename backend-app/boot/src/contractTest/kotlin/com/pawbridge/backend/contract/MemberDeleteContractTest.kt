@@ -326,7 +326,7 @@ class MemberDeleteContractTest : NoteContractBase() {
     }
 
     @Test
-    fun `없는 회원일 때__관리자가 삭제하면__400이고 아무것도 바뀌지 않는다`() {
+    fun `없는 회원일 때__관리자가 삭제하면__404이고 아무것도 바뀌지 않는다`() {
         // given
         val admin = token(ADMIN, "ROLE_ADMIN")
 
@@ -334,7 +334,7 @@ class MemberDeleteContractTest : NoteContractBase() {
         val reply = withoutWrites { deleteMember(admin, ids.last) }
 
         // then
-        assertError(reply, 400, "USER_NOT_FOUND", "존재하지 않는 회원입니다.")
+        assertError(reply, 404, "USER_NOT_FOUND", "존재하지 않는 회원입니다.")
         assertThat(callerCommunityKept()).isTrue()
     }
 
