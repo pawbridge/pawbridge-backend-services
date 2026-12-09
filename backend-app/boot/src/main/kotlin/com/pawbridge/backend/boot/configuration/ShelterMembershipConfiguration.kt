@@ -8,9 +8,6 @@ import com.pawbridge.backend.user.internal.shelter.infrastructure.ModuleShelterL
 import com.pawbridge.backend.user.internal.shelter.web.AdminShelterApplicationController
 import com.pawbridge.backend.user.internal.shelter.web.AdminShelterMemberController
 import com.pawbridge.backend.user.internal.shelter.web.ShelterApplicationController
-import com.pawbridge.backend.user.internal.shelter.web.ShelterMembershipExceptionHandler
-import java.time.Clock
-import javax.sql.DataSource
 import org.springframework.beans.factory.ObjectProvider
 import org.springframework.beans.factory.annotation.Qualifier
 import org.springframework.beans.factory.annotation.Value
@@ -22,6 +19,8 @@ import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.transaction.PlatformTransactionManager
 import org.springframework.transaction.TransactionDefinition
 import org.springframework.transaction.support.TransactionTemplate
+import java.time.Clock
+import javax.sql.DataSource
 
 @Configuration(proxyBeanMethods = false)
 @ConditionalOnProperty(
@@ -61,11 +60,6 @@ class ShelterMembershipConfiguration {
     @Bean
     fun adminShelterMemberController(memberships: ShelterMembership): AdminShelterMemberController {
         return AdminShelterMemberController(memberships)
-    }
-
-    @Bean
-    fun shelterMembershipExceptionHandler(): ShelterMembershipExceptionHandler {
-        return ShelterMembershipExceptionHandler()
     }
 }
 

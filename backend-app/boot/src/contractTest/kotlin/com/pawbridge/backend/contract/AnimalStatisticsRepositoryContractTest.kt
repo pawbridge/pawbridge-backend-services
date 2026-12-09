@@ -1,5 +1,6 @@
 package com.pawbridge.backend.contract
 
+import com.pawbridge.backend.animal.internal.application.AnimalInvalidRequestException
 import com.pawbridge.backend.animal.internal.statistics.application.AnimalStatistics
 import com.pawbridge.backend.animal.internal.statistics.infrastructure.JdbcAnimalStatistics
 import java.time.Clock
@@ -144,7 +145,7 @@ class AnimalStatisticsRepositoryContractTest : AnimalRepositoryContractBase() {
             LocalDate.parse("2026-03-05") to LocalDate.parse("2026-03-11"),
             LocalDate.parse("2025-03-09") to today,
         )) {
-            assertThatThrownBy { statistics.intakeTrend(start, end) }.isInstanceOf(IllegalArgumentException::class.java)
+            assertThatThrownBy { statistics.intakeTrend(start, end) }.isInstanceOf(AnimalInvalidRequestException::class.java)
         }
         assertThat(statistics.intakeTrend(LocalDate.parse("2025-03-11"), today).daily).isEmpty()
     }

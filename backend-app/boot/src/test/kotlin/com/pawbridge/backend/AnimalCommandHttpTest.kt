@@ -7,8 +7,8 @@ import com.pawbridge.backend.animal.internal.command.infrastructure.service.Anim
 import com.pawbridge.backend.animal.internal.command.infrastructure.service.AnimalNotDeletableException
 import com.pawbridge.backend.animal.internal.command.infrastructure.service.AnimalNotEditableException
 import com.pawbridge.backend.animal.internal.command.web.AnimalCommandController
-import com.pawbridge.backend.animal.internal.command.web.AnimalCommandExceptionHandler
 import com.pawbridge.backend.boot.configuration.ReadSecurityConfiguration
+import com.pawbridge.backend.boot.web.CommonExceptionHandler
 import io.mockk.confirmVerified
 import io.mockk.every
 import io.mockk.verify
@@ -31,7 +31,7 @@ import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 @ContextConfiguration(
     classes = [
         AnimalCommandController::class,
-        AnimalCommandExceptionHandler::class,
+        CommonExceptionHandler::class,
         ReadSecurityConfiguration::class,
         F3TestInputs.SecurityInputs::class,
     ],

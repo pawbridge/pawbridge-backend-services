@@ -1,6 +1,7 @@
 package com.pawbridge.backend.contract
 
 import com.fasterxml.jackson.databind.ObjectMapper
+import com.pawbridge.backend.animal.internal.application.AnimalInvalidRequestException
 import com.pawbridge.backend.animal.internal.shelter.application.ShelterNotFoundException
 import com.pawbridge.backend.animal.internal.shelter.application.ShelterReads
 import com.pawbridge.backend.animal.internal.shelter.application.ShelterReads.Order
@@ -117,8 +118,12 @@ class ShelterRepositoryContractTest : AnimalRepositoryContractBase() {
     }
 
     @Test
-    fun `보호 중 동물이 있는 보호소들일 때__탐색하면__보호 수 많은 순서로 묶고 보호소마다 최신 입소 셋만 미리 보여 준다`() {
+    fun `보호 중 동물이 있거나 없는 보호소들일 때__탐색하면__보호 수 많은 순서로 묶어 없는 보호소는 0으로 뒤에 두고 보호소마다 최신 입소 셋만 미리 보여 준다`() {
         // given
+        seedShelter(4, name = "나무 동물병원", address = "대구광역시 중구", careRegNo = "CR-4")
+        seedAnimal(19, 4, happenDate = "2026-03-10", status = "ADOPTED")
+        seedAnimal(20, 4, happenDate = "2026-02-01")
+        seedShelter(5, name = "가람 동물병원", address = "광주광역시 북구", careRegNo = "CR-5")
         seedAnimal(10, 1, happenDate = "2026-03-01")
         seedAnimal(11, 1, happenDate = "2026-03-02")
         seedAnimal(12, 1, happenDate = "2026-03-03")
@@ -134,14 +139,26 @@ class ShelterRepositoryContractTest : AnimalRepositoryContractBase() {
         // when
         val all = shelters.discover(null, null, from, to, 0, 2)
         val second = shelters.discover(null, null, from, to, 1, 2)
+        val third = shelters.discover(null, null, from, to, 2, 2)
         val bySeoul = shelters.discover(" 서울 ", "서울", from, to, 0, 10)
         val literal = shelters.discover("100%_", null, from, to, 0, 10)
+        val byNameWithoutProtected = shelters.discover("나무 동물병원", null, from, to, 0, 10)
+        val byAddressWithoutProtected = shelters.discover(null, "대구광역시", from, to, 0, 10)
 
         // then
-        assertThat(all.totalElements()).isEqualTo(3)
+        assertThat(all.totalElements()).isEqualTo(5)
         assertThat(all.content().map { it.id to it.protectedCount }).isEqualTo(listOf(1L to 4L, 3L to 2L))
         assertThat(all.content().first().animals!!.map { it.id }).`as`("Newest three of shelter 1").isEqualTo(listOf(13L, 12L, 11L))
-        assertThat(second.content().map { it.id }).isEqualTo(listOf(2L))
+        assertThat(second.content().map { it.id to it.protectedCount })
+            .`as`("Shelters with no protected animal taken in during the range come last with zero")
+            .isEqualTo(listOf(2L to 1L, 5L to 0L))
+        assertThat(third.content().map { it.id to it.protectedCount })
+            .`as`("Zero-count shelters keep name order across pages, not id order")
+            .isEqualTo(listOf(4L to 0L))
+        assertThat(third.content().first().animals).`as`("Adopted or out-of-range animals are not previewed").isEmpty()
+        assertThat(byNameWithoutProtected.totalElements()).isEqualTo(1)
+        assertThat(byNameWithoutProtected.content().map { it.id to it.protectedCount }).isEqualTo(listOf(4L to 0L))
+        assertThat(byAddressWithoutProtected.content().map { it.id to it.protectedCount }).isEqualTo(listOf(4L to 0L))
         assertThat(bySeoul.content().map { it.id }).isEqualTo(listOf(1L, 3L))
         assertThat(literal.content().map { it.id }).isEqualTo(listOf(3L))
     }
@@ -153,10 +170,10 @@ class ShelterRepositoryContractTest : AnimalRepositoryContractBase() {
 
         // when
         // then
-        assertThatThrownBy { shelters.discover(null, null, null, null, 0, 10) }.isInstanceOf(IllegalArgumentException::class.java)
-        assertThatThrownBy { shelters.discover(null, null, from, from.plusDays(366), 0, 10) }.isInstanceOf(IllegalArgumentException::class.java)
-        assertThatThrownBy { shelters.discover(null, null, from, from, 0, 25) }.isInstanceOf(IllegalArgumentException::class.java)
-        assertThatThrownBy { shelters.discover(null, null, from, from, 417, 24) }.isInstanceOf(IllegalArgumentException::class.java)
+        assertThatThrownBy { shelters.discover(null, null, null, null, 0, 10) }.isInstanceOf(AnimalInvalidRequestException::class.java)
+        assertThatThrownBy { shelters.discover(null, null, from, from.plusDays(366), 0, 10) }.isInstanceOf(AnimalInvalidRequestException::class.java)
+        assertThatThrownBy { shelters.discover(null, null, from, from, 0, 25) }.isInstanceOf(AnimalInvalidRequestException::class.java)
+        assertThatThrownBy { shelters.discover(null, null, from, from, 417, 24) }.isInstanceOf(AnimalInvalidRequestException::class.java)
     }
 
     @Test

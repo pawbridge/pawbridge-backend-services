@@ -6,12 +6,10 @@ import com.pawbridge.backend.animal.internal.discovery.application.AnimalDiscove
 import com.pawbridge.backend.animal.internal.discovery.application.AnimalDiscovery.Species
 import com.pawbridge.backend.animal.internal.discovery.infrastructure.KoreanSearchAnalyzer
 import com.pawbridge.backend.animal.internal.discovery.web.AnimalDiscoveryController
-import com.pawbridge.backend.animal.internal.discovery.web.AnimalDiscoveryExceptionHandler
 import com.pawbridge.backend.animal.internal.recommendation.application.AnimalRecommendations
 import com.pawbridge.backend.animal.internal.recommendation.application.RecommendationUnavailableException
 import com.pawbridge.backend.animal.internal.recommendation.infrastructure.PythonAnimalRecommendations
 import com.pawbridge.backend.animal.internal.recommendation.web.AnimalRecommendationController
-import com.pawbridge.backend.animal.internal.recommendation.web.AnimalRecommendationExceptionHandler
 import com.pawbridge.backend.boot.configuration.AnimalDiscoveryConfiguration
 import com.pawbridge.backend.boot.configuration.AnimalRecommendationsConfiguration
 import io.mockk.confirmVerified
@@ -57,11 +55,9 @@ class AnimalReadConfigurationTest {
                 .doesNotHaveBean(AnimalDiscovery::class.java)
                 .doesNotHaveBean(KoreanSearchAnalyzer::class.java)
                 .doesNotHaveBean(AnimalDiscoveryController::class.java)
-                .doesNotHaveBean(AnimalDiscoveryExceptionHandler::class.java)
                 .doesNotHaveBean(AnimalRecommendations::class.java)
                 .doesNotHaveBean(PythonAnimalRecommendations::class.java)
                 .doesNotHaveBean(AnimalRecommendationController::class.java)
-                .doesNotHaveBean(AnimalRecommendationExceptionHandler::class.java)
         }
     }
 
@@ -81,7 +77,6 @@ class AnimalReadConfigurationTest {
             owned.set(context.getBean(KoreanSearchAnalyzer::class.java))
             assertThat(owned.get().tokens("말티즈")).contains("말티즈")
             assertThat(context.getBeansOfType(AnimalDiscoveryController::class.java)).hasSize(1)
-            assertThat(context.getBeansOfType(AnimalDiscoveryExceptionHandler::class.java)).hasSize(1)
             assertThat(context).doesNotHaveBean(AnimalRecommendations::class.java)
             assertThat(PawBridgeApplication::class.java.getAnnotation(Import::class.java).value.map { it.java })
                 .contains(AnimalDiscoveryConfiguration::class.java, AnimalRecommendationsConfiguration::class.java)
@@ -108,7 +103,6 @@ class AnimalReadConfigurationTest {
             assertThat(context.getBeansOfType(KoreanSearchAnalyzer::class.java)).hasSize(1)
             assertThat(context)
                 .doesNotHaveBean(AnimalDiscoveryController::class.java)
-                .doesNotHaveBean(AnimalDiscoveryExceptionHandler::class.java)
             assertThat(context).hasSingleBean(AnimalRecommendations::class.java)
             confirmNoBusinessCalls(source, manager)
         }

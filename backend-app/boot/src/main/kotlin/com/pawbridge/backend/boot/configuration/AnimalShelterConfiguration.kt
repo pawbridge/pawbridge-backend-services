@@ -5,7 +5,6 @@ import com.pawbridge.backend.animal.internal.shelter.application.ShelterReads
 import com.pawbridge.backend.animal.internal.shelter.infrastructure.JdbcShelterReads
 import com.pawbridge.backend.animal.internal.shelter.web.ShelterDiscoveryReadController
 import com.pawbridge.backend.animal.internal.shelter.web.ShelterReadController
-import com.pawbridge.backend.animal.internal.shelter.web.ShelterReadExceptionHandler
 import javax.sql.DataSource
 import org.springframework.beans.factory.annotation.Qualifier
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty
@@ -34,10 +33,5 @@ class AnimalShelterConfiguration {
     @ConditionalOnProperty(prefix = "pawbridge.animal-query", name = ["backend"], havingValue = "postgresql")
     fun shelterDiscoveryReadController(shelters: ShelterReads): ShelterDiscoveryReadController {
         return ShelterDiscoveryReadController(shelters)
-    }
-
-    @Bean
-    fun shelterReadExceptionHandler(): ShelterReadExceptionHandler {
-        return ShelterReadExceptionHandler()
     }
 }

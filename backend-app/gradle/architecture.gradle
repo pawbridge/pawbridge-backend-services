@@ -18,15 +18,18 @@ import org.gradle.api.tasks.compile.JavaCompile
 import org.gradle.language.jvm.tasks.ProcessResources
 
 // Business dependencies are a DAG. Boot is the sole composition/packaging root.
+// :common은 모듈 사이에 함께 쓰는 오류 타입만 두는 곳이라 누구나 의존할 수 있고, 자신은 아무것도 의존하지 않는다.
 def allowedDependencies = [
-    ':boot'     : [':user', ':community', ':animal', ':store', ':payment'] as Set,
-    ':user'     : [':store', ':animal'] as Set,
-    ':community': [':user'] as Set,
-    ':animal'   : [] as Set,
-    ':store'    : [] as Set,
-    ':payment'  : [':store'] as Set
+    ':boot'     : [':common', ':user', ':community', ':animal', ':store', ':payment'] as Set,
+    ':common'   : [] as Set,
+    ':user'     : [':common', ':store', ':animal'] as Set,
+    ':community': [':common', ':user'] as Set,
+    ':animal'   : [':common'] as Set,
+    ':store'    : [':common'] as Set,
+    ':payment'  : [':common', ':store'] as Set
 ]
 def businessModules = [':user', ':community', ':animal', ':store', ':payment'] as Set
+def libraryModules = businessModules + [':common']
 
 def rejectArchitecture = { String detail ->
     throw new GradleException("Architecture violation: ${detail}")
@@ -41,17 +44,17 @@ def verifyDeclaredGraph = {
     }
     def expectedProjects = allowedDependencies.keySet()
     if (rootProject.subprojects.collect { it.path }.toSet() != expectedProjects) {
-        rejectArchitecture('only boot, user, community, animal, store and payment projects are allowed')
+        rejectArchitecture('only boot, common, user, community, animal, store and payment projects are allowed')
     }
     if (!gradle.includedBuilds.empty) {
         rejectArchitecture('included builds are not allowed in this isolated application')
     }
     rootProject.subprojects.each { module ->
-        if (businessModules.contains(module.path) && module.plugins.hasPlugin('org.springframework.boot')) {
-            rejectArchitecture("business modules must not apply Spring Boot plugin: ${module.path}")
+        if (libraryModules.contains(module.path) && module.plugins.hasPlugin('org.springframework.boot')) {
+            rejectArchitecture("library modules must not apply Spring Boot plugin: ${module.path}")
         }
-        if (businessModules.contains(module.path) && !module.plugins.hasPlugin('java-library')) {
-            rejectArchitecture("business modules must apply java-library plugin: ${module.path}")
+        if (libraryModules.contains(module.path) && !module.plugins.hasPlugin('java-library')) {
+            rejectArchitecture("library modules must apply java-library plugin: ${module.path}")
         }
         def sourceSets = module.extensions.findByType(SourceSetContainer)
         if (sourceSets == null) {
@@ -73,7 +76,7 @@ def verifyDeclaredGraph = {
 
 def verifyArchitecture = tasks.register('verifyArchitecture') {
     group = 'verification'
-    description = 'Checks the boot/user/community/animal/store/payment production Gradle dependency graph and input isolation.'
+    description = 'Checks the boot/common/user/community/animal/store/payment production Gradle dependency graph and input isolation.'
 
     doLast {
         verifyDeclaredGraph()
@@ -320,6 +323,9 @@ def verifyBusinessPackages = tasks.register('verifyBusinessPackages') {
                 }
             }
         }
+        // :common 클래스는 이 패키지 아래에만 둔다. 오류 타입이 아닌 공용 도구가 쌓이는 것을 막는다.
+        def commonErrorPrefix = 'com.pawbridge.backend.common.error.'
+        def isCommonType = { String name -> classOwners[name] == ':common' }
         def importedMainNames = classes.collect { it.name }.toSet()
         def unreadableMainNames = classOwners.keySet() - importedMainNames
         if (!unreadableMainNames.empty) {
@@ -328,13 +334,16 @@ def verifyBusinessPackages = tasks.register('verifyBusinessPackages') {
         classes.each { type ->
             def originModule = classOwners[type.name]
             def origin = describeBusinessType(type.name)
+            if (originModule == ':common' && !type.name.startsWith(commonErrorPrefix)) {
+                reject('COMMON_ERROR_ONLY', "${type.name} must stay in ${commonErrorPrefix}*")
+            }
             if (businessModules.contains(originModule) &&
                 (origin == null || origin.module != originModule ||
                     !(origin.boundary in ['api', 'internal']) ||
                     (origin.boundary == 'internal' && origin.role == null))) {
                 reject('BUSINESS_PACKAGE', "${originModule} class ${type.name} must use its own api or internal.[feature.]role package")
             }
-            if (!businessModules.contains(originModule)) {
+            if (!businessModules.contains(originModule) && originModule != ':common') {
                 // Boot owns DI/configuration and may refer to internal implementations.
                 return
             }
@@ -364,6 +373,15 @@ def verifyBusinessPackages = tasks.register('verifyBusinessPackages') {
                     referencedTypes.putIfAbsent(rawType.baseComponentType.name, "signature ${signature.name}")
                 }
             }
+            if (originModule == ':common') {
+                // 모든 모듈이 의존하므로 JDK와 언어 런타임, 자기 오류 타입만 쓴다(Spring 등 기술 없음).
+                referencedTypes.each { targetName, reason ->
+                    if (!isLanguageRuntimeType(targetName) && !isCommonType(targetName)) {
+                        reject('COMMON_JDK_ONLY', "${type.name} -> ${targetName}: ${reason}")
+                    }
+                }
+                return
+            }
             referencedTypes.each { targetName, reason ->
                 def target = describeBusinessType(targetName)
                 def detail = "${type.name} -> ${targetName}: ${reason}"
@@ -376,13 +394,13 @@ def verifyBusinessPackages = tasks.register('verifyBusinessPackages') {
                     // itself an API (or JDK) type, so inherited API contracts are checked too.
                     def allowedApi = target != null && target.boundary == 'api' &&
                         (target.module == origin.module || allowedDependencies[origin.module].contains(target.module))
-                    if (!allowedApi && !isLanguageRuntimeType(targetName)) {
+                    if (!allowedApi && !isLanguageRuntimeType(targetName) && !isCommonType(targetName)) {
                         reject('API_SIGNATURE', detail)
                     }
                 }
                 if (origin.role == 'domain') {
                     def ownDomain = target != null && target.module == origin.module && target.role == 'domain'
-                    if (!ownDomain && !isLanguageRuntimeType(targetName)) {
+                    if (!ownDomain && !isLanguageRuntimeType(targetName) && !isCommonType(targetName)) {
                         reject('DOMAIN_JDK_ONLY', detail)
                     }
                 }

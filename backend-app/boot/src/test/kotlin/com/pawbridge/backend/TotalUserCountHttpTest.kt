@@ -3,6 +3,7 @@ package com.pawbridge.backend
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.ninjasquad.springmockk.MockkBean
 import com.pawbridge.backend.boot.configuration.ReadSecurityConfiguration
+import com.pawbridge.backend.boot.web.CommonExceptionHandler
 import com.pawbridge.backend.community.internal.note.application.NoteBlockReader
 import com.pawbridge.backend.community.internal.note.application.ReadNoteRecipient
 import com.pawbridge.backend.community.internal.note.web.NoteRecipientController
@@ -14,7 +15,6 @@ import com.pawbridge.backend.community.internal.post.web.PostReadExceptionHandle
 import com.pawbridge.backend.user.api.ContactMemberQuery
 import com.pawbridge.backend.user.internal.statistics.application.TotalUserCountQuery
 import com.pawbridge.backend.user.internal.statistics.web.TotalUserCountController
-import com.pawbridge.backend.user.internal.statistics.web.TotalUserCountExceptionHandler
 import io.mockk.confirmVerified
 import io.mockk.every
 import io.mockk.verify
@@ -48,7 +48,6 @@ import java.util.stream.Stream
 @ContextConfiguration(
     classes = [
         TotalUserCountController::class,
-        TotalUserCountExceptionHandler::class,
         NoteRecipientController::class,
         NoteRecipientExceptionHandler::class,
         ReadNoteRecipient::class,
@@ -56,6 +55,7 @@ import java.util.stream.Stream
         PostReadExceptionHandler::class,
         ReadSecurityConfiguration::class,
         F3TestInputs.SecurityInputs::class,
+        CommonExceptionHandler::class,
     ],
 )
 class TotalUserCountHttpTest {
@@ -134,7 +134,7 @@ class TotalUserCountHttpTest {
         result
             .andExpect(status().isInternalServerError())
             .andExpect(header().doesNotExist("Set-Cookie"))
-            .andExpect(content().json("{\"code\":500,\"message\":\"서버 에러!\",\"data\":null}", JsonCompareMode.STRICT))
+            .andExpect(content().json("{\"code\":500,\"errorCode\":\"INTERNAL_SERVER_ERROR\",\"message\":\"서버 내부 오류가 발생했습니다.\",\"data\":null}", JsonCompareMode.STRICT))
         verify(exactly = 1) { counts.count() }
         confirmVerified(counts)
         confirmVerified(members, blocks, readPost, listPosts)

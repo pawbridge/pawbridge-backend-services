@@ -4,6 +4,8 @@ import com.fasterxml.jackson.databind.JsonNode
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.fasterxml.jackson.databind.SerializationFeature
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule
+import com.pawbridge.backend.animal.internal.application.AnimalInvalidRequestException
+import com.pawbridge.backend.animal.internal.rejection
 import com.pawbridge.backend.animal.internal.statistics.application.AnimalStatistics
 import com.pawbridge.backend.animal.internal.statistics.application.AnimalStatistics.DailyCount
 import com.pawbridge.backend.animal.internal.statistics.application.AnimalStatistics.IntakeTrend
@@ -20,12 +22,13 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.Arguments
 import org.junit.jupiter.params.provider.MethodSource
-import org.springframework.dao.DataAccessResourceFailureException
 import org.springframework.http.converter.json.MappingJackson2HttpMessageConverter
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 import org.springframework.test.web.servlet.setup.MockMvcBuilders
+import org.springframework.web.bind.MissingServletRequestParameterException
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException
 import java.nio.charset.StandardCharsets
 import java.time.LocalDate
 import java.util.stream.Stream
@@ -37,7 +40,6 @@ class AnimalStatisticsControllerTest {
         .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS)
     private val mvc: MockMvc = MockMvcBuilders
         .standaloneSetup(AnimalStatisticsController(statistics), AdminAnimalStatisticsController(statistics))
-        .setControllerAdvice(AnimalStatisticsExceptionHandler())
         .setMessageConverters(MappingJackson2HttpMessageConverter(mapper))
         .build()
 
@@ -144,79 +146,50 @@ class AnimalStatisticsControllerTest {
 
     @ParameterizedTest
     @MethodSource("malformedDates")
-    fun `잘못된 형식의 날짜가 주어졌을 때__바인딩하면__관리자는 빈 400을 공개는 일반 500을 유지한다`(
+    fun `잘못된 형식의 날짜가 주어졌을 때__바인딩하면__형식 오류로 거절하고 관리자 쪽은 컨트롤러가 빈 400으로 답한다`(
         route: String,
-        expected: Int,
-        empty: Boolean,
+        admin: Boolean,
     ) {
         // given
 
         // when
-        val result = mvc.perform(get(route)).andExpect(status().`is`(expected)).andReturn().response
+        val result = mvc.perform(get(route)).andReturn()
 
         // then
-        if (empty) {
-            assertThat(result.contentAsString).isEmpty()
-        } else {
-            assertThat(mapper.readTree(result.getContentAsString(StandardCharsets.UTF_8)))
-                .isEqualTo(
-                    mapper.createObjectNode().put("code", 500).put("message", "서버 내부 오류가 발생했습니다.").putNull("data"),
-                )
+        // 공개 쪽 응답 본문은 boot 공통 어드바이스가 만든다.
+        assertThat(result.resolvedException).isInstanceOf(MethodArgumentTypeMismatchException::class.java)
+        if (admin) {
+            assertThat(result.response.status).isEqualTo(400)
+            assertThat(result.response.contentAsString).isEmpty()
         }
         confirmVerified(statistics)
     }
 
     @ParameterizedTest
     @MethodSource("missingAdminDates")
-    fun `필수 관리자 날짜가 빠졌을 때__바인딩하면__전역 400 응답 형식을 유지한다`(route: String, missing: String) {
+    fun `필수 관리자 날짜가 빠졌을 때__바인딩하면__그 파라미터 누락으로 거절한다`(route: String, missing: String) {
         // given
 
         // when
-        val result = mvc.perform(get(route)).andExpect(status().isBadRequest()).andReturn().response
+        val rejection = mvc.rejection(get(route))
 
         // then
-        assertThat(mapper.readTree(result.getContentAsString(StandardCharsets.UTF_8)))
-            .isEqualTo(
-                mapper.createObjectNode()
-                    .put("code", 400)
-                    .put("message", "필수 요청 파라미터 '" + missing + "'(이)가 누락되었습니다.")
-                    .putNull("data"),
-            )
+        assertThat(rejection).isInstanceOf(MissingServletRequestParameterException::class.java)
+        assertThat((rejection as MissingServletRequestParameterException).parameterName).isEqualTo(missing)
         confirmVerified(statistics)
     }
 
     @Test
-    fun `추이 조회 기간이 올바르지 않을 때__조회하면__원래의 400 메시지를 유지한다`() {
+    fun `추이 조회 기간이 올바르지 않을 때__조회하면__서비스의 요청 오류를 그대로 내보낸다`() {
         // given
-        val message = "오늘까지 최대 366일의 올바른 조회 기간이 필요합니다."
-
-        every { statistics.intakeTrend(DAY, DAY) } throws IllegalArgumentException(message)
+        every { statistics.intakeTrend(DAY, DAY) } throws
+            AnimalInvalidRequestException("오늘까지 최대 366일의 올바른 조회 기간이 필요합니다.")
 
         // when
-        val result = mvc.perform(get("/api/v1/admin/stats/intake-trend?startDate=2026-10-02&endDate=2026-10-02"))
-            .andExpect(status().isBadRequest()).andReturn().response
+        val rejection = mvc.rejection(get("/api/v1/admin/stats/intake-trend?startDate=2026-10-02&endDate=2026-10-02"))
 
         // then
-        assertThat(mapper.readTree(result.getContentAsString(StandardCharsets.UTF_8)))
-            .isEqualTo(mapper.createObjectNode().put("code", 400).put("message", message).putNull("data"))
-    }
-
-    @ParameterizedTest
-    @MethodSource("storageFailures")
-    fun `저장소 오류가 났을 때__오늘 통계를 조회하면__원래의 500을 유지하고 0으로 위장하지 않는다`(
-        failure: RuntimeException,
-        message: String,
-    ) {
-        // given
-        every { statistics.today() } throws failure
-
-        // when
-        val result = mvc.perform(get("/api/v1/animals/stats/today"))
-            .andExpect(status().isInternalServerError()).andReturn().response
-
-        // then
-        assertThat(mapper.readTree(result.getContentAsString(StandardCharsets.UTF_8)))
-            .isEqualTo(mapper.createObjectNode().put("code", 500).put("message", message).putNull("data"))
+        assertThat(rejection).isInstanceOf(AnimalInvalidRequestException::class.java)
     }
 
     private fun response(route: String): JsonNode {
@@ -229,22 +202,16 @@ class AnimalStatisticsControllerTest {
 
         @JvmStatic
         fun malformedDates(): Stream<Arguments> = Stream.of(
-            Arguments.of("/api/v1/admin/stats/intake-trend?startDate=2026-02-30&endDate=2026-10-02", 400, true),
-            Arguments.of("/api/v1/admin/stats/daily-animals?startDate=not-a-date&endDate=2026-10-02", 400, true),
-            Arguments.of("/api/v1/animals/stats/status?startDate=not-a-date", 500, false),
-            Arguments.of("/api/v1/animals/stats/regional?endDate=2026-02-30", 500, false),
+            Arguments.of("/api/v1/admin/stats/intake-trend?startDate=2026-02-30&endDate=2026-10-02", true),
+            Arguments.of("/api/v1/admin/stats/daily-animals?startDate=not-a-date&endDate=2026-10-02", true),
+            Arguments.of("/api/v1/animals/stats/status?startDate=not-a-date", false),
+            Arguments.of("/api/v1/animals/stats/regional?endDate=2026-02-30", false),
         )
 
         @JvmStatic
         fun missingAdminDates(): Stream<Arguments> = Stream.of(
             Arguments.of("/api/v1/admin/stats/intake-trend?endDate=2026-10-02", "startDate"),
             Arguments.of("/api/v1/admin/stats/daily-animals?startDate=2026-10-02", "endDate"),
-        )
-
-        @JvmStatic
-        fun storageFailures(): Stream<Arguments> = Stream.of(
-            Arguments.of(DataAccessResourceFailureException("synthetic private database information"), "데이터베이스 오류가 발생했습니다."),
-            Arguments.of(IllegalStateException("synthetic private failure"), "서버 내부 오류가 발생했습니다."),
         )
     }
 }

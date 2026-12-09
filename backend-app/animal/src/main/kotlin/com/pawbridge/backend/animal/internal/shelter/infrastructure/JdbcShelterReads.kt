@@ -2,6 +2,7 @@ package com.pawbridge.backend.animal.internal.shelter.infrastructure
 
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.fasterxml.jackson.databind.node.ObjectNode
+import com.pawbridge.backend.animal.internal.application.AnimalInvalidRequestException
 import com.pawbridge.backend.animal.internal.discovery.application.IntakeDateRange
 import com.pawbridge.backend.animal.internal.shelter.application.ShelterNotFoundException
 import com.pawbridge.backend.animal.internal.shelter.application.ShelterReads
@@ -177,25 +178,27 @@ class JdbcShelterReads : ShelterReads {
         return discoveryReads.execute {
             val range = IntakeDateRange(from, to)
             if (page < 0 || size < 1 || size > 24 || (page.toLong() + 1) * size > 10_000) {
-                throw IllegalArgumentException("보호소는 페이지당 최대 24개, 결과 10,000개 이내로 조회해주세요.")
+                throw AnimalInvalidRequestException("보호소는 페이지당 최대 24개, 결과 10,000개 이내로 조회해주세요.")
             }
             val params = MapSqlParameterSource().addValue("from", range.from).addValue("to", range.to)
                 .addValue("keyword", like(keyword)).addValue("address", like(address))
                 .addValue("limit", size).addValue("offset", page.toLong() * size)
+            // 이름과 지역에 맞는 보호소는 기간 안에 접수된 보호 중 동물이 없어도 0으로 나온다.
+            // 동물 조건을 WHERE에 두면 그런 보호소가 통째로 빠지므로 LEFT JOIN의 ON에 둔다.
             val matching = """
-                FROM pawbridge_animal.shelters s JOIN pawbridge_animal.animals a ON a.shelter_id = s.id
-                WHERE a.status = 'PROTECT' AND a.happen_date BETWEEN :from AND :to
-                  AND (s.name ILIKE :keyword ESCAPE '!' OR s.address ILIKE :keyword ESCAPE '!')
+                WHERE (s.name ILIKE :keyword ESCAPE '!' OR s.address ILIKE :keyword ESCAPE '!')
                   AND COALESCE(s.address, '') ILIKE :address ESCAPE '!'
                 """.trimIndent() + "\n"
             val total: Long = discoveryJdbc.queryForObject(
-                "SELECT COUNT(DISTINCT s.id) " + matching,
+                "SELECT COUNT(*) FROM pawbridge_animal.shelters s\n" + matching,
                 params,
                 Long::class.javaObjectType,
             )!!
             val shelters: List<Discovery> = discoveryJdbc.query(
                 """
-                SELECT s.id, s.care_reg_no, s.name, s.address, s.phone, COUNT(*) AS protected_count
+                SELECT s.id, s.care_reg_no, s.name, s.address, s.phone, COUNT(a.id) AS protected_count
+                FROM pawbridge_animal.shelters s LEFT JOIN pawbridge_animal.animals a
+                  ON a.shelter_id = s.id AND a.status = 'PROTECT' AND a.happen_date BETWEEN :from AND :to
                 """.trimIndent() + "\n" + matching + """
                 GROUP BY s.id, s.care_reg_no, s.name, s.address, s.phone
                 ORDER BY protected_count DESC, s.name ASC, s.id ASC LIMIT :limit OFFSET :offset
@@ -488,7 +491,7 @@ class JdbcShelterReads : ShelterReads {
         private fun like(text: String?): String {
             val value = if (text == null) "" else javaTrim(text)
             if (value.length > 100) {
-                throw IllegalArgumentException("검색어는 100자 이내로 입력해주세요.")
+                throw AnimalInvalidRequestException("검색어는 100자 이내로 입력해주세요.")
             }
             return "%" + value.replace("!", "!!").replace("%", "!%").replace("_", "!_") + "%"
         }

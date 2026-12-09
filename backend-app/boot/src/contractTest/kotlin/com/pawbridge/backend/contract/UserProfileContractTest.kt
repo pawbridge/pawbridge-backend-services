@@ -103,7 +103,7 @@ class UserProfileContractTest : ApiContractTestBase() {
     }
 
     @Test
-    fun `회원 행이 없을 때__프로필을 조회하면__400 안내이고 다른 회원에게는 영향이 없다`() {
+    fun `회원 행이 없을 때__프로필을 조회하면__404 안내이고 다른 회원에게는 영향이 없다`() {
         // given
         execute("DELETE FROM pawbridge_user.users WHERE user_id = ?", OTHER)
 
@@ -112,8 +112,8 @@ class UserProfileContractTest : ApiContractTestBase() {
         val mine = profile(accessToken(ME))
 
         // then
-        assertThat(missing.status).isEqualTo(400)
-        assertThat(missing.text).isEqualTo("""{"code":400,"message":"존재하지 않는 회원입니다.","data":null}""")
+        assertThat(missing.status).isEqualTo(404)
+        assertThat(missing.text).isEqualTo("""{"code":404,"errorCode":"USER_NOT_FOUND","message":"존재하지 않는 회원입니다.","data":null}""")
         assertThat(mine.status).isEqualTo(200)
     }
 
@@ -133,7 +133,7 @@ class UserProfileContractTest : ApiContractTestBase() {
 
         // then
         assertThat(results.first.status).isEqualTo(500)
-        assertThat(results.first.text).isEqualTo("""{"code":500,"message":"서버 에러!","data":null}""")
+        assertThat(results.first.text).isEqualTo("""{"code":500,"errorCode":"INTERNAL_SERVER_ERROR","message":"서버 내부 오류가 발생했습니다.","data":null}""")
         assertThat(results.second.status).isEqualTo(401)
         assertThat(recovered.status).isEqualTo(200)
         for (secret in PRIVATE_VALUES + listOf("F12_SYNTHETIC_NAME", NICKNAME, "f12-synthetic-$ME@fixture.invalid", token,

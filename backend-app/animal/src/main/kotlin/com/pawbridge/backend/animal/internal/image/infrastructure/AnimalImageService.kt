@@ -2,6 +2,7 @@ package com.pawbridge.backend.animal.internal.image.infrastructure
 
 import com.pawbridge.backend.animal.api.AnimalCommandActors
 import com.pawbridge.backend.animal.api.AnimalCommandActors.Actor
+import com.pawbridge.backend.animal.internal.application.AnimalInvalidRequestException
 import org.springframework.transaction.support.TransactionTemplate
 import org.springframework.web.multipart.MultipartFile
 
@@ -35,11 +36,11 @@ class AnimalImageService(
         requireWithin(total, MULTIPLE_REQUEST_LIMIT_BYTES)
 
         if (files == null || files.isEmpty()) {
-            throw IllegalArgumentException("업로드할 파일이 없습니다.")
+            throw AnimalInvalidRequestException("업로드할 파일이 없습니다.")
         }
 
         if (files.size > 5) {
-            throw IllegalArgumentException("최대 5개의 이미지만 업로드할 수 있습니다.")
+            throw AnimalInvalidRequestException("최대 5개의 이미지만 업로드할 수 있습니다.")
         }
 
         val imageUrls = ArrayList<String>()

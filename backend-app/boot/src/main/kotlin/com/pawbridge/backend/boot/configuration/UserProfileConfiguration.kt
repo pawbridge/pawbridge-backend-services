@@ -4,7 +4,6 @@ import com.pawbridge.backend.user.internal.profile.application.UserProfileQuery
 import com.pawbridge.backend.user.internal.profile.infrastructure.JdbcUserProfileQuery
 import com.pawbridge.backend.user.internal.profile.web.AdminUserDetailController
 import com.pawbridge.backend.user.internal.profile.web.UserProfileController
-import com.pawbridge.backend.user.internal.profile.web.UserProfileExceptionHandler
 import org.springframework.beans.factory.annotation.Qualifier
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
@@ -29,10 +28,5 @@ class UserProfileConfiguration {
     @Bean
     fun adminUserDetailController(profiles: UserProfileQuery): AdminUserDetailController {
         return AdminUserDetailController(profiles)
-    }
-
-    @Bean
-    fun userProfileExceptionHandler(): UserProfileExceptionHandler {
-        return UserProfileExceptionHandler()
     }
 }

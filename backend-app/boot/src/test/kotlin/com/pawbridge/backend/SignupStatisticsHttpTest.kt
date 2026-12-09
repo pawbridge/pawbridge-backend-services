@@ -2,11 +2,11 @@ package com.pawbridge.backend
 
 import com.ninjasquad.springmockk.MockkBean
 import com.pawbridge.backend.boot.configuration.ReadSecurityConfiguration
+import com.pawbridge.backend.boot.web.CommonExceptionHandler
 import com.pawbridge.backend.user.internal.statistics.application.SignupStatisticsQuery
 import com.pawbridge.backend.user.internal.statistics.application.SignupStatisticsQuery.DailySignupStats
 import com.pawbridge.backend.user.internal.statistics.application.SignupStatisticsQuery.SignupPeriods
 import com.pawbridge.backend.user.internal.statistics.web.SignupStatisticsController
-import com.pawbridge.backend.user.internal.statistics.web.TotalUserCountExceptionHandler
 import io.mockk.confirmVerified
 import io.mockk.every
 import io.mockk.verify
@@ -39,9 +39,9 @@ import java.util.stream.Stream
 @ContextConfiguration(
     classes = [
         SignupStatisticsController::class,
-        TotalUserCountExceptionHandler::class,
         ReadSecurityConfiguration::class,
         F3TestInputs.SecurityInputs::class,
+        CommonExceptionHandler::class,
     ],
 )
 class SignupStatisticsHttpTest {
@@ -132,7 +132,7 @@ class SignupStatisticsHttpTest {
             .andExpect(status().isBadRequest())
             .andExpect(
                 content().json(
-                    "{\"code\":400,\"message\":\"필수 요청 파라미터 '" + missing + "'(이)가 누락되었습니다.\",\"data\":null}",
+                    "{\"code\":400,\"errorCode\":\"BAD_REQUEST\",\"message\":\"필수 요청 파라미터 '" + missing + "'(이)가 누락되었습니다.\",\"data\":null}",
                     JsonCompareMode.STRICT,
                 ),
             )
@@ -142,7 +142,7 @@ class SignupStatisticsHttpTest {
 
     @ParameterizedTest
     @ValueSource(strings = ["startDate", "endDate"])
-    fun `관리자가 변환할 수 없는 날짜를 보냈을 때__바인딩하면__원래의 런타임 500 계열을 유지한다`(invalid: String) {
+    fun `관리자가 변환할 수 없는 날짜를 보냈을 때__바인딩하면__조회 없이 400으로 응답한다`(invalid: String) {
         // given
         val startDate = if (invalid == "startDate") "not-a-date" else "2024-02-29"
         val endDate = if (invalid == "endDate") "not-a-date" else "2024-02-29"
@@ -157,8 +157,13 @@ class SignupStatisticsHttpTest {
 
         // then
         result
-            .andExpect(status().isInternalServerError())
-            .andExpect(content().json("{\"code\":500,\"message\":\"서버 에러!\",\"data\":null}", JsonCompareMode.STRICT))
+            .andExpect(status().isBadRequest())
+            .andExpect(
+                content().json(
+                    "{\"code\":400,\"errorCode\":\"BAD_REQUEST\",\"message\":\"요청 값 '$invalid'의 형식이 올바르지 않습니다.\",\"data\":null}",
+                    JsonCompareMode.STRICT,
+                ),
+            )
         confirmVerified(statistics)
         cleared()
     }
@@ -221,7 +226,7 @@ class SignupStatisticsHttpTest {
         // then
         result
             .andExpect(status().isInternalServerError())
-            .andExpect(content().json("{\"code\":500,\"message\":\"서버 에러!\",\"data\":null}", JsonCompareMode.STRICT))
+            .andExpect(content().json("{\"code\":500,\"errorCode\":\"INTERNAL_SERVER_ERROR\",\"message\":\"서버 내부 오류가 발생했습니다.\",\"data\":null}", JsonCompareMode.STRICT))
         if (operation == "daily") {
             verify(exactly = 1) { statistics.daily(LocalDate.of(2024, 2, 29), LocalDate.of(2024, 2, 29)) }
         } else {

@@ -3,7 +3,6 @@ package com.pawbridge.backend.boot.configuration
 import com.pawbridge.backend.animal.internal.image.infrastructure.AnimalImageService
 import com.pawbridge.backend.animal.internal.image.infrastructure.S3AnimalImages
 import com.pawbridge.backend.animal.internal.image.web.AnimalImageController
-import com.pawbridge.backend.animal.internal.image.web.AnimalImageExceptionHandler
 import com.pawbridge.backend.user.internal.animalcommand.infrastructure.JdbcAnimalCommandActors
 import org.springframework.beans.factory.annotation.Qualifier
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty
@@ -44,10 +43,5 @@ class AnimalImageConfiguration {
     @Bean
     fun animalImageController(images: AnimalImageService): AnimalImageController {
         return AnimalImageController(images)
-    }
-
-    @Bean
-    fun animalImageExceptionHandler(): AnimalImageExceptionHandler {
-        return AnimalImageExceptionHandler()
     }
 }

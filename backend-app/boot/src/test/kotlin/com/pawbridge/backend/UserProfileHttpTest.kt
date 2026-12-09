@@ -6,6 +6,7 @@ import ch.qos.logback.core.read.ListAppender
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.ninjasquad.springmockk.MockkBean
 import com.pawbridge.backend.boot.configuration.ReadSecurityConfiguration
+import com.pawbridge.backend.boot.web.CommonExceptionHandler
 import com.pawbridge.backend.community.internal.comment.application.ListComments
 import com.pawbridge.backend.community.internal.comment.web.CommentReadController
 import com.pawbridge.backend.community.internal.comment.web.CommentReadExceptionHandler
@@ -20,7 +21,6 @@ import com.pawbridge.backend.user.internal.profile.application.UserNotFoundExcep
 import com.pawbridge.backend.user.internal.profile.application.UserProfile
 import com.pawbridge.backend.user.internal.profile.application.UserProfileQuery
 import com.pawbridge.backend.user.internal.profile.web.UserProfileController
-import com.pawbridge.backend.user.internal.profile.web.UserProfileExceptionHandler
 import io.jsonwebtoken.Jwts
 import io.jsonwebtoken.security.Keys
 import io.mockk.confirmVerified
@@ -62,7 +62,6 @@ import java.util.stream.Stream
 @ContextConfiguration(
     classes = [
         UserProfileController::class,
-        UserProfileExceptionHandler::class,
         PostReadController::class,
         PostReadExceptionHandler::class,
         PostSearchController::class,
@@ -71,6 +70,7 @@ import java.util.stream.Stream
         CommentReadExceptionHandler::class,
         ReadSecurityConfiguration::class,
         F3TestInputs.SecurityInputs::class,
+        CommonExceptionHandler::class,
     ],
 )
 class UserProfileHttpTest {
@@ -196,7 +196,7 @@ class UserProfileHttpTest {
     }
 
     @Test
-    fun `인증된 회원이 더는 없을 때__내 정보를 조회하면__프로필 대체 없이 원래 400을 유지한다`() {
+    fun `인증된 회원이 더는 없을 때__내 정보를 조회하면__프로필 대체 없이 404로 응답한다`() {
         // given
         every { profiles.require(any()) } throws UserNotFoundException()
 
@@ -207,10 +207,10 @@ class UserProfileHttpTest {
 
         // then
         result
-            .andExpect(status().isBadRequest())
+            .andExpect(status().isNotFound())
             .andExpect(
                 content().json(
-                    "{\"code\":400,\"message\":\"존재하지 않는 회원입니다.\",\"data\":null}",
+                    "{\"code\":404,\"errorCode\":\"USER_NOT_FOUND\",\"message\":\"존재하지 않는 회원입니다.\",\"data\":null}",
                     JsonCompareMode.STRICT,
                 ),
             )
@@ -241,7 +241,7 @@ class UserProfileHttpTest {
             result
                 .andExpect(status().isInternalServerError())
                 .andExpect(
-                    content().json("{\"code\":500,\"message\":\"서버 에러!\",\"data\":null}", JsonCompareMode.STRICT),
+                    content().json("{\"code\":500,\"errorCode\":\"INTERNAL_SERVER_ERROR\",\"message\":\"서버 내부 오류가 발생했습니다.\",\"data\":null}", JsonCompareMode.STRICT),
                 )
             assertThat(appender.list).allSatisfy { event ->
                 assertThat(event.throwableProxy).isNull()

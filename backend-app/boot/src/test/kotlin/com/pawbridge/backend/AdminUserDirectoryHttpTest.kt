@@ -3,13 +3,14 @@ package com.pawbridge.backend
 import com.ninjasquad.springmockk.MockkBean
 import com.pawbridge.backend.boot.configuration.AdminPostReadConfiguration
 import com.pawbridge.backend.boot.configuration.ReadSecurityConfiguration
+import com.pawbridge.backend.boot.web.CommonExceptionHandler
 import com.pawbridge.backend.community.internal.post.application.PostPageReader
 import com.pawbridge.backend.community.internal.post.application.ReadAdminPosts
 import com.pawbridge.backend.community.internal.post.application.ReadPost
+import com.pawbridge.backend.user.internal.application.UserInvalidRequestException
 import com.pawbridge.backend.user.internal.directory.application.UserDirectoryQuery
 import com.pawbridge.backend.user.internal.directory.web.AdminUserDirectoryController
 import com.pawbridge.backend.user.internal.profile.application.UserProfile
-import com.pawbridge.backend.user.internal.profile.web.UserProfileExceptionHandler
 import io.mockk.confirmVerified
 import io.mockk.every
 import io.mockk.verify
@@ -41,10 +42,10 @@ import java.time.LocalDateTime
 @ContextConfiguration(
     classes = [
         AdminUserDirectoryController::class,
-        UserProfileExceptionHandler::class,
         AdminPostReadConfiguration::class,
         ReadSecurityConfiguration::class,
         F3TestInputs.SecurityInputs::class,
+        CommonExceptionHandler::class,
     ],
 )
 class AdminUserDirectoryHttpTest {
@@ -168,23 +169,18 @@ class AdminUserDirectoryHttpTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = ["storage", "commit", "unsupported-sort"])
-    fun `질의 커밋 또는 알려진 정렬 거부__목록을 조회하면__안전한 원본 일반 500을 재사용한다`(phase: String) {
+    @ValueSource(strings = ["storage", "commit"])
+    fun `질의나 커밋이 실패했을 때__목록을 조회하면__내부 정보 없는 500으로 응답한다`(phase: String) {
         // given
         val failure: RuntimeException = when (phase) {
             "storage" -> DataAccessResourceFailureException("synthetic-private-password")
-            "commit" -> TransactionSystemException("synthetic-private-password")
-            else -> IllegalArgumentException("synthetic-private-password")
+            else -> TransactionSystemException("synthetic-private-password")
         }
 
         every { users.page(any(), any(), any()) } throws failure
 
         // when
-        val result = mvc.perform(
-            get(ROOT)
-                .param("sort", if (phase == "unsupported-sort") "password,asc" else "createdAt,desc")
-                .header("Authorization", admin()),
-        )
+        val result = mvc.perform(get(ROOT).param("sort", "createdAt,desc").header("Authorization", admin()))
 
         // then
         result
@@ -194,10 +190,31 @@ class AdminUserDirectoryHttpTest {
         assertCleared()
     }
 
+    @Test
+    fun `지원하지 않는 정렬 기준일 때__목록을 조회하면__400으로 응답한다`() {
+        // given
+        every { users.page(any(), any(), any()) } throws UserInvalidRequestException("지원하지 않는 정렬 기준입니다.")
+
+        // when
+        val result = mvc.perform(get(ROOT).param("sort", "password,asc").header("Authorization", admin()))
+
+        // then
+        result
+            .andExpect(status().isBadRequest())
+            .andExpect(
+                content().json(
+                    "{\"code\":400,\"errorCode\":\"INVALID_REQUEST\",\"message\":\"지원하지 않는 정렬 기준입니다.\",\"data\":null}",
+                    JsonCompareMode.STRICT,
+                ),
+            )
+        assertCleared()
+    }
+
     companion object {
         private const val ROOT = "/api/v1/admin/users"
-        private const val INVALID_VALUE = "{\"code\":400,\"message\":\"요청 값의 형식이 올바르지 않습니다.\",\"data\":null}"
-        private const val ERROR = "{\"code\":500,\"message\":\"서버 에러!\",\"data\":null}"
+        private const val INVALID_VALUE =
+            "{\"code\":400,\"errorCode\":\"BAD_REQUEST\",\"message\":\"요청 값 'role'의 형식이 올바르지 않습니다.\",\"data\":null}"
+        private const val ERROR = "{\"code\":500,\"errorCode\":\"INTERNAL_SERVER_ERROR\",\"message\":\"서버 내부 오류가 발생했습니다.\",\"data\":null}"
         private const val EXPECTED = """
         {"code":200,"message":"요청이 성공적으로 처리되었습니다.","data":{
           "content":[{"userId":9223372036854775807,"email":"fixture@example.invalid","name":" 한글 ","nickname":null,"provider":"GOOGLE","role":"ROLE_USER","createdAt":"2026-10-20T01:02:03.123456"}],

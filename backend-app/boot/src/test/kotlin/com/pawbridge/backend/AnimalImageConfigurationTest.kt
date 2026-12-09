@@ -6,7 +6,6 @@ import com.pawbridge.backend.animal.internal.command.infrastructure.service.Anim
 import com.pawbridge.backend.animal.internal.image.infrastructure.AnimalImageService
 import com.pawbridge.backend.animal.internal.image.infrastructure.S3AnimalImages
 import com.pawbridge.backend.animal.internal.image.web.AnimalImageController
-import com.pawbridge.backend.animal.internal.image.web.AnimalImageExceptionHandler
 import com.pawbridge.backend.boot.configuration.AnimalCommandConfiguration
 import com.pawbridge.backend.boot.configuration.AnimalImageConfiguration
 import com.pawbridge.backend.boot.configuration.PostWriteSettings
@@ -51,7 +50,6 @@ class AnimalImageConfigurationTest {
                 .doesNotHaveBean(S3AnimalImages::class.java)
                 .doesNotHaveBean(AnimalImageService::class.java)
                 .doesNotHaveBean(AnimalImageController::class.java)
-                .doesNotHaveBean(AnimalImageExceptionHandler::class.java)
                 .doesNotHaveBean(AnimalCommandActors::class.java)
                 .doesNotHaveBean(S3Client::class.java)
         }
@@ -82,7 +80,6 @@ class AnimalImageConfigurationTest {
                 .hasSingleBean(S3AnimalImages::class.java)
                 .hasSingleBean(AnimalImageService::class.java)
                 .hasSingleBean(AnimalImageController::class.java)
-                .hasSingleBean(AnimalImageExceptionHandler::class.java)
                 .doesNotHaveBean(AnimalCommandActors::class.java)
                 .doesNotHaveBean(AnimalCommandService::class.java)
             confirmVerified(writer, storage)

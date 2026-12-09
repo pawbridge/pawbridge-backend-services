@@ -74,14 +74,15 @@ class FavoriteStatusContractTest : ApiContractTestBase() {
     }
 
     @Test
-    fun `동물 식별자가 숫자가 아닐 때__상태를 조회하면__안전한 500이다`() {
+    fun `동물 식별자가 숫자가 아닐 때__상태를 조회하면__400이다`() {
         // given
         // when
         val reply = assertNoSideEffects { check("not-a-number", accessToken(ME)) }
 
         // then
-        assertThat(reply.status).isEqualTo(500)
-        assertThat(reply.text).isEqualTo("""{"code":500,"message":"서버 에러!","data":null}""")
+        assertThat(reply.status).isEqualTo(400)
+        assertThat(reply.text)
+            .isEqualTo("""{"code":400,"errorCode":"BAD_REQUEST","message":"요청 값 'animalId'의 형식이 올바르지 않습니다.","data":null}""")
     }
 
     @ParameterizedTest(name = "{0}")
@@ -98,7 +99,7 @@ class FavoriteStatusContractTest : ApiContractTestBase() {
 
         // then
         assertThat(denied.status).isEqualTo(500)
-        assertThat(denied.text).isEqualTo("""{"code":500,"message":"서버 에러!","data":null}""")
+        assertThat(denied.text).isEqualTo("""{"code":500,"errorCode":"INTERNAL_SERVER_ERROR","message":"서버 내부 오류가 발생했습니다.","data":null}""")
         assertThat(recovered.data.asBoolean()).isTrue()
     }
 

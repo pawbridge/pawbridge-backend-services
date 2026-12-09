@@ -88,7 +88,7 @@ class AdviceScopeHttpTest {
             ) { every { RelaxedBeans.mock<ReadPost>().read(any()) } throws IllegalStateException("synthetic-private-post") },
             Row(
                 "관리자 집계 런타임 실패", "/api/v1/admin/users/stats/total-users", admin, 500,
-                "{\"code\":500,\"message\":\"서버 에러!\",\"data\":null}",
+                "{\"code\":500,\"errorCode\":\"INTERNAL_SERVER_ERROR\",\"message\":\"서버 내부 오류가 발생했습니다.\",\"data\":null}",
             ) { every { RelaxedBeans.mock<TotalUserCountQuery>().count() } throws IllegalStateException("synthetic-admin-count") },
             Row(
                 "차단 상태 저장소 실패", "/api/v1/notes/blocks/status", user, 503,
@@ -98,8 +98,8 @@ class AdviceScopeHttpTest {
                     TransactionSystemException("synthetic-status-commit")
             },
             Row(
-                "회원 없음", "/api/v1/users/me", user, 400,
-                "{\"code\":400,\"message\":\"존재하지 않는 회원입니다.\",\"data\":null}",
+                "회원 없음", "/api/v1/users/me", user, 404,
+                "{\"code\":404,\"errorCode\":\"USER_NOT_FOUND\",\"message\":\"존재하지 않는 회원입니다.\",\"data\":null}",
             ) { every { RelaxedBeans.mock<UserProfileQuery>().require(any()) } throws UserNotFoundException() },
         )
     }

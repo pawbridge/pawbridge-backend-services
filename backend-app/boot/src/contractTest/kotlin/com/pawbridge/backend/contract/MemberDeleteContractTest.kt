@@ -326,7 +326,7 @@ class MemberDeleteContractTest : NoteContractBase() {
     }
 
     @Test
-    fun `없는 회원일 때__관리자가 삭제하면__400이고 아무것도 바뀌지 않는다`() {
+    fun `없는 회원일 때__관리자가 삭제하면__404이고 아무것도 바뀌지 않는다`() {
         // given
         val admin = token(ADMIN, "ROLE_ADMIN")
 
@@ -334,7 +334,7 @@ class MemberDeleteContractTest : NoteContractBase() {
         val reply = withoutWrites { deleteMember(admin, ids.last) }
 
         // then
-        assertSecurity(reply, 400, "존재하지 않는 회원입니다.")
+        assertError(reply, 404, "USER_NOT_FOUND", "존재하지 않는 회원입니다.")
         assertThat(callerCommunityKept()).isTrue()
     }
 
@@ -384,7 +384,7 @@ class MemberDeleteContractTest : NoteContractBase() {
         val (recovered, recoveredChanges) = observingChanges { deleteMember(admin) }
 
         // then
-        assertSecurity(failed, 503, "쪽지 정리가 완료되지 않았습니다. 회원 삭제를 다시 시도해 주세요.")
+        assertError(failed, 503, "MEMBER_CLEANUP_UNAVAILABLE", "쪽지 정리가 완료되지 않았습니다. 회원 삭제를 다시 시도해 주세요.")
         assertThat(changed).containsExactlyInAnyOrder("pawbridge_user.contact_deletions", "pawbridge_user.auth_sessions")
         assertThat(pendingAfterFailure).isTrue()
         assertThat(sessionRevokedAfterFailure).`as`("A member pending deletion cannot refresh").isTrue()
@@ -420,7 +420,7 @@ class MemberDeleteContractTest : NoteContractBase() {
         val (retried, retryChanges) = observingChanges { deleteMember(admin) }
 
         // then
-        assertSecurity(failed, 500, "서버 에러!")
+        assertError(failed, 500, "INTERNAL_SERVER_ERROR", "서버 내부 오류가 발생했습니다.")
         assertThat(changed).containsExactlyInAnyOrder(
             *COMMUNITY_TABLES,
             "pawbridge_animal.chatbot_sessions",

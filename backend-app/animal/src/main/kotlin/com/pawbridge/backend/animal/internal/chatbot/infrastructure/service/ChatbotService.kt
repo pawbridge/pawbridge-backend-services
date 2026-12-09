@@ -1,5 +1,6 @@
 package com.pawbridge.backend.animal.internal.chatbot.infrastructure.service
 
+import com.pawbridge.backend.animal.internal.application.AnimalInvalidRequestException
 import com.pawbridge.backend.animal.internal.chatbot.infrastructure.client.PythonChatbotClient
 import com.pawbridge.backend.animal.internal.chatbot.infrastructure.client.dto.PythonChatbotMessageRequest
 import com.pawbridge.backend.animal.internal.chatbot.infrastructure.client.dto.PythonChatbotMessageResponse
@@ -189,7 +190,7 @@ class ChatbotService(
                 } else {
                     chatbotSessionRepository.findByIdAndAnonymousSessionIdAndAnimal_Id(sessionId, anonymousSessionId, animal.id)
                 }
-                found.orElseThrow { IllegalArgumentException("Invalid chatbot session") }
+                found.orElseThrow { AnimalInvalidRequestException("대화 기록을 찾을 수 없습니다. 새 대화로 다시 질문해 주세요.") }
             }!!
         }
         return writes.execute { chatbotSessionRepository.save(newSession()) }!!
