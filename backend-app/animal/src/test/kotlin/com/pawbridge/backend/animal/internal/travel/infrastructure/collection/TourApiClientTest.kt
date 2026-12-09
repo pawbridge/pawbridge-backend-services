@@ -558,6 +558,29 @@ class TourApiClientTest {
     }
 
     @Test
+    fun `설명 칸에 줄바꿈이 있을 때__파싱하면__줄바꿈을 남기고 한 줄 값은 공백으로 잇는다`() {
+        // given
+        val body = payload(
+            "{\"contentid\":\"123\",\"title\":\"남이<br>섬\\n선착장\"," +
+                "\"usetime\":\"08:00-21:00<br>※ 선박운항\"," +
+                "\"overview\":\"옛 모습을 되찾았다. \\n전등사에는 <b>대웅전</b>이 있다.\\r\\n\\r\\n\\r\\n\\n끝\"," +
+                "\"etcAcmpyInfo\":\"- 입마개 착용<br />\\r\\n- 배변봉투 지참<BR>\\t- 목줄\"," +
+                "\"infotext\":\"<br>- 성인 19,000원\\n\"}",
+        )
+
+        // when
+        val data = client.parse(body, TourApiClient.Operation.COMMON, KEY)
+
+        // then
+        assertThat(data[0])
+            .containsEntry("title", "남이 섬 선착장")
+            .containsEntry("usetime", "08:00-21:00\n※ 선박운항")
+            .containsEntry("overview", "옛 모습을 되찾았다.\n전등사에는  대웅전 이 있다.\n\n끝")
+            .containsEntry("etcAcmpyInfo", "- 입마개 착용\n- 배변봉투 지참\n- 목줄")
+            .containsEntry("infotext", "- 성인 19,000원")
+    }
+
+    @Test
     fun `조건 문자열이 너무 길 때__파싱하면__자르지 않고 거부한다`() {
         // given
         val body = payload("{\"contentid\":\"123\",\"acmpyNeedMtr\":\"" + "x".repeat(10001) + "\"}")
