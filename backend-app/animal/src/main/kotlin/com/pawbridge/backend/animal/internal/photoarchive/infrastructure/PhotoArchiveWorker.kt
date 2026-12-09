@@ -25,6 +25,7 @@ class PhotoArchiveWorker(
         val completed: Int,
         val failed: Int,
         val superseded: Int,
+        val failures: Map<String, Int> = emptyMap(),
     )
 
     /** May wait for the current short claim transaction, but never interrupts an admitted item. */
@@ -47,11 +48,12 @@ class PhotoArchiveWorker(
         try {
             val result = runOnce()
             log.info(
-                "APMS photo archive: discovered={}, completed={}, failed={}, superseded={}",
+                "APMS photo archive: discovered={}, completed={}, failed={}, superseded={}, failures={}",
                 result.discoveredAnimals,
                 result.completed,
                 result.failed,
                 result.superseded,
+                result.failures,
             )
         } catch (failure: RuntimeException) {
             // Database failure must be visible but must not affect the APMS collection job.
@@ -71,6 +73,7 @@ class PhotoArchiveWorker(
             var completed = 0
             var failed = 0
             var superseded = 0
+            val failuresByCode = LinkedHashMap<String, Int>()
             var index = 0
             while (index < properties.maxPhotos && System.nanoTime() < deadline) {
                 var stopping = false
@@ -101,10 +104,15 @@ class PhotoArchiveWorker(
                     }
                 } catch (failure: RuntimeException) {
                     val known = knownFailure(failure)
-                    val code = if (known == null) "ARCHIVE_IO" else known.message
-                    val delay = if (known != null && known.slowRetry()) 86400 else retryDelay(claim.attempts)
+                    val code = known?.message ?: "ARCHIVE_IO"
+                    val failures = claim.attempts + 1
                     // If this DB write fails, propagate; the lease still permits recovery after expiry.
-                    store.retry(claim, code, delay)
+                    when {
+                        code in REJECTED_CODES -> store.reject(claim, code)
+                        code in MISSING_CODES && failures >= MISSING_AFTER -> store.missing(claim, code, missingDelay(failures))
+                        else -> store.retry(claim, code, if (known != null && known.slowRetry()) 86400 else retryDelay(claim.attempts))
+                    }
+                    failuresByCode.merge(code, 1, Int::plus)
                     failed++
                 }
                 if (Thread.currentThread().isInterrupted) {
@@ -112,7 +120,7 @@ class PhotoArchiveWorker(
                 }
                 index++
             }
-            return RunResult(discovered, completed, failed, superseded)
+            return RunResult(discovered, completed, failed, superseded, failuresByCode.toMap())
         } finally {
             synchronized(lifecycle) {
                 running.set(false)
@@ -140,6 +148,25 @@ class PhotoArchiveWorker(
         @JvmStatic
         fun retryDelay(attempts: Int): Int {
             return minOf(3600L, 60L shl minOf(6, maxOf(0, attempts))).toInt()
+        }
+
+        /**
+         * Failures since the last success or URL change (attempts counts every failure reason) after which a
+         * source answering 404/410 is treated as missing instead of a daily retry.
+         */
+        private const val MISSING_AFTER = 3
+        private const val DAY_SECONDS = 86400
+        private const val WEEK_SECONDS = 7 * DAY_SECONDS
+        private val MISSING_CODES = setOf("SOURCE_HTTP_404", "SOURCE_HTTP_410")
+
+        // The optimizer answers the same for the same bytes; retrying cannot succeed until the source changes.
+        private val REJECTED_CODES = setOf("OPTIMIZER_HTTP_413", "OPTIMIZER_HTTP_422")
+
+        /** 2 days at the third failure, then 4 days, then once a week. */
+        @JvmStatic
+        fun missingDelay(failures: Int): Int {
+            val doublings = minOf(3, maxOf(1, failures - MISSING_AFTER + 1))
+            return minOf(WEEK_SECONDS.toLong(), DAY_SECONDS.toLong() shl doublings).toInt()
         }
     }
 }

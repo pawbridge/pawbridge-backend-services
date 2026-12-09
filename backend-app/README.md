@@ -908,6 +908,8 @@ APMS 선택 단위100사례, 최초 Boot18사례와 필수 수정 뒤 선택2사
 
 R2 객체는 항상 raw 원본인 것이 아니라 Photo 계약의 원본 fallback 또는 fullsize WebP 결과다. stored SHA 기반 key와 실제 재조회한 bytes·MIME·해시가 일치해야 READY를 기록하고, lease/generation 및 현재 Animal 원문 URL이 다르면 완료를 거부한다. 기존 객체는 실패·URL변경·동물변경 때문에 자동 삭제하지 않는다. 보관 후 DB 완료가 실패하면 원문처럼 lease/재시도로 복구하며, 이를 원격 객체와 DB의 분산 원자성으로 표현하지 않는다.
 
+실패는 세 상태로 나눈다. 일시 실패는 `RETRY`(1분~1시간, 그 밖의 3xx/4xx는 하루)다. 원본 404/410이 마지막 성공·URL 변경 뒤 3번째 실패이면(`attempts`는 이유를 가리지 않고 센다) `MISSING`이며, 보호소에 있는(`NOTICE`·`PROTECT`) 동물만 2일·4일·7일 간격으로 다시 확인하고 떠난 동물은 확인하지 않는다. 압축 서비스의 413/422는 같은 파일로는 결과가 같으므로 `REJECTED`로 두고 다시 확인하지 않는다. 그래서 압축 서비스가 바뀌어도 이 사진은 URL이 바뀌거나 수동으로 되돌리기 전까지 다시 처리되지 않는다. 어느 상태든 원문 URL이 바뀌면 탐색이 `PENDING`으로 되돌린다. 실행 로그의 `failures`는 이번 실행의 실패 수를 이유별로 센다. 사진 검색 Gallery는 `READY`와 재확인 중(`RETRY`·`PROCESSING`)이거나 `MISSING`·`REJECTED`가 된 사진 가운데 현재 URL과 같은 보관본이 있는 것을 게시한다. 원본이 사라져도(404/410) 같은 URL의 보관본은 계속 게시한다. `PENDING`·`ABSENT`는 게시하지 않는다.
+
 기본 scan50/maxPhotos25/maxRun300초/lease300초/recheck7일, 최초 지연60초·주기15분을 유지한다. 종료는 새 claim을 막고 현재 항목을 기다린다. `apms-photo-archive.shutdown-timeout-seconds`는1..300/기본15이며, 초과·중단이면 interrupt와 고정 미완료 경고를 남긴다. scheduler의 isRunning=false나 context close 반환은 모든 원격 I/O/worker 완주를 보장하지 않는다. 실제 운영 인계에는 기존 scheduler 중단·배타 소유·전용 권한·키·Photo/R2 실제 검증이 별도로 필요하다.
 
 최초 업무·HTTP·Root 구성/종료 단위 35사례와 새 P19 합성 PostgreSQL 전체 6사례를 검증했다. P19는 source SELECT-only·전 열 불변, 외부 대역 callback의 실제 TX/활성 연결0, READY→기존 Gallery slot1, 실제 세션 잠금/SKIP LOCKED와 claim·lease·재시도·협력 종료를 다룬다. 두 claim SQL의 동시 중첩, 동시 source UPDATE, 전체 Spring context 종료와 실 APMS/R2/Photo·운영 활성화는 검증하지 않았다. P19는 정확한 전체 OwnedPostgresqlApmsPhotoArchiveTest와 전용 P19_PG_SETTINGS/PAWBRIDGE_OWNED_SETTINGS_ENV를 선택하고 XML6/완료6을 확인한다. 성공한 fixture를 자동 초기화·재실행하지 않는다.
