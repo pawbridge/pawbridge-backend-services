@@ -3,6 +3,7 @@ package com.pawbridge.backend.contract
 import com.pawbridge.backend.user.api.ContactMember
 import com.pawbridge.backend.user.api.ContactMemberUnavailableException
 import com.pawbridge.backend.user.api.UserNicknameUnavailableException
+import com.pawbridge.backend.user.internal.application.UserInvalidRequestException
 import com.pawbridge.backend.user.internal.contact.infrastructure.JdbcContactMemberQuery
 import com.pawbridge.backend.user.internal.contact.infrastructure.JdbcContactMembersQuery
 import com.pawbridge.backend.user.internal.directory.application.UserDirectoryQuery.Order
@@ -16,17 +17,17 @@ import com.pawbridge.backend.user.internal.profile.infrastructure.JdbcUserProfil
 import com.pawbridge.backend.user.internal.statistics.application.SignupStatisticsQuery.DailySignupStats
 import com.pawbridge.backend.user.internal.statistics.infrastructure.JdbcSignupStatisticsQuery
 import com.pawbridge.backend.user.internal.statistics.infrastructure.JdbcTotalUserCountQuery
+import org.assertj.core.api.Assertions.assertThat
+import org.assertj.core.api.Assertions.assertThatThrownBy
+import org.junit.jupiter.api.Tag
+import org.junit.jupiter.api.Test
+import org.springframework.dao.InvalidDataAccessApiUsageException
 import java.time.Clock
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneOffset
 import java.util.function.Supplier
-import org.assertj.core.api.Assertions.assertThat
-import org.assertj.core.api.Assertions.assertThatThrownBy
-import org.junit.jupiter.api.Tag
-import org.junit.jupiter.api.Test
-import org.springframework.dao.InvalidDataAccessApiUsageException
 
 /**
  * Read-side user repositories called directly: nickname and profile lookups, the contact projections, the favorite
@@ -315,7 +316,8 @@ class UserQueryRepositoryContractTest : UserRepositoryContractBase() {
         // when
         // then
         assertThatThrownBy { directory.page(null, null, Request(0, 10, listOf(Order("password", true, false)))) }
-            .isInstanceOf(IllegalArgumentException::class.java)
+            .isInstanceOf(UserInvalidRequestException::class.java)
+            .hasMessage("지원하지 않는 정렬 기준입니다.")
         assertThatThrownBy { directory.page(null, null, Request(Int.MAX_VALUE, 100, emptyList())) }
             .isInstanceOf(InvalidDataAccessApiUsageException::class.java)
         assertNoTransactionOpen()

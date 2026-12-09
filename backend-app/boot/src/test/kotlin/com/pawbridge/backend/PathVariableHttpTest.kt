@@ -109,7 +109,6 @@ class PathVariableHttpTest {
         private const val IDENTIFIER_400 =
             "{\"code\":400,\"message\":\"요청 경로의 식별자 형식이 올바르지 않습니다.\",\"data\":null}"
         private const val NOTE_400 = "{\"message\":\"요청 형식과 로그인 정보를 확인해 주세요.\"}"
-        private const val INTERNAL_500 = "{\"code\":500,\"message\":\"서버 에러!\",\"data\":null}"
         private const val NO_STORE = "no-store"
         private const val OVERFLOW = "9223372036854775808"
 
@@ -118,6 +117,13 @@ class PathVariableHttpTest {
             fun identifier(method: String, template: String, values: List<String>, role: String?, json: String? = null, multipart: Boolean = false) {
                 values.forEach { value ->
                     add(Row(method, template.replace("{x}", value), role, 400, IDENTIFIER_400, json = json, multipart = multipart))
+                }
+            }
+            // user는 공통 어드바이스가 응답한다. 문구에 경로 변수 이름이 들어간다.
+            fun common(method: String, template: String, name: String, values: List<String>, role: String, json: String? = null) {
+                val body = "{\"code\":400,\"errorCode\":\"BAD_REQUEST\",\"message\":\"요청 값 '$name'의 형식이 올바르지 않습니다.\",\"data\":null}"
+                values.forEach { value ->
+                    add(Row(method, template.replace("{x}", value), role, 400, body, json = json))
                 }
             }
             fun note(method: String, template: String, values: List<String>, json: String? = null) {
@@ -147,13 +153,11 @@ class PathVariableHttpTest {
             note("GET", "/api/v1/notes/recipients/{x}", longs)
             note("GET", "/api/v1/notes/{x}", listOf("not-a-uuid"))
             // user
-            identifier("DELETE", "/api/v1/admin/users/{x}", listOf("not-a-number"), "ROLE_ADMIN")
-            identifier("GET", "/api/v1/admin/users/{x}", listOf("not-a-number"), "ROLE_ADMIN")
-            identifier("PUT", "/api/v1/admin/users/{x}", listOf("bad"), "ROLE_ADMIN", json = "{}")
-            identifier("POST", "/api/v1/favorites/{x}", listOf("bad"), "ROLE_USER")
-            listOf("abc", "1.5", OVERFLOW, "-9223372036854775809").forEach { value ->
-                add(Row("GET", "/api/v1/favorites/$value/check", "ROLE_USER", 500, INTERNAL_500))
-            }
+            common("DELETE", "/api/v1/admin/users/{x}", "userId", listOf("not-a-number"), "ROLE_ADMIN")
+            common("GET", "/api/v1/admin/users/{x}", "userId", listOf("not-a-number"), "ROLE_ADMIN")
+            common("PUT", "/api/v1/admin/users/{x}", "userId", listOf("bad"), "ROLE_ADMIN", json = "{}")
+            common("POST", "/api/v1/favorites/{x}", "animalId", listOf("bad"), "ROLE_USER")
+            common("GET", "/api/v1/favorites/{x}/check", "animalId", listOf("abc", "1.5", OVERFLOW, "-9223372036854775809"), "ROLE_USER")
         }
     }
 }

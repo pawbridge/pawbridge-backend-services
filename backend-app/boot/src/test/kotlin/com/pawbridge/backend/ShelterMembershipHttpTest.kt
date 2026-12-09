@@ -2,12 +2,12 @@ package com.pawbridge.backend
 
 import com.ninjasquad.springmockk.MockkBean
 import com.pawbridge.backend.boot.configuration.ReadSecurityConfiguration
+import com.pawbridge.backend.boot.web.CommonExceptionHandler
 import com.pawbridge.backend.user.internal.shelter.application.ShelterMembership
 import com.pawbridge.backend.user.internal.shelter.application.ShelterMembershipRejectedException
 import com.pawbridge.backend.user.internal.shelter.web.AdminShelterApplicationController
 import com.pawbridge.backend.user.internal.shelter.web.AdminShelterMemberController
 import com.pawbridge.backend.user.internal.shelter.web.ShelterApplicationController
-import com.pawbridge.backend.user.internal.shelter.web.ShelterMembershipExceptionHandler
 import io.mockk.confirmVerified
 import io.mockk.every
 import io.mockk.verify
@@ -41,9 +41,9 @@ import java.time.LocalDateTime
         ShelterApplicationController::class,
         AdminShelterApplicationController::class,
         AdminShelterMemberController::class,
-        ShelterMembershipExceptionHandler::class,
         ReadSecurityConfiguration::class,
         F3TestInputs.SecurityInputs::class,
+        CommonExceptionHandler::class,
     ],
 )
 class ShelterMembershipHttpTest {
@@ -176,6 +176,7 @@ class ShelterMembershipHttpTest {
             .andExpect(content().string(""))
         missingEnd
             .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.errorCode").value("BAD_REQUEST"))
             .andExpect(jsonPath("$.message").value("필수 요청 파라미터 'endDate'(이)가 누락되었습니다."))
         confirmVerified(memberships)
     }
@@ -206,7 +207,9 @@ class ShelterMembershipHttpTest {
             .andReturn().response
 
         // then
-        assertThat(response.contentAsString).doesNotContain("synthetic-private-secret")
+        assertThat(response.contentAsString)
+            .doesNotContain("synthetic-private-secret")
+            .contains(if (phase == "business") "\"errorCode\":\"SHELTER_APPLICATION_CONFLICT\"" else "\"errorCode\":\"INTERNAL_SERVER_ERROR\"")
         assertThat(response.getHeader("Cache-Control")).contains("no-store")
         verify(exactly = 1) { memberships.approve(7, 91, "reg", "note") }
         cleared()

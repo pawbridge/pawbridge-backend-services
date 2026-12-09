@@ -4,6 +4,9 @@ import ch.qos.logback.classic.Level
 import ch.qos.logback.classic.Logger
 import ch.qos.logback.classic.spi.ILoggingEvent
 import ch.qos.logback.core.read.ListAppender
+import com.pawbridge.backend.boot.web.CommonExceptionHandler
+import com.pawbridge.backend.common.error.BusinessExceptionTranslator
+import com.pawbridge.backend.common.error.ErrorResponse
 import com.pawbridge.backend.community.internal.comment.web.CommentDeleteController
 import com.pawbridge.backend.community.internal.comment.web.CommentDeleteExceptionHandler
 import com.pawbridge.backend.community.internal.comment.web.CommentUpdateController
@@ -12,14 +15,15 @@ import com.pawbridge.backend.community.internal.post.web.ApiResponse
 import com.pawbridge.backend.community.internal.post.web.PostCreateExceptionHandler
 import com.pawbridge.backend.community.internal.post.web.PostDeleteExceptionHandler
 import com.pawbridge.backend.community.internal.post.web.PostUpdateExceptionHandler
-import com.pawbridge.backend.user.internal.profile.web.UserProfileController
-import com.pawbridge.backend.user.internal.profile.web.UserProfileExceptionHandler
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Timeout
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.MethodSource
 import org.slf4j.LoggerFactory
+import org.springframework.beans.factory.support.DefaultListableBeanFactory
 import org.springframework.http.ResponseEntity
+import org.springframework.mock.web.MockHttpServletRequest
+import org.springframework.web.context.request.ServletWebRequest
 import java.io.IOException
 import java.sql.SQLException
 
@@ -162,10 +166,13 @@ class ErrorLoggingContractTest {
                 "JdbcCommentDeletion.java", CommentDeleteController.Response<Void?>(500, "서버 에러!", null),
             ) { CommentDeleteExceptionHandler().serverError(it) },
             Handler(
-                "회원 프로필 조회", UserProfileExceptionHandler::class.java, "Unexpected user profile lookup failure",
+                "공통 어드바이스(회원 프로필 조회)", CommonExceptionHandler::class.java, "처리하지 못한 오류(예외 문구 제외)",
                 "com.pawbridge.backend.user.internal.profile.infrastructure.JdbcUserProfileQuery", "require",
-                "JdbcUserProfileQuery.java", UserProfileController.Response<Void?>(500, "서버 에러!", null),
-            ) { UserProfileExceptionHandler().serverError(it) },
+                "JdbcUserProfileQuery.java", ErrorResponse(500, "INTERNAL_SERVER_ERROR", "서버 내부 오류가 발생했습니다."),
+            ) {
+                CommonExceptionHandler(DefaultListableBeanFactory().getBeanProvider(BusinessExceptionTranslator::class.java))
+                    .unexpected(it, ServletWebRequest(MockHttpServletRequest()))!!
+            },
         )
     }
 }

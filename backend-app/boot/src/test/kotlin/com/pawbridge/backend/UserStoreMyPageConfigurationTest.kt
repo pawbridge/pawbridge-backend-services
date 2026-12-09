@@ -6,7 +6,6 @@ import com.pawbridge.backend.user.internal.profile.application.UserProfileQuery
 import com.pawbridge.backend.user.internal.storemypage.application.StoreMyPage
 import com.pawbridge.backend.user.internal.storemypage.infrastructure.ModuleStoreMyPage
 import com.pawbridge.backend.user.internal.storemypage.web.StoreMyPageController
-import com.pawbridge.backend.user.internal.storemypage.web.StoreMyPageExceptionHandler
 import io.mockk.justRun
 import io.mockk.mockk
 import io.mockk.verify
@@ -41,7 +40,6 @@ class UserStoreMyPageConfigurationTest {
             assertThat(context).hasNotFailed()
             assertThat(context.getBeansOfType(StoreMyPage::class.java)).isEmpty()
             assertThat(context.getBeansOfType(StoreMyPageController::class.java)).isEmpty()
-            assertThat(context.getBeansOfType(StoreMyPageExceptionHandler::class.java)).isEmpty()
             assertThat(context.getBeansOfType(StoreMemberReads::class.java)).isEmpty()
             assertThat(context.getBeansOfType(EntityManagerFactory::class.java)).isEmpty()
         }
@@ -60,7 +58,6 @@ class UserStoreMyPageConfigurationTest {
                 assertThat(context).hasSingleBean(StoreMemberReads::class.java)
                 assertThat(context.getBean(StoreMyPage::class.java)).isInstanceOf(ModuleStoreMyPage::class.java)
                 assertThat(context.getBeansOfType(StoreMyPageController::class.java)).hasSize(1)
-                assertThat(context.getBeansOfType(StoreMyPageExceptionHandler::class.java)).hasSize(1)
 
                 val jdbc = context.getBean("userStoreModuleJdbc", JdbcTemplate::class.java)
                 assertThat(jdbc.queryTimeout).isEqualTo(5)

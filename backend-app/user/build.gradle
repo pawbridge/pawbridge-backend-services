@@ -3,6 +3,7 @@ plugins {
 }
 
 dependencies {
+    implementation project(':common')
     implementation project(':store')
     implementation project(':animal')
     implementation 'org.springframework.security:spring-security-oauth2-client'

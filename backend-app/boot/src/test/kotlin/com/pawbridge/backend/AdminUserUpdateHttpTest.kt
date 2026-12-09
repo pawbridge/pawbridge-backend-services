@@ -3,14 +3,15 @@ package com.pawbridge.backend
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.ninjasquad.springmockk.MockkBean
 import com.pawbridge.backend.boot.configuration.ReadSecurityConfiguration
+import com.pawbridge.backend.boot.web.CommonExceptionHandler
+import com.pawbridge.backend.common.error.ErrorResponse
 import com.pawbridge.backend.user.internal.adminupdate.application.AdminUserUpdate
 import com.pawbridge.backend.user.internal.adminupdate.application.AdminUserUpdate.Changes
 import com.pawbridge.backend.user.internal.adminupdate.application.AdminUserUpdate.Role
 import com.pawbridge.backend.user.internal.adminupdate.application.ShelterApprovalRequiredException
 import com.pawbridge.backend.user.internal.adminupdate.web.AdminUserUpdateController
-import com.pawbridge.backend.user.internal.adminupdate.web.AdminUserUpdateExceptionHandler
+import com.pawbridge.backend.user.internal.infrastructure.UserRollbackCharsetTranslator
 import com.pawbridge.backend.user.internal.nickname.application.NicknameDuplicateException
-import com.pawbridge.backend.user.internal.nickname.web.UserNicknameController
 import com.pawbridge.backend.user.internal.profile.application.UserNotFoundException
 import io.mockk.confirmVerified
 import io.mockk.every
@@ -47,9 +48,10 @@ import java.util.stream.Stream
 @ContextConfiguration(
     classes = [
         AdminUserUpdateController::class,
-        AdminUserUpdateExceptionHandler::class,
         ReadSecurityConfiguration::class,
         F3TestInputs.SecurityInputs::class,
+        UserRollbackCharsetTranslator::class,
+        CommonExceptionHandler::class,
     ],
 )
 class AdminUserUpdateHttpTest {
@@ -135,7 +137,7 @@ class AdminUserUpdateHttpTest {
             .andExpect(status().isBadRequest())
             .andExpect(
                 content().json(
-                    "{\"code\":400,\"message\":\"nickname: 닉네임은 2~16자의 영문, 숫자, 한글만 가능합니다.\",\"data\":null}",
+                    "{\"code\":400,\"errorCode\":\"BAD_REQUEST\",\"message\":\"nickname: 닉네임은 2~16자의 영문, 숫자, 한글만 가능합니다.\",\"data\":null}",
                     JsonCompareMode.STRICT,
                 ),
             )
@@ -157,7 +159,7 @@ class AdminUserUpdateHttpTest {
             .andExpect(status().isBadRequest())
             .andExpect(
                 content().json(
-                    "{\"code\":400,\"message\":\"요청 본문 형식이 올바르지 않습니다.\",\"data\":null}",
+                    "{\"code\":400,\"errorCode\":\"BAD_REQUEST\",\"message\":\"요청 본문 형식이 올바르지 않습니다.\",\"data\":null}",
                     JsonCompareMode.STRICT,
                 ),
             )
@@ -170,6 +172,7 @@ class AdminUserUpdateHttpTest {
     fun `승인 누락 중복 DB 또는 커밋 실패__처리하면__원래 상태를 유지하고 내부 정보를 숨긴다`(
         failure: RuntimeException,
         code: Int,
+        errorCode: String,
         message: String,
     ) {
         // given
@@ -183,7 +186,7 @@ class AdminUserUpdateHttpTest {
             .andExpect(status().`is`(code))
             .andExpect(
                 content().json(
-                    ObjectMapper().writeValueAsString(UserNicknameController.Response<Void?>(code, message, null)),
+                    ObjectMapper().writeValueAsString(ErrorResponse(code, errorCode, message)),
                     JsonCompareMode.STRICT,
                 ),
             )
@@ -194,6 +197,7 @@ class AdminUserUpdateHttpTest {
 
     companion object {
         private const val PATH = "/api/v1/admin/users/"
+        private const val INTERNAL = "서버 내부 오류가 발생했습니다."
 
         @JvmStatic
         fun failures(): Stream<Arguments> {
@@ -203,14 +207,15 @@ class AdminUserUpdateHttpTest {
                 ),
             )
             return Stream.of(
-                Arguments.of(UserNotFoundException(), 400, "존재하지 않는 회원입니다."),
-                Arguments.of(ShelterApprovalRequiredException(), 400, "보호소 권한은 담당자 신청 승인으로 부여해야 합니다."),
-                Arguments.of(NicknameDuplicateException(), 409, "이미 사용 중인 닉네임입니다."),
-                Arguments.of(DataIntegrityViolationException("synthetic unique race"), 500, "서버 에러!"),
-                Arguments.of(TransactionSystemException("synthetic-private-commit"), 500, "서버 에러!"),
+                Arguments.of(UserNotFoundException(), 404, "USER_NOT_FOUND", "존재하지 않는 회원입니다."),
+                Arguments.of(ShelterApprovalRequiredException(), 400, "SHELTER_APPROVAL_REQUIRED", "보호소 권한은 담당자 신청 승인으로 부여해야 합니다."),
+                Arguments.of(NicknameDuplicateException(), 409, "NICKNAME_DUPLICATE", "이미 사용 중인 닉네임입니다."),
+                Arguments.of(DataIntegrityViolationException("synthetic unique race"), 500, "INTERNAL_SERVER_ERROR", INTERNAL),
+                Arguments.of(TransactionSystemException("synthetic-private-commit"), 500, "INTERNAL_SERVER_ERROR", INTERNAL),
                 Arguments.of(
                     DataIntegrityViolationException("synthetic wrapper", charset),
                     400,
+                    "UNSUPPORTED_CHARACTERS",
                     "일부 이모지 등 지원하지 않는 문자를 제외해 주세요.",
                 ),
             )
