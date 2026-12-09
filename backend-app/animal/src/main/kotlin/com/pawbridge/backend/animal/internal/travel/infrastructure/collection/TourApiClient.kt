@@ -243,7 +243,7 @@ class TourApiClient internal constructor(
                 for (field in FIELDS) {
                     val value = row.path(field)
                     if (value.isTextual || value.isNumber) {
-                        values[field] = clean(value.asText(), key)
+                        values[field] = clean(value.asText(), key, field !in SINGLE_LINE_FIELDS)
                     }
                 }
                 if (operation == Operation.REGIONS) {
@@ -290,15 +290,24 @@ class TourApiClient internal constructor(
         }
     }
 
-    private fun clean(value: String, key: String): String {
+    private fun clean(value: String, key: String, keepLineBreaks: Boolean): String {
         var text = HtmlUtils.htmlUnescape(value)
         for (secret in listOf(key, encode(key))) {
             text = Pattern.compile(Pattern.quote(secret), Pattern.CASE_INSENSITIVE).matcher(text).replaceAll("[REDACTED]")
         }
         // This is plain text, never trusted HTML. Callers must render as text too.
-        val withoutMarkup = MARKUP.replace(text, " ")
-        val withoutControls = CONTROL_CHARACTERS.replace(withoutMarkup, " ")
-        text = javaStrip(withoutControls)
+        if (keepLineBreaks) {
+            // 설명 칸의 줄바꿈(<br>, 개행)은 \n 하나로 남긴다. 화면은 평문의 \n만 줄바꿈으로 보여 준다.
+            text = LINE_BREAK.replace(text, "\n")
+            text = MARKUP.replace(text, " ")
+            text = CONTROL_CHARACTERS_EXCEPT_LINE_FEED.replace(text, " ")
+            text = AROUND_LINE_FEED.replace(text, "\n")
+            text = BLANK_LINES.replace(text, "\n\n")
+        } else {
+            text = MARKUP.replace(text, " ")
+            text = CONTROL_CHARACTERS.replace(text, " ")
+        }
+        text = javaStrip(text)
         // Reject unusually large fields instead of silently dropping a restriction at the end.
         if (text.length > 10000) {
             throw PetTravelException.unavailable(INVALID_BODY)
@@ -391,6 +400,12 @@ class TourApiClient internal constructor(
         private val SERIAL_NUMBER = Regex("[A-Za-z0-9_-]{1,32}")
         private val MARKUP = Regex("(?is)</?[a-z][a-z0-9]*(?:\\s[^<>]*)?/?>|<!--.*?-->")
         private val CONTROL_CHARACTERS = Regex("[\\p{Cntrl}]")
+
+        // <br> 바로 뒤의 개행은 같은 줄바꿈 하나로 센다.
+        private val LINE_BREAK = Regex("(?i)<br(?:\\s[^<>]*)?/?>[ \\t]*(?:\\r\\n|\\r|\\n)?|\\r\\n|\\r")
+        private val CONTROL_CHARACTERS_EXCEPT_LINE_FEED = Regex("[\\p{Cntrl}&&[^\\n]]")
+        private val AROUND_LINE_FEED = Regex(" *\\n *")
+        private val BLANK_LINES = Regex("\\n{3,}")
         private val PROVIDER_CODE = Regex("[0-9A-Za-z]{1,8}")
         private val XML_REASON_CODE = Regex("<returnReasonCode>\\s*([0-9]{1,4})\\s*</returnReasonCode>")
 
@@ -406,6 +421,14 @@ class TourApiClient internal constructor(
             "chkcreditcardleports", "expagerangeleports", "infocenterleports", "openperiod", "parkingleports",
             "parkingfeeleports", "reservation", "restdateleports", "scaleleports", "usefeeleports",
             "usetimeleports", "infoname", "infotext", "fldgubun",
+            "serialnum", "imgname", "originimgurl", "smallimageurl",
+        )
+
+        // 식별자, 코드, 이름, 주소, URL처럼 한 줄로 쓰는 값. 나머지 설명 칸은 줄바꿈을 보존한다.
+        private val SINGLE_LINE_FIELDS = setOf(
+            "code", "name", "contentid", "title", "addr1", "addr2", "firstimage", "cpyrhtDivCd", "acmpyTypeCd",
+            "areacode", "sigungucode", "modifiedtime", "showflag", "contenttypeid", "mapx", "mapy",
+            "lDongRegnCd", "lDongSignguCd", "infoname", "fldgubun",
             "serialnum", "imgname", "originimgurl", "smallimageurl",
         )
 
