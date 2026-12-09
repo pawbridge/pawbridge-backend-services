@@ -3,18 +3,19 @@ package com.pawbridge.backend.community.internal.post.infrastructure
 import com.fasterxml.jackson.core.JsonProcessingException
 import com.fasterxml.jackson.core.type.TypeReference
 import com.fasterxml.jackson.databind.ObjectMapper
+import com.pawbridge.backend.community.internal.application.CommunityInvalidRequestException
 import com.pawbridge.backend.community.internal.post.application.PostListReader
 import com.pawbridge.backend.community.internal.post.application.PostPageReader
 import com.pawbridge.backend.community.internal.post.application.PostReader
 import com.pawbridge.backend.community.internal.post.application.PostSnapshot
-import java.sql.ResultSet
-import java.util.Calendar
-import java.util.Optional
-import java.util.TimeZone
 import org.springframework.dao.InvalidDataAccessApiUsageException
 import org.springframework.jdbc.core.JdbcOperations
 import org.springframework.jdbc.core.RowMapper
 import org.springframework.transaction.support.TransactionOperations
+import java.sql.ResultSet
+import java.util.Calendar
+import java.util.Optional
+import java.util.TimeZone
 
 class JdbcPostReader(
     private val jdbc: JdbcOperations,
@@ -65,7 +66,7 @@ class JdbcPostReader(
 
     private fun sortExpression(order: PostPageReader.Order): String {
         val property = java.beans.Introspector.decapitalize(order.property)
-        var column = SORT_COLUMNS[property] ?: throw IllegalArgumentException("Unknown post sort property")
+        var column = SORT_COLUMNS[property] ?: throw CommunityInvalidRequestException("지원하지 않는 정렬 기준입니다.")
         if (order.ignoreCase && (property == "title" || property == "content")) {
             column = "lower($column)"
         }

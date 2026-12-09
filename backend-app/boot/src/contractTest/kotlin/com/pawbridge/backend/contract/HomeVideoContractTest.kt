@@ -80,7 +80,7 @@ class HomeVideoContractTest : ApiContractTestBase() {
     }
 
     @Test
-    fun `확인 시각 열 권한이 없을 때__목록을 조회하면__안전한 503이고 비공개 메타데이터가 로그에 없으며 복구되면 조회된다`() {
+    fun `확인 시각 열 권한이 없을 때__목록을 조회하면__안전한 500이고 비공개 메타데이터가 로그에 없으며 복구되면 조회된다`() {
         // given
         // when
         val (denied, logs) = capturingLogs {
@@ -91,8 +91,8 @@ class HomeVideoContractTest : ApiContractTestBase() {
         val recovered = get("/api/v1/home/videos")
 
         // then
-        assertThat(denied.status).isEqualTo(503)
-        assertThat(denied.text).isEqualTo("""{"code":503,"message":"영상을 처리하지 못했습니다. 잠시 후 다시 시도해 주세요.","data":null}""")
+        assertThat(denied.status).isEqualTo(500)
+        assertThat(denied.text).isEqualTo("""{"code":500,"errorCode":"INTERNAL_SERVER_ERROR","message":"서버 내부 오류가 발생했습니다.","data":null}""")
         assertThat(recovered.data.toList()).isEqualTo(expected)
         for (secret in listOf("F15_PRIVATE_TITLE_NOT_LOGGED", "F15_PRIVATE_CHANNEL_NOT_LOGGED", "F15_PRIVATE_METADATA",
             ContractPostgres.appPassword, ContractApplicationInitializer.jwtSecret)) {

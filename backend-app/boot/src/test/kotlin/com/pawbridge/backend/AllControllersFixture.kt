@@ -3,13 +3,9 @@ package com.pawbridge.backend
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.pawbridge.backend.boot.web.CommonExceptionHandler
 import com.pawbridge.backend.community.internal.comment.web.CommentCreateController
-import com.pawbridge.backend.community.internal.comment.web.CommentCreateExceptionHandler
 import com.pawbridge.backend.community.internal.comment.web.CommentDeleteController
-import com.pawbridge.backend.community.internal.comment.web.CommentDeleteExceptionHandler
 import com.pawbridge.backend.community.internal.comment.web.CommentReadController
-import com.pawbridge.backend.community.internal.comment.web.CommentReadExceptionHandler
 import com.pawbridge.backend.community.internal.comment.web.CommentUpdateController
-import com.pawbridge.backend.community.internal.comment.web.CommentUpdateExceptionHandler
 import com.pawbridge.backend.community.internal.note.web.NoteBlockCreateController
 import com.pawbridge.backend.community.internal.note.web.NoteBlockCreateExceptionHandler
 import com.pawbridge.backend.community.internal.note.web.NoteBlockListController
@@ -34,14 +30,10 @@ import com.pawbridge.backend.community.internal.note.web.PrivateNoteReadControll
 import com.pawbridge.backend.community.internal.note.web.PrivateNoteReadExceptionHandler
 import com.pawbridge.backend.community.internal.post.web.AdminPostDeleteController
 import com.pawbridge.backend.community.internal.post.web.AdminPostReadController
-import com.pawbridge.backend.community.internal.post.web.AdminPostReadExceptionHandler
 import com.pawbridge.backend.community.internal.post.web.AdminPostUpdateController
 import com.pawbridge.backend.community.internal.post.web.PostDeleteController
-import com.pawbridge.backend.community.internal.post.web.PostDeleteExceptionHandler
 import com.pawbridge.backend.community.internal.post.web.PostReadController
-import com.pawbridge.backend.community.internal.post.web.PostReadExceptionHandler
 import com.pawbridge.backend.community.internal.post.web.PostUpdateController
-import com.pawbridge.backend.community.internal.post.web.PostUpdateExceptionHandler
 import com.pawbridge.backend.store.internal.payment.web.MockOrderPaymentController
 import com.pawbridge.backend.store.internal.payment.web.MockOrderPaymentExceptionHandler
 import com.pawbridge.backend.user.internal.adminupdate.web.AdminUserUpdateController
@@ -97,9 +89,6 @@ class AllControllers {
         )
 
         val HANDLERS: List<KClass<*>> = listOf(
-            AdminPostReadExceptionHandler::class, PostReadExceptionHandler::class, PostDeleteExceptionHandler::class,
-            PostUpdateExceptionHandler::class, CommentCreateExceptionHandler::class, CommentReadExceptionHandler::class,
-            CommentDeleteExceptionHandler::class, CommentUpdateExceptionHandler::class,
             NoteBlockCreateExceptionHandler::class, NoteBlockRemoveExceptionHandler::class, NoteBlockStatusExceptionHandler::class,
             NoteBlockListExceptionHandler::class, NoteDeletionExceptionHandler::class,
             NoteFavoriteExceptionHandler::class, NoteReadMutationExceptionHandler::class,

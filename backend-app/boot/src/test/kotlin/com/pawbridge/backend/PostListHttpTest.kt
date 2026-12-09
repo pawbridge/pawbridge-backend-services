@@ -5,11 +5,11 @@ import ch.qos.logback.classic.spi.ILoggingEvent
 import ch.qos.logback.core.read.ListAppender
 import com.ninjasquad.springmockk.MockkBean
 import com.pawbridge.backend.boot.configuration.ReadSecurityConfiguration
+import com.pawbridge.backend.boot.web.CommonExceptionHandler
 import com.pawbridge.backend.community.internal.post.application.ListPosts
 import com.pawbridge.backend.community.internal.post.application.PostDetails
 import com.pawbridge.backend.community.internal.post.application.ReadPost
 import com.pawbridge.backend.community.internal.post.web.PostReadController
-import com.pawbridge.backend.community.internal.post.web.PostReadExceptionHandler
 import io.mockk.confirmVerified
 import io.mockk.every
 import io.mockk.verify
@@ -39,9 +39,9 @@ import java.time.LocalDateTime
 @ContextConfiguration(
     classes = [
         PostReadController::class,
-        PostReadExceptionHandler::class,
         ReadSecurityConfiguration::class,
         F3TestInputs.SecurityInputs::class,
+        CommonExceptionHandler::class,
     ],
 )
 class PostListHttpTest {
@@ -182,7 +182,7 @@ class PostListHttpTest {
         result
             .andExpect(status().isInternalServerError())
             .andExpect(
-                content().json("{\"code\":500,\"message\":\"서버 에러!\",\"data\":null}", JsonCompareMode.STRICT),
+                content().json("{\"code\":500,\"errorCode\":\"INTERNAL_SERVER_ERROR\",\"message\":\"서버 내부 오류가 발생했습니다.\",\"data\":null}", JsonCompareMode.STRICT),
             )
         assertThat(appender.list).allSatisfy { event ->
             assertThat(event.throwableProxy).isNull()

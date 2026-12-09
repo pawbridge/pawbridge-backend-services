@@ -11,7 +11,6 @@ import com.pawbridge.backend.community.internal.note.web.NoteRecipientExceptionH
 import com.pawbridge.backend.community.internal.post.application.ListPosts
 import com.pawbridge.backend.community.internal.post.application.ReadPost
 import com.pawbridge.backend.community.internal.post.web.PostReadController
-import com.pawbridge.backend.community.internal.post.web.PostReadExceptionHandler
 import com.pawbridge.backend.user.api.ContactMember
 import com.pawbridge.backend.user.api.ContactMemberQuery
 import com.pawbridge.backend.user.api.ContactMemberUnavailableException
@@ -59,7 +58,6 @@ import java.util.stream.Stream
         ReadNoteRecipient::class,
         FavoriteStatusController::class,
         PostReadController::class,
-        PostReadExceptionHandler::class,
         ReadSecurityConfiguration::class,
         F3TestInputs.SecurityInputs::class,
         CommonExceptionHandler::class,

@@ -5,7 +5,6 @@ import com.pawbridge.backend.community.internal.comment.application.CommentListR
 import com.pawbridge.backend.community.internal.comment.application.ListComments
 import com.pawbridge.backend.community.internal.comment.infrastructure.JdbcCommentReader
 import com.pawbridge.backend.community.internal.comment.web.CommentReadController
-import com.pawbridge.backend.community.internal.comment.web.CommentReadExceptionHandler
 import com.pawbridge.backend.community.internal.post.application.ListPosts
 import com.pawbridge.backend.community.internal.post.application.PostListReader
 import com.pawbridge.backend.community.internal.post.application.PostReader
@@ -15,14 +14,11 @@ import com.pawbridge.backend.community.internal.post.application.SearchPosts
 import com.pawbridge.backend.community.internal.post.infrastructure.JdbcPostReader
 import com.pawbridge.backend.community.internal.post.infrastructure.JdbcPostSearchReader
 import com.pawbridge.backend.community.internal.post.web.PostReadController
-import com.pawbridge.backend.community.internal.post.web.PostReadExceptionHandler
 import com.pawbridge.backend.community.internal.post.web.PostSearchController
-import com.pawbridge.backend.community.internal.post.web.PostSearchExceptionHandler
 import com.pawbridge.backend.user.api.UserNicknameQuery
 import com.pawbridge.backend.user.internal.nickname.infrastructure.JdbcUserNicknameQuery
 import com.zaxxer.hikari.HikariConfig
 import com.zaxxer.hikari.HikariDataSource
-import javax.sql.DataSource
 import org.springframework.beans.factory.annotation.Qualifier
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
@@ -30,6 +26,7 @@ import org.springframework.context.annotation.Import
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.jdbc.support.JdbcTransactionManager
 import org.springframework.transaction.support.TransactionTemplate
+import javax.sql.DataSource
 
 @Configuration(proxyBeanMethods = false)
 @Import(ReadSecurityConfiguration::class)
@@ -127,11 +124,6 @@ class ReadConfiguration {
     }
 
     @Bean
-    fun postReadExceptionHandler(): PostReadExceptionHandler {
-        return PostReadExceptionHandler()
-    }
-
-    @Bean
     fun commentReader(
         @Qualifier("readJdbc") readJdbc: JdbcTemplate,
         @Qualifier("readOnlyTransaction") readOnlyTransaction: TransactionTemplate,
@@ -147,11 +139,6 @@ class ReadConfiguration {
     @Bean
     fun commentReadController(listComments: ListComments): CommentReadController {
         return CommentReadController(listComments)
-    }
-
-    @Bean
-    fun commentReadExceptionHandler(): CommentReadExceptionHandler {
-        return CommentReadExceptionHandler()
     }
 
     @Bean(destroyMethod = "close")
@@ -171,10 +158,5 @@ class ReadConfiguration {
     @Bean
     fun postSearchController(searchPosts: SearchPosts): PostSearchController {
         return PostSearchController(searchPosts)
-    }
-
-    @Bean
-    fun postSearchExceptionHandler(): PostSearchExceptionHandler {
-        return PostSearchExceptionHandler()
     }
 }

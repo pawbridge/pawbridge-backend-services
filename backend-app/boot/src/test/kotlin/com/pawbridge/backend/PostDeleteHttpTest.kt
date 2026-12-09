@@ -2,13 +2,13 @@ package com.pawbridge.backend
 
 import com.ninjasquad.springmockk.MockkBean
 import com.pawbridge.backend.boot.configuration.ReadSecurityConfiguration
+import com.pawbridge.backend.boot.web.CommonExceptionHandler
 import com.pawbridge.backend.community.internal.post.application.DeletePost
 import com.pawbridge.backend.community.internal.post.application.PostDeletion
 import com.pawbridge.backend.community.internal.post.application.PostMediaRemover
 import com.pawbridge.backend.community.internal.post.application.PostReader
 import com.pawbridge.backend.community.internal.post.application.PostSnapshot
 import com.pawbridge.backend.community.internal.post.web.PostDeleteController
-import com.pawbridge.backend.community.internal.post.web.PostDeleteExceptionHandler
 import io.jsonwebtoken.Jwts
 import io.mockk.confirmVerified
 import io.mockk.every
@@ -45,10 +45,10 @@ import java.util.stream.Stream
 @ContextConfiguration(
     classes = [
         PostDeleteController::class,
-        PostDeleteExceptionHandler::class,
         ReadSecurityConfiguration::class,
         F3TestInputs.SecurityInputs::class,
         PostDeleteHttpTest.UseCase::class,
+        CommonExceptionHandler::class,
     ],
 )
 class PostDeleteHttpTest {
@@ -116,6 +116,7 @@ class PostDeleteHttpTest {
         result
             .andExpect(status().isForbidden())
             .andExpect(jsonPath("$.code").value(403))
+            .andExpect(jsonPath("$.errorCode").value("POST_FORBIDDEN"))
             .andExpect(jsonPath("$.message").value("게시글에 접근할 권한이 없습니다."))
         confirmVerified(media, deletion)
     }
@@ -133,6 +134,7 @@ class PostDeleteHttpTest {
         // then
         result
             .andExpect(status().isNotFound())
+            .andExpect(jsonPath("$.errorCode").value("POST_NOT_FOUND"))
             .andExpect(jsonPath("$.message").value("게시글을 찾을 수 없습니다."))
         confirmVerified(media, deletion)
     }
@@ -153,7 +155,7 @@ class PostDeleteHttpTest {
         result
             .andExpect(status().isInternalServerError())
             .andExpect(jsonPath("$.code").value(500))
-            .andExpect(jsonPath("$.message").value("서버 에러!"))
+            .andExpect(jsonPath("$.message").value("서버 내부 오류가 발생했습니다."))
             .andExpect(content().string(Matchers.not(Matchers.containsString("private-db-detail"))))
         verify(exactly = 1) { deletion.delete(42, 7) }
         assertThat(SecurityContextHolder.getContext().authentication).isNull()

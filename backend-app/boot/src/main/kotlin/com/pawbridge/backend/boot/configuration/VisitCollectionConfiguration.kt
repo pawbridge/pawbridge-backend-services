@@ -6,8 +6,6 @@ import com.pawbridge.backend.community.internal.visit.application.VisitIdentity
 import com.pawbridge.backend.community.internal.visit.infrastructure.JdbcVisitCollection
 import com.pawbridge.backend.community.internal.visit.infrastructure.JdbcVisitCollectionStore
 import com.pawbridge.backend.community.internal.visit.web.VisitCollectionController
-import com.pawbridge.backend.community.internal.visit.web.VisitCollectionExceptionHandler
-import java.time.Clock
 import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.annotation.Qualifier
 import org.springframework.beans.factory.annotation.Value
@@ -24,6 +22,7 @@ import org.springframework.scheduling.annotation.Scheduled
 import org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler
 import org.springframework.transaction.support.TransactionTemplate
 import org.springframework.util.ErrorHandler
+import java.time.Clock
 
 @Configuration(proxyBeanMethods = false)
 @ConditionalOnProperty(prefix = "pawbridge.visits", name = ["collection-enabled"], havingValue = "true", matchIfMissing = false)
@@ -67,11 +66,6 @@ class VisitCollectionConfiguration(
         @Value("\${pawbridge.visits.allowed-origins:https://www.pawbridge.kr}") origins: String,
     ): VisitCollectionController {
         return VisitCollectionController(service, identity, clock, origins)
-    }
-
-    @Bean
-    fun visitCollectionExceptionHandler(): VisitCollectionExceptionHandler {
-        return VisitCollectionExceptionHandler()
     }
 
     @Bean

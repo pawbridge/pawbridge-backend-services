@@ -2,12 +2,12 @@ package com.pawbridge.backend
 
 import com.ninjasquad.springmockk.MockkBean
 import com.pawbridge.backend.boot.configuration.ReadSecurityConfiguration
+import com.pawbridge.backend.boot.web.CommonExceptionHandler
 import com.pawbridge.backend.community.internal.post.application.ListPosts
 import com.pawbridge.backend.community.internal.post.application.PostDetails
 import com.pawbridge.backend.community.internal.post.application.PostNotFoundException
 import com.pawbridge.backend.community.internal.post.application.ReadPost
 import com.pawbridge.backend.community.internal.post.web.PostReadController
-import com.pawbridge.backend.community.internal.post.web.PostReadExceptionHandler
 import io.mockk.confirmVerified
 import io.mockk.every
 import io.mockk.verify
@@ -36,9 +36,9 @@ import java.time.LocalDateTime
 @ContextConfiguration(
     classes = [
         PostReadController::class,
-        PostReadExceptionHandler::class,
         ReadSecurityConfiguration::class,
         F3TestInputs.SecurityInputs::class,
+        CommonExceptionHandler::class,
     ],
 )
 class PostReadHttpTest {
@@ -132,6 +132,7 @@ class PostReadHttpTest {
         result
             .andExpect(status().isNotFound())
             .andExpect(jsonPath("$.code").value(404))
+            .andExpect(jsonPath("$.errorCode").value("POST_NOT_FOUND"))
             .andExpect(jsonPath("$.message").value("게시글을 찾을 수 없습니다."))
             .andExpect(jsonPath("$.data").isEmpty())
         verify(exactly = 1) { readPost.read(42) }
@@ -149,7 +150,7 @@ class PostReadHttpTest {
         result
             .andExpect(status().isInternalServerError())
             .andExpect(jsonPath("$.code").value(500))
-            .andExpect(jsonPath("$.message").value("서버 에러!"))
+            .andExpect(jsonPath("$.message").value("서버 내부 오류가 발생했습니다."))
             .andExpect(jsonPath("$.data").isEmpty())
         verify(exactly = 1) { readPost.read(42) }
     }

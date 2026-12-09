@@ -62,7 +62,7 @@ class CommentDeleteContractTest : CommentContractTestBase() {
             for (malformed in listOf("not-a-long", "9223372036854775808")) {
                 val reply = deleteComment(malformed, token, null, FORGED)
                 assertThat(reply.status).`as`(malformed).isEqualTo(400)
-                assertThat(reply.message).isEqualTo("요청 경로의 식별자 형식이 올바르지 않습니다.")
+                assertThat(reply.message).isEqualTo("요청 값 'commentId'의 형식이 올바르지 않습니다.")
             }
         }
     }
@@ -157,7 +157,7 @@ class CommentDeleteContractTest : CommentContractTestBase() {
                 assertNoSideEffects { deleteComment(comment, token) } to assertNoSideEffects { deleteComment(comment, null) }
             }
             assertThat(denied.status).`as`(privilege).isEqualTo(500)
-            assertThat(denied.message).isEqualTo("서버 에러!")
+            assertThat(denied.message).isEqualTo("서버 내부 오류가 발생했습니다.")
             assertThat(unauthenticated.status).`as`("Authentication still comes first").isEqualTo(401)
             val (recovered, before, after) = deletedOnce(comment, token, null)
             assertThat(recovered.status).`as`("$privilege recovered").isEqualTo(200)

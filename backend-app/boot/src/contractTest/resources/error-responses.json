@@ -4,7 +4,8 @@
     "status" : 400,
     "body" : {
       "code" : 400,
-      "message" : "요청 경로의 식별자 형식이 올바르지 않습니다.",
+      "errorCode" : "BAD_REQUEST",
+      "message" : "요청 값 'postId'의 형식이 올바르지 않습니다.",
       "data" : null
     }
   },
@@ -13,6 +14,7 @@
     "status" : 404,
     "body" : {
       "code" : 404,
+      "errorCode" : "POST_NOT_FOUND",
       "message" : "게시글을 찾을 수 없습니다.",
       "data" : null
     }
@@ -119,7 +121,8 @@
     "status" : 400,
     "body" : {
       "code" : 400,
-      "message" : "요청 경로의 식별자 형식이 올바르지 않습니다.",
+      "errorCode" : "BAD_REQUEST",
+      "message" : "요청 값 'commentId'의 형식이 올바르지 않습니다.",
       "data" : null
     }
   },
@@ -128,6 +131,7 @@
     "status" : 404,
     "body" : {
       "code" : 404,
+      "errorCode" : "COMMENT_NOT_FOUND",
       "message" : "댓글을 찾을 수 없습니다.",
       "data" : null
     }
@@ -226,7 +230,8 @@
     "status" : 400,
     "body" : {
       "code" : 400,
-      "message" : "요청 경로의 식별자 형식이 올바르지 않습니다.",
+      "errorCode" : "BAD_REQUEST",
+      "message" : "요청 값 'postId'의 형식이 올바르지 않습니다.",
       "data" : null
     }
   },
@@ -235,6 +240,7 @@
     "status" : 404,
     "body" : {
       "code" : 404,
+      "errorCode" : "POST_NOT_FOUND",
       "message" : "게시글을 찾을 수 없습니다.",
       "data" : null
     }
@@ -266,7 +272,8 @@
     "status" : 400,
     "body" : {
       "code" : 400,
-      "message" : "제보 검색의 종류·날짜·페이지 형식을 확인해 주세요.",
+      "errorCode" : "BAD_REQUEST",
+      "message" : "요청 값 'reportId'의 형식이 올바르지 않습니다.",
       "data" : null
     }
   },
@@ -275,7 +282,8 @@
     "status" : 404,
     "body" : {
       "code" : 404,
-      "message" : "요청을 처리하지 못했습니다.",
+      "errorCode" : "NOT_FOUND",
+      "message" : "요청을 처리할 수 없습니다.",
       "data" : null
     }
   },
@@ -386,6 +394,7 @@
     "status" : 400,
     "body" : {
       "code" : 400,
+      "errorCode" : "BAD_REQUEST",
       "message" : "필수 요청 파라미터 'startDate'(이)가 누락되었습니다.",
       "data" : null
     }
@@ -393,7 +402,12 @@
   "GET /api/v1/admin/posts/stats/period | 쿼리 값 형식 오류" : {
     "request" : "GET /api/v1/admin/posts/stats/period?endDate=abc&startDate=abc",
     "status" : 400,
-    "text" : ""
+    "body" : {
+      "code" : 400,
+      "errorCode" : "BAD_REQUEST",
+      "message" : "요청 값 'startDate'의 형식이 올바르지 않습니다.",
+      "data" : null
+    }
   },
   "GET /api/v1/admin/posts/stats/today | 기본" : {
     "request" : "GET /api/v1/admin/posts/stats/today",
@@ -404,7 +418,8 @@
     "status" : 400,
     "body" : {
       "code" : 400,
-      "message" : "요청 경로의 식별자 형식이 올바르지 않습니다.",
+      "errorCode" : "BAD_REQUEST",
+      "message" : "요청 값 'postId'의 형식이 올바르지 않습니다.",
       "data" : null
     }
   },
@@ -413,6 +428,7 @@
     "status" : 404,
     "body" : {
       "code" : 404,
+      "errorCode" : "POST_NOT_FOUND",
       "message" : "게시글을 찾을 수 없습니다.",
       "data" : null
     }
@@ -575,6 +591,7 @@
     "status" : 400,
     "body" : {
       "code" : 400,
+      "errorCode" : "BAD_REQUEST",
       "message" : "필수 요청 파라미터 'startDate'(이)가 누락되었습니다.",
       "data" : null
     }
@@ -584,7 +601,8 @@
     "status" : 400,
     "body" : {
       "code" : 400,
-      "message" : "날짜 형식을 확인해 주세요.",
+      "errorCode" : "BAD_REQUEST",
+      "message" : "요청 값 'startDate'의 형식이 올바르지 않습니다.",
       "data" : null
     }
   },
@@ -783,7 +801,8 @@
     "status" : 400,
     "body" : {
       "code" : 400,
-      "message" : "요청 경로의 식별자 형식이 올바르지 않습니다.",
+      "errorCode" : "BAD_REQUEST",
+      "message" : "요청 값 'postId'의 형식이 올바르지 않습니다.",
       "data" : null
     }
   },
@@ -985,7 +1004,8 @@
     "status" : 400,
     "body" : {
       "code" : 400,
-      "message" : "요청 경로의 식별자 형식이 올바르지 않습니다.",
+      "errorCode" : "BAD_REQUEST",
+      "message" : "요청 값 'postId'의 형식이 올바르지 않습니다.",
       "data" : null
     }
   },
@@ -994,6 +1014,7 @@
     "status" : 404,
     "body" : {
       "code" : 404,
+      "errorCode" : "POST_NOT_FOUND",
       "message" : "게시글을 찾을 수 없습니다.",
       "data" : null
     }
@@ -1003,6 +1024,7 @@
     "status" : 400,
     "body" : {
       "code" : 400,
+      "errorCode" : "BAD_REQUEST",
       "message" : "필수 요청 파라미터 'keyword'(이)가 누락되었습니다.",
       "data" : null
     }
@@ -1055,7 +1077,8 @@
     "status" : 400,
     "body" : {
       "code" : 400,
-      "message" : "제보 검색의 종류·날짜·페이지 형식을 확인해 주세요.",
+      "errorCode" : "BAD_REQUEST",
+      "message" : "요청 값 'page'의 형식이 올바르지 않습니다.",
       "data" : null
     }
   },
@@ -1064,7 +1087,8 @@
     "status" : 400,
     "body" : {
       "code" : 400,
-      "message" : "제보 검색의 종류·날짜·페이지 형식을 확인해 주세요.",
+      "errorCode" : "BAD_REQUEST",
+      "message" : "요청 값 'reportId'의 형식이 올바르지 않습니다.",
       "data" : null
     }
   },
@@ -1073,7 +1097,8 @@
     "status" : 404,
     "body" : {
       "code" : 404,
-      "message" : "요청을 처리하지 못했습니다.",
+      "errorCode" : "NOT_FOUND",
+      "message" : "요청을 처리할 수 없습니다.",
       "data" : null
     }
   },
@@ -1442,7 +1467,8 @@
     "status" : 400,
     "body" : {
       "code" : 400,
-      "message" : "영상 주소와 요청 형식을 확인해 주세요.",
+      "errorCode" : "BAD_REQUEST",
+      "message" : "요청 본문 형식이 올바르지 않습니다.",
       "data" : null
     }
   },
@@ -1451,7 +1477,8 @@
     "status" : 400,
     "body" : {
       "code" : 400,
-      "message" : "영상 주소와 요청 형식을 확인해 주세요.",
+      "errorCode" : "BAD_REQUEST",
+      "message" : "요청 본문 형식이 올바르지 않습니다.",
       "data" : null
     }
   },
@@ -1460,7 +1487,8 @@
     "status" : 400,
     "body" : {
       "code" : 400,
-      "message" : "영상 주소와 요청 형식을 확인해 주세요.",
+      "errorCode" : "BAD_REQUEST",
+      "message" : "요청 본문 형식이 올바르지 않습니다.",
       "data" : null
     }
   },
@@ -1469,7 +1497,8 @@
     "status" : 400,
     "body" : {
       "code" : 400,
-      "message" : "영상 주소와 요청 형식을 확인해 주세요.",
+      "errorCode" : "BAD_REQUEST",
+      "message" : "요청 본문 형식이 올바르지 않습니다.",
       "data" : null
     }
   },
@@ -1478,7 +1507,8 @@
     "status" : 400,
     "body" : {
       "code" : 400,
-      "message" : "영상 주소와 요청 형식을 확인해 주세요.",
+      "errorCode" : "BAD_REQUEST",
+      "message" : "요청 값 'id'의 형식이 올바르지 않습니다.",
       "data" : null
     }
   },
@@ -1487,7 +1517,8 @@
     "status" : 400,
     "body" : {
       "code" : 400,
-      "message" : "영상 주소와 요청 형식을 확인해 주세요.",
+      "errorCode" : "BAD_REQUEST",
+      "message" : "요청 본문 형식이 올바르지 않습니다.",
       "data" : null
     }
   },
@@ -1496,7 +1527,8 @@
     "status" : 400,
     "body" : {
       "code" : 400,
-      "message" : "영상 주소와 요청 형식을 확인해 주세요.",
+      "errorCode" : "BAD_REQUEST",
+      "message" : "요청 본문 형식이 올바르지 않습니다.",
       "data" : null
     }
   },
@@ -1525,7 +1557,8 @@
     "status" : 500,
     "body" : {
       "code" : 500,
-      "message" : "서버 에러!",
+      "errorCode" : "INTERNAL_SERVER_ERROR",
+      "message" : "서버 내부 오류가 발생했습니다.",
       "data" : null
     }
   },
@@ -1534,7 +1567,8 @@
     "status" : 500,
     "body" : {
       "code" : 500,
-      "message" : "서버 에러!",
+      "errorCode" : "INTERNAL_SERVER_ERROR",
+      "message" : "서버 내부 오류가 발생했습니다.",
       "data" : null
     }
   },
@@ -1643,7 +1677,8 @@
     "status" : 400,
     "body" : {
       "code" : 400,
-      "message" : "요청 경로의 식별자 형식이 올바르지 않습니다.",
+      "errorCode" : "BAD_REQUEST",
+      "message" : "요청 값 'postId'의 형식이 올바르지 않습니다.",
       "data" : null
     }
   },
@@ -1652,6 +1687,7 @@
     "status" : 400,
     "body" : {
       "code" : 400,
+      "errorCode" : "BAD_REQUEST",
       "message" : "요청 본문 형식이 올바르지 않습니다.",
       "data" : null
     }
@@ -1661,6 +1697,7 @@
     "status" : 400,
     "body" : {
       "code" : 400,
+      "errorCode" : "BAD_REQUEST",
       "message" : "요청 본문 형식이 올바르지 않습니다.",
       "data" : null
     }
@@ -1689,9 +1726,9 @@
     "request" : "POST /api/v1/images",
     "status" : 500,
     "body" : {
-      "code" : 500,
-      "message" : "서버 에러!",
-      "data" : null
+      "message" : "서버 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.",
+      "code" : "C004",
+      "errors" : [ ]
     }
   },
   "POST /api/v1/notes | 기본" : {
@@ -1996,7 +2033,8 @@
     "status" : 400,
     "body" : {
       "code" : 400,
-      "message" : "영상 주소와 요청 형식을 확인해 주세요.",
+      "errorCode" : "BAD_REQUEST",
+      "message" : "요청 본문 형식이 올바르지 않습니다.",
       "data" : null
     }
   },
@@ -2005,7 +2043,8 @@
     "status" : 400,
     "body" : {
       "code" : 400,
-      "message" : "영상 주소와 요청 형식을 확인해 주세요.",
+      "errorCode" : "BAD_REQUEST",
+      "message" : "요청 본문 형식이 올바르지 않습니다.",
       "data" : null
     }
   },
@@ -2014,7 +2053,8 @@
     "status" : 400,
     "body" : {
       "code" : 400,
-      "message" : "영상 주소와 요청 형식을 확인해 주세요.",
+      "errorCode" : "BAD_REQUEST",
+      "message" : "요청 값 'id'의 형식이 올바르지 않습니다.",
       "data" : null
     }
   },
@@ -2023,7 +2063,8 @@
     "status" : 400,
     "body" : {
       "code" : 400,
-      "message" : "영상 주소와 요청 형식을 확인해 주세요.",
+      "errorCode" : "BAD_REQUEST",
+      "message" : "요청 본문 형식이 올바르지 않습니다.",
       "data" : null
     }
   },
@@ -2032,7 +2073,8 @@
     "status" : 400,
     "body" : {
       "code" : 400,
-      "message" : "영상 주소와 요청 형식을 확인해 주세요.",
+      "errorCode" : "BAD_REQUEST",
+      "message" : "요청 본문 형식이 올바르지 않습니다.",
       "data" : null
     }
   },
@@ -2041,7 +2083,8 @@
     "status" : 400,
     "body" : {
       "code" : 400,
-      "message" : "영상 주소와 요청 형식을 확인해 주세요.",
+      "errorCode" : "BAD_REQUEST",
+      "message" : "요청 값 'id'의 형식이 올바르지 않습니다.",
       "data" : null
     }
   },
@@ -2050,7 +2093,8 @@
     "status" : 400,
     "body" : {
       "code" : 400,
-      "message" : "영상 주소와 요청 형식을 확인해 주세요.",
+      "errorCode" : "BAD_REQUEST",
+      "message" : "요청 본문 형식이 올바르지 않습니다.",
       "data" : null
     }
   },
@@ -2059,7 +2103,8 @@
     "status" : 400,
     "body" : {
       "code" : 400,
-      "message" : "영상 주소와 요청 형식을 확인해 주세요.",
+      "errorCode" : "BAD_REQUEST",
+      "message" : "요청 본문 형식이 올바르지 않습니다.",
       "data" : null
     }
   },
@@ -2156,7 +2201,8 @@
     "status" : 400,
     "body" : {
       "code" : 400,
-      "message" : "요청 경로의 식별자 형식이 올바르지 않습니다.",
+      "errorCode" : "BAD_REQUEST",
+      "message" : "요청 값 'commentId'의 형식이 올바르지 않습니다.",
       "data" : null
     }
   },
@@ -2165,6 +2211,7 @@
     "status" : 400,
     "body" : {
       "code" : 400,
+      "errorCode" : "BAD_REQUEST",
       "message" : "요청 본문 형식이 올바르지 않습니다.",
       "data" : null
     }
@@ -2174,6 +2221,7 @@
     "status" : 400,
     "body" : {
       "code" : 400,
+      "errorCode" : "BAD_REQUEST",
       "message" : "요청 본문 형식이 올바르지 않습니다.",
       "data" : null
     }

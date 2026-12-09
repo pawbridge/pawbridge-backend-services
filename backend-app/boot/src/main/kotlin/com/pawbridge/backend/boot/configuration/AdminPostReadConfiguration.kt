@@ -4,7 +4,6 @@ import com.pawbridge.backend.community.internal.post.application.PostPageReader
 import com.pawbridge.backend.community.internal.post.application.ReadAdminPosts
 import com.pawbridge.backend.community.internal.post.application.ReadPost
 import com.pawbridge.backend.community.internal.post.web.AdminPostReadController
-import com.pawbridge.backend.community.internal.post.web.AdminPostReadExceptionHandler
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 import org.springframework.data.web.PageableHandlerMethodArgumentResolver
@@ -32,10 +31,5 @@ class AdminPostReadConfiguration : WebMvcConfigurer {
     @Bean
     fun adminPostReadController(posts: ReadAdminPosts, post: ReadPost): AdminPostReadController {
         return AdminPostReadController(posts, post)
-    }
-
-    @Bean
-    fun adminPostReadExceptionHandler(): AdminPostReadExceptionHandler {
-        return AdminPostReadExceptionHandler()
     }
 }
