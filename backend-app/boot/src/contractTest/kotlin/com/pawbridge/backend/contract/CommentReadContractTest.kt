@@ -110,7 +110,7 @@ class CommentReadContractTest : CommentContractTestBase() {
 
         // then
         assertThat(failed.status).isEqualTo(500)
-        assertThat(failed.text).isEqualTo("""{"code":500,"message":"서버 에러!","data":null}""")
+        assertThat(failed.text).isEqualTo("""{"code":500,"errorCode":"INTERNAL_SERVER_ERROR","message":"서버 내부 오류가 발생했습니다.","data":null}""")
         assertThat(byId(comments(POST))).isEqualTo(before)
     }
 

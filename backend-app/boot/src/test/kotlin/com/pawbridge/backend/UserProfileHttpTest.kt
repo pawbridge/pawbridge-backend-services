@@ -9,14 +9,11 @@ import com.pawbridge.backend.boot.configuration.ReadSecurityConfiguration
 import com.pawbridge.backend.boot.web.CommonExceptionHandler
 import com.pawbridge.backend.community.internal.comment.application.ListComments
 import com.pawbridge.backend.community.internal.comment.web.CommentReadController
-import com.pawbridge.backend.community.internal.comment.web.CommentReadExceptionHandler
 import com.pawbridge.backend.community.internal.post.application.ListPosts
 import com.pawbridge.backend.community.internal.post.application.ReadPost
 import com.pawbridge.backend.community.internal.post.application.SearchPosts
 import com.pawbridge.backend.community.internal.post.web.PostReadController
-import com.pawbridge.backend.community.internal.post.web.PostReadExceptionHandler
 import com.pawbridge.backend.community.internal.post.web.PostSearchController
-import com.pawbridge.backend.community.internal.post.web.PostSearchExceptionHandler
 import com.pawbridge.backend.user.internal.profile.application.UserNotFoundException
 import com.pawbridge.backend.user.internal.profile.application.UserProfile
 import com.pawbridge.backend.user.internal.profile.application.UserProfileQuery
@@ -63,11 +60,8 @@ import java.util.stream.Stream
     classes = [
         UserProfileController::class,
         PostReadController::class,
-        PostReadExceptionHandler::class,
         PostSearchController::class,
-        PostSearchExceptionHandler::class,
         CommentReadController::class,
-        CommentReadExceptionHandler::class,
         ReadSecurityConfiguration::class,
         F3TestInputs.SecurityInputs::class,
         CommonExceptionHandler::class,

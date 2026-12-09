@@ -1,6 +1,7 @@
 package com.pawbridge.backend.contract
 
 import com.fasterxml.jackson.databind.ObjectMapper
+import com.pawbridge.backend.community.internal.application.CommunityInvalidRequestException
 import com.pawbridge.backend.community.internal.post.application.AdminPostStatisticsQuery
 import com.pawbridge.backend.community.internal.post.application.PostNotFoundException
 import com.pawbridge.backend.community.internal.post.application.PostPageReader
@@ -14,12 +15,6 @@ import com.pawbridge.backend.community.internal.post.infrastructure.JdbcPostDele
 import com.pawbridge.backend.community.internal.post.infrastructure.JdbcPostReader
 import com.pawbridge.backend.community.internal.post.infrastructure.JdbcPostSearchReader
 import com.pawbridge.backend.community.internal.post.infrastructure.JdbcPostWriter
-import java.time.Clock
-import java.time.Instant
-import java.time.LocalDate
-import java.time.LocalDateTime
-import java.time.ZoneId
-import java.time.ZoneOffset
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.AfterEach
@@ -32,6 +27,12 @@ import org.springframework.http.HttpStatus
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.transaction.support.TransactionTemplate
 import org.springframework.web.server.ResponseStatusException
+import java.time.Clock
+import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.ZoneId
+import java.time.ZoneOffset
 
 /** The post repositories called directly: write, update, soft delete, read, page, search and the admin statistics. */
 class PostRepositoryContractTest : PostContractTestBase() {
@@ -196,7 +197,9 @@ class PostRepositoryContractTest : PostContractTestBase() {
         assertThat(newestFirst.content().map { it.postId() }).isEqualTo(listOf(POST_BASE + 3, POST_BASE + 2))
         assertThat(beyond.content()).isEmpty()
         assertThat(beyond.total()).isEqualTo(4)
-        assertThatThrownBy { page(0, 3, PostPageReader.Order("password", true, false)) }.isInstanceOf(IllegalArgumentException::class.java)
+        assertThatThrownBy { page(0, 3, PostPageReader.Order("password", true, false)) }
+            .isInstanceOf(CommunityInvalidRequestException::class.java)
+            .hasMessage("지원하지 않는 정렬 기준입니다.")
     }
 
     @Test

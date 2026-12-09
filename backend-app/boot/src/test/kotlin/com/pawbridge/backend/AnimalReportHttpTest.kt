@@ -5,6 +5,7 @@ import ch.qos.logback.classic.spi.ILoggingEvent
 import ch.qos.logback.core.read.ListAppender
 import com.ninjasquad.springmockk.MockkBean
 import com.pawbridge.backend.boot.configuration.ReadSecurityConfiguration
+import com.pawbridge.backend.boot.web.CommonExceptionHandler
 import com.pawbridge.backend.community.internal.report.application.AnimalReports
 import com.pawbridge.backend.community.internal.report.application.AnimalReports.AnimalType
 import com.pawbridge.backend.community.internal.report.application.AnimalReports.Details
@@ -13,7 +14,6 @@ import com.pawbridge.backend.community.internal.report.application.AnimalReports
 import com.pawbridge.backend.community.internal.report.application.AnimalReports.Kind
 import com.pawbridge.backend.community.internal.report.application.AnimalReports.Slice
 import com.pawbridge.backend.community.internal.report.web.AnimalReportController
-import com.pawbridge.backend.community.internal.report.web.AnimalReportExceptionHandler
 import io.mockk.confirmVerified
 import io.mockk.every
 import io.mockk.justRun
@@ -50,9 +50,9 @@ import java.time.LocalDateTime
 @ContextConfiguration(
     classes = [
         AnimalReportController::class,
-        AnimalReportExceptionHandler::class,
         ReadSecurityConfiguration::class,
         F3TestInputs.SecurityInputs::class,
+        CommonExceptionHandler::class,
     ],
 )
 class AnimalReportHttpTest {
@@ -132,11 +132,11 @@ class AnimalReportHttpTest {
     @CsvSource(
         "page,-1,페이지 범위를 확인해 주세요.",
         "size,51,페이지 범위를 확인해 주세요.",
-        "page,wrong,제보 검색의 종류·날짜·페이지 형식을 확인해 주세요.",
-        "kind,UNKNOWN,제보 검색의 종류·날짜·페이지 형식을 확인해 주세요.",
-        "from,2026-99-01,제보 검색의 종류·날짜·페이지 형식을 확인해 주세요.",
+        "page,wrong,요청 값 'page'의 형식이 올바르지 않습니다.",
+        "kind,UNKNOWN,요청 값 'kind'의 형식이 올바르지 않습니다.",
+        "from,2026-99-01,요청 값 'from'의 형식이 올바르지 않습니다.",
     )
-    fun `잘못된 검색 바인딩일 때__목록을 조회하면__서비스 전에 원래 400을 돌려준다`(
+    fun `잘못된 검색 바인딩일 때__목록을 조회하면__서비스 전에 무엇이 틀렸는지 400으로 알린다`(
         key: String,
         value: String,
         message: String,
@@ -146,6 +146,7 @@ class AnimalReportHttpTest {
 
         // then
         response.andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.errorCode").value("BAD_REQUEST"))
             .andExpect(jsonPath("$.message").value(message))
         confirmVerified(reports)
     }
@@ -194,7 +195,8 @@ class AnimalReportHttpTest {
 
         // then
         response.andExpect(status().`is`(code))
-            .andExpect(jsonPath("$.message").value(reason ?: "요청을 처리하지 못했습니다."))
+            .andExpect(jsonPath("$.errorCode").value(HttpStatus.valueOf(code).name))
+            .andExpect(jsonPath("$.message").value(reason ?: "요청을 처리할 수 없습니다."))
     }
 
     @Test
@@ -207,7 +209,7 @@ class AnimalReportHttpTest {
         badJson.andExpect(status().isBadRequest())
             .andExpect(jsonPath("$.message").value("요청 본문 형식이 올바르지 않습니다."))
         badId.andExpect(status().isBadRequest())
-            .andExpect(jsonPath("$.message").value("제보 검색의 종류·날짜·페이지 형식을 확인해 주세요."))
+            .andExpect(jsonPath("$.message").value("요청 값 'reportId'의 형식이 올바르지 않습니다."))
         confirmVerified(reports)
     }
 
@@ -215,7 +217,7 @@ class AnimalReportHttpTest {
     fun `비공개 런타임 실패일 때__요청을 처리하면__일반 500과 유형만 남긴 로그를 낸다`() {
         // given
         val secret = "synthetic-private-report-body-storage-token"
-        val log = LoggerFactory.getLogger(AnimalReportExceptionHandler::class.java) as Logger
+        val log = LoggerFactory.getLogger(CommonExceptionHandler::class.java) as Logger
         val appender = ListAppender<ILoggingEvent>()
         appender.start()
         log.addAppender(appender)
@@ -228,7 +230,7 @@ class AnimalReportHttpTest {
 
             // then
             response.andExpect(status().isInternalServerError())
-                .andExpect(jsonPath("$.message").value("서버 에러!"))
+                .andExpect(jsonPath("$.message").value("서버 내부 오류가 발생했습니다."))
             assertThat(appender.list).hasSize(1)
             assertThat(appender.list.first().formattedMessage).contains("IllegalStateException").doesNotContain(secret)
             assertThat(appender.list.first().throwableProxy).isNull()

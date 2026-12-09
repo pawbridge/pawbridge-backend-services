@@ -6,19 +6,18 @@ import ch.qos.logback.core.read.ListAppender
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.ninjasquad.springmockk.MockkBean
 import com.pawbridge.backend.boot.configuration.ReadSecurityConfiguration
+import com.pawbridge.backend.boot.web.CommonExceptionHandler
+import com.pawbridge.backend.common.error.ErrorResponse
 import com.pawbridge.backend.community.internal.comment.application.CommentDetails
 import com.pawbridge.backend.community.internal.comment.application.CreateComment
 import com.pawbridge.backend.community.internal.comment.application.ListComments
 import com.pawbridge.backend.community.internal.comment.application.UnsupportedCommentCharactersException
 import com.pawbridge.backend.community.internal.comment.web.CommentCreateController
-import com.pawbridge.backend.community.internal.comment.web.CommentCreateExceptionHandler
 import com.pawbridge.backend.community.internal.comment.web.CommentReadController
-import com.pawbridge.backend.community.internal.comment.web.CommentReadExceptionHandler
 import com.pawbridge.backend.community.internal.post.application.ListPosts
 import com.pawbridge.backend.community.internal.post.application.PostNotFoundException
 import com.pawbridge.backend.community.internal.post.application.ReadPost
 import com.pawbridge.backend.community.internal.post.web.PostReadController
-import com.pawbridge.backend.community.internal.post.web.PostReadExceptionHandler
 import io.jsonwebtoken.Jwts
 import io.jsonwebtoken.security.Keys
 import io.mockk.confirmVerified
@@ -56,13 +55,11 @@ import java.util.stream.Stream
 @ContextConfiguration(
     classes = [
         CommentCreateController::class,
-        CommentCreateExceptionHandler::class,
         CommentReadController::class,
-        CommentReadExceptionHandler::class,
         PostReadController::class,
-        PostReadExceptionHandler::class,
         ReadSecurityConfiguration::class,
         F3TestInputs.SecurityInputs::class,
+        CommonExceptionHandler::class,
     ],
 )
 class CommentCreateHttpTest {
@@ -154,7 +151,7 @@ class CommentCreateHttpTest {
         result
             .andExpect(status().isBadRequest())
             .andExpect(
-                content().json("{\"code\":400,\"message\":\"content: 내용은 필수입니다\",\"data\":null}", JsonCompareMode.STRICT),
+                content().json("{\"code\":400,\"errorCode\":\"BAD_REQUEST\",\"message\":\"content: 내용은 필수입니다\",\"data\":null}", JsonCompareMode.STRICT),
             )
         confirmVerified(createComment, listComments, readPost, listPosts)
     }
@@ -174,7 +171,7 @@ class CommentCreateHttpTest {
             .andExpect(status().isBadRequest())
             .andExpect(
                 content().json(
-                    "{\"code\":400,\"message\":\"요청 본문 형식이 올바르지 않습니다.\",\"data\":null}",
+                    "{\"code\":400,\"errorCode\":\"BAD_REQUEST\",\"message\":\"요청 본문 형식이 올바르지 않습니다.\",\"data\":null}",
                     JsonCompareMode.STRICT,
                 ),
             )
@@ -194,7 +191,7 @@ class CommentCreateHttpTest {
         result
             .andExpect(status().isNotFound())
             .andExpect(
-                content().json("{\"code\":404,\"message\":\"게시글을 찾을 수 없습니다.\",\"data\":null}", JsonCompareMode.STRICT),
+                content().json("{\"code\":404,\"errorCode\":\"POST_NOT_FOUND\",\"message\":\"게시글을 찾을 수 없습니다.\",\"data\":null}", JsonCompareMode.STRICT),
             )
         verify(exactly = 1) { createComment.create(postId, 7, "댓글") }
     }
@@ -203,6 +200,7 @@ class CommentCreateHttpTest {
     @MethodSource("businessFailures")
     fun `인증 뒤 업무 실패가 나면__댓글을 만들면__안전한 오류 계약을 지키고 비밀을 로그에 남기지 않는다`(
         status: Int,
+        errorCode: String,
         message: String,
         failure: RuntimeException,
     ) {
@@ -227,7 +225,7 @@ class CommentCreateHttpTest {
             .andExpect(status().`is`(status))
             .andExpect(
                 content().json(
-                    mapper.writeValueAsString(CommentReadController.Response<Void?>(status, message, null)),
+                    mapper.writeValueAsString(ErrorResponse(status, errorCode, message)),
                     JsonCompareMode.STRICT,
                 ),
             )
@@ -292,9 +290,9 @@ class CommentCreateHttpTest {
             )
             failure.addSuppressed(RuntimeException("https://fixture.invalid/synthetic-private-url"))
             return Stream.of(
-                Arguments.of(404, "게시글을 찾을 수 없습니다.", PostNotFoundException()),
-                Arguments.of(400, "일부 이모지 등 지원하지 않는 문자를 제외해 주세요.", UnsupportedCommentCharactersException(failure)),
-                Arguments.of(500, "서버 에러!", failure),
+                Arguments.of(404, "POST_NOT_FOUND", "게시글을 찾을 수 없습니다.", PostNotFoundException()),
+                Arguments.of(400, "UNSUPPORTED_CHARACTERS", "일부 이모지 등 지원하지 않는 문자를 제외해 주세요.", UnsupportedCommentCharactersException(failure)),
+                Arguments.of(500, "INTERNAL_SERVER_ERROR", "서버 내부 오류가 발생했습니다.", failure),
             )
         }
 

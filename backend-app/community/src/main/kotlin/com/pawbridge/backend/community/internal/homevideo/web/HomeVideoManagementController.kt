@@ -10,38 +10,38 @@ import jakarta.validation.Valid
 import jakarta.validation.constraints.Min
 import jakarta.validation.constraints.NotBlank
 import jakarta.validation.constraints.Size
-import java.util.UUID
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.PutMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RestController
+import java.util.UUID
 
 @RestController
 class HomeVideoManagementController(private val videos: HomeVideoManagement) {
 
     @JvmRecord
     data class PreviewRequest(
-        @field:NotBlank
-        @field:Size(max = 2048)
+        @field:NotBlank(message = URL_REQUIRED)
+        @field:Size(max = 2048, message = URL_TOO_LONG)
         val url: String?,
     )
 
     @JvmRecord
     data class SaveRequest(
-        @field:NotBlank
-        @field:Size(max = 2048)
+        @field:NotBlank(message = URL_REQUIRED)
+        @field:Size(max = 2048, message = URL_TOO_LONG)
         val url: String?,
         val published: Boolean,
-        @field:Min(0)
+        @field:Min(0, message = REVISION_INVALID)
         val revision: Long,
     )
 
     @JvmRecord
     data class PublicationRequest(
         val published: Boolean,
-        @field:Min(0)
+        @field:Min(0, message = REVISION_INVALID)
         val revision: Long,
     )
 

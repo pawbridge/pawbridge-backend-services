@@ -5,6 +5,7 @@ import ch.qos.logback.classic.spi.ILoggingEvent
 import ch.qos.logback.core.read.ListAppender
 import com.ninjasquad.springmockk.MockkBean
 import com.pawbridge.backend.boot.configuration.ReadSecurityConfiguration
+import com.pawbridge.backend.boot.web.CommonExceptionHandler
 import com.pawbridge.backend.community.internal.post.application.InvalidPostSearchInputException
 import com.pawbridge.backend.community.internal.post.application.ListPosts
 import com.pawbridge.backend.community.internal.post.application.PostDetails
@@ -12,9 +13,7 @@ import com.pawbridge.backend.community.internal.post.application.PostSearchUnava
 import com.pawbridge.backend.community.internal.post.application.ReadPost
 import com.pawbridge.backend.community.internal.post.application.SearchPosts
 import com.pawbridge.backend.community.internal.post.web.PostReadController
-import com.pawbridge.backend.community.internal.post.web.PostReadExceptionHandler
 import com.pawbridge.backend.community.internal.post.web.PostSearchController
-import com.pawbridge.backend.community.internal.post.web.PostSearchExceptionHandler
 import io.mockk.confirmVerified
 import io.mockk.every
 import io.mockk.verify
@@ -50,11 +49,10 @@ import java.util.stream.Stream
 @ContextConfiguration(
     classes = [
         PostSearchController::class,
-        PostSearchExceptionHandler::class,
         PostReadController::class,
-        PostReadExceptionHandler::class,
         ReadSecurityConfiguration::class,
         F3TestInputs.SecurityInputs::class,
+        CommonExceptionHandler::class,
     ],
 )
 class PostSearchHttpTest {
@@ -173,7 +171,7 @@ class PostSearchHttpTest {
             .andExpect(status().isBadRequest())
             .andExpect(
                 content().json(
-                    "{\"code\":400,\"message\":\"필수 요청 파라미터 'keyword'(이)가 누락되었습니다.\",\"data\":null}",
+                    "{\"code\":400,\"errorCode\":\"BAD_REQUEST\",\"message\":\"필수 요청 파라미터 'keyword'(이)가 누락되었습니다.\",\"data\":null}",
                     JsonCompareMode.STRICT,
                 ),
             )
@@ -184,6 +182,7 @@ class PostSearchHttpTest {
     @MethodSource("searchFailures")
     fun `민감한 값이 담긴 검색 실패가 주어졌을 때__결과를 조회하면__비밀 로그 없이 범위 한정 오류를 돌려준다`(
         expectedStatus: Int,
+        errorCode: String,
         expectedMessage: String,
         failure: RuntimeException,
     ) {
@@ -213,7 +212,7 @@ class PostSearchHttpTest {
             .andExpect(status().`is`(expectedStatus))
             .andExpect(
                 content().json(
-                    "{\"code\":" + expectedStatus + ",\"message\":\"" + expectedMessage + "\",\"data\":null}",
+                    "{\"code\":" + expectedStatus + ",\"errorCode\":\"" + errorCode + "\",\"message\":\"" + expectedMessage + "\",\"data\":null}",
                     JsonCompareMode.STRICT,
                 ),
             )
@@ -241,9 +240,9 @@ class PostSearchHttpTest {
                 SQLException("jdbc:postgresql://fixture.invalid/db?password=synthetic-private-password"),
             )
             return Stream.of(
-                Arguments.of(400, "검색 입력을 확인해 주세요.", InvalidPostSearchInputException(failure)),
-                Arguments.of(503, "검색 서비스를 사용할 수 없습니다.", PostSearchUnavailableException(failure)),
-                Arguments.of(500, "서버 에러!", failure),
+                Arguments.of(400, "INVALID_SEARCH_INPUT", "검색 입력을 확인해 주세요.", InvalidPostSearchInputException(failure)),
+                Arguments.of(503, "SEARCH_UNAVAILABLE", "검색 서비스를 사용할 수 없습니다.", PostSearchUnavailableException(failure)),
+                Arguments.of(500, "INTERNAL_SERVER_ERROR", "서버 내부 오류가 발생했습니다.", failure),
             )
         }
     }

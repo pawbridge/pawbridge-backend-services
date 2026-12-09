@@ -3,6 +3,8 @@ package com.pawbridge.backend
 import com.ninjasquad.springmockk.MockkBean
 import com.pawbridge.backend.boot.configuration.AdminPostReadConfiguration
 import com.pawbridge.backend.boot.configuration.ReadSecurityConfiguration
+import com.pawbridge.backend.boot.web.CommonExceptionHandler
+import com.pawbridge.backend.community.internal.application.CommunityInvalidRequestException
 import com.pawbridge.backend.community.internal.post.application.PostDetails
 import com.pawbridge.backend.community.internal.post.application.PostNotFoundException
 import com.pawbridge.backend.community.internal.post.application.PostPageReader
@@ -35,7 +37,12 @@ import java.util.stream.Stream
     excludeAutoConfiguration = [UserDetailsServiceAutoConfiguration::class],
 )
 @ContextConfiguration(
-    classes = [AdminPostReadConfiguration::class, ReadSecurityConfiguration::class, F3TestInputs.SecurityInputs::class],
+    classes = [
+        AdminPostReadConfiguration::class,
+        ReadSecurityConfiguration::class,
+        F3TestInputs.SecurityInputs::class,
+        CommonExceptionHandler::class,
+    ],
 )
 class AdminPostReadHttpTest {
     @Autowired
@@ -163,7 +170,7 @@ class AdminPostReadHttpTest {
             .andExpect(status().isNotFound())
             .andExpect(
                 content().json(
-                    "{\"code\":404,\"message\":\"게시글을 찾을 수 없습니다.\",\"data\":null}",
+                    "{\"code\":404,\"errorCode\":\"POST_NOT_FOUND\",\"message\":\"게시글을 찾을 수 없습니다.\",\"data\":null}",
                     JsonCompareMode.STRICT,
                 ),
             )
@@ -191,9 +198,29 @@ class AdminPostReadHttpTest {
             .andExpect(content().json(ERROR, JsonCompareMode.STRICT))
     }
 
+    @Test
+    fun `열람할 수 없는 열로 정렬할 때__목록을 조회하면__400으로 응답한다`() {
+        // given
+        every { posts.read(any()) } throws CommunityInvalidRequestException("지원하지 않는 정렬 기준입니다.")
+
+        // when
+        val result = mvc.perform(get(ROOT).param("sort", "password,asc").header("Authorization", admin()))
+
+        // then
+        result
+            .andExpect(status().isBadRequest())
+            .andExpect(
+                content().json(
+                    "{\"code\":400,\"errorCode\":\"INVALID_REQUEST\",\"message\":\"지원하지 않는 정렬 기준입니다.\",\"data\":null}",
+                    JsonCompareMode.STRICT,
+                ),
+            )
+    }
+
     companion object {
         const val ROOT = "/api/v1/admin/posts"
-        const val ERROR = "{\"code\":500,\"message\":\"서버 에러!\",\"data\":null}"
+        const val ERROR =
+            "{\"code\":500,\"errorCode\":\"INTERNAL_SERVER_ERROR\",\"message\":\"서버 내부 오류가 발생했습니다.\",\"data\":null}"
 
         @JvmStatic
         fun paging(): Stream<Arguments> {

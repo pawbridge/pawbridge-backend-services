@@ -5,6 +5,7 @@ import ch.qos.logback.classic.spi.ILoggingEvent
 import ch.qos.logback.core.read.ListAppender
 import com.pawbridge.backend.boot.configuration.PostWriteSettings
 import com.pawbridge.backend.boot.configuration.ReadDatabaseSettings
+import com.pawbridge.backend.boot.web.CommonExceptionHandler
 import com.zaxxer.hikari.HikariDataSource
 import jakarta.servlet.ServletException
 import jakarta.servlet.http.Part
@@ -30,7 +31,7 @@ import java.util.concurrent.atomic.AtomicInteger
 class PostMultipartHttpTest {
     @ParameterizedTest
     @CsvSource("POST,false", "POST,true", "PUT,false", "PUT,true")
-    fun `멀티파트 파싱 실패가 주어졌을 때__핸들러 선택 전에 인증하면__토큰 없음은 거부하고 안전한 500을 돌려준다`(
+    fun `멀티파트 파싱 실패가 주어졌을 때__핸들러 선택 전에 인증하면__토큰 없음은 거부하고 크기 초과는 413, 나머지는 500으로 응답한다`(
         method: String,
         oversized: Boolean,
     ) {
@@ -54,9 +55,7 @@ class PostMultipartHttpTest {
                 val mvc = MockMvcBuilders.webAppContextSetup(context.sourceApplicationContext)
                     .apply<org.springframework.test.web.servlet.setup.DefaultMockMvcBuilder>(springSecurity())
                     .build()
-                val logger = LoggerFactory.getLogger(
-                    "com.pawbridge.backend.community.internal.post.web.PostMultipartExceptionHandler",
-                ) as Logger
+                val logger = LoggerFactory.getLogger(CommonExceptionHandler::class.java) as Logger
                 val logs = ListAppender<ILoggingEvent>()
                 logs.start()
                 logger.addAppender(logs)
@@ -87,21 +86,22 @@ class PostMultipartHttpTest {
                 try {
                     mvc.perform(request(null)).andExpect(status().isUnauthorized())
                     assertThat(parseCalls.get()).isZero()
+                    val expected = if (oversized) {
+                        "{\"code\":413,\"errorCode\":\"PAYLOAD_TOO_LARGE\",\"message\":\"업로드할 수 있는 크기를 넘었습니다.\",\"data\":null}"
+                    } else {
+                        "{\"code\":500,\"errorCode\":\"INTERNAL_SERVER_ERROR\",\"message\":\"서버 내부 오류가 발생했습니다.\",\"data\":null}"
+                    }
                     val result = mvc.perform(request(token))
-                        .andExpect(status().isInternalServerError())
-                        .andExpect(
-                            content().json(
-                                "{\"code\":500,\"message\":\"서버 에러!\",\"data\":null}",
-                                JsonCompareMode.STRICT,
-                            ),
-                        )
+                        .andExpect(status().`is`(if (oversized) 413 else 500))
+                        .andExpect(content().json(expected, JsonCompareMode.STRICT))
                         .andReturn()
                     assertThat(parseCalls.get()).isOne()
                     assertThat(result.handler).isNull()
                     assertThat(result.resolvedException).isInstanceOf(MultipartException::class.java)
                     assertThat(result.response.contentAsString).doesNotContain(PRIVATE_DETAIL, token)
                     assertThat(SecurityContextHolder.getContext().authentication).isNull()
-                    assertThat(logs.list).hasSize(1).allSatisfy { event ->
+                    // 크기 초과는 사용자 잘못이라 오류 로그를 남기지 않는다.
+                    assertThat(logs.list).hasSize(if (oversized) 0 else 1).allSatisfy { event ->
                         assertThat(event.throwableProxy).isNull()
                         assertThat(event.argumentArray).hasSize(1).allSatisfy { value ->
                             assertThat(value).isInstanceOf(String::class.java)

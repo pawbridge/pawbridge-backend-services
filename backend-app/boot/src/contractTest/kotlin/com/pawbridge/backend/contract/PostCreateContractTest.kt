@@ -68,7 +68,7 @@ class PostCreateContractTest : ApiContractTestBase() {
             assertThat(missingTitle.status).isEqualTo(400)
             assertThat(missingTitle.message).isEqualTo("필수 요청 파라미터 'title'(이)가 누락되었습니다.")
 
-            assertThat(create(token, board = "NOT_A_BOARD").status).isEqualTo(500)
+            assertThat(create(token, board = "NOT_A_BOARD").status).isEqualTo(400)
             val badFormat = create(token, files = listOf(Upload("bad.txt", "text/plain", "forbidden format".toByteArray())))
             assertThat(badFormat.status).isEqualTo(500)
 

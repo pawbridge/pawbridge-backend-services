@@ -67,7 +67,7 @@ class CommentUpdateContractTest : CommentContractTestBase() {
             for (malformed in listOf("not-a-long", "9223372036854775808")) {
                 val reply = updateComment(malformed, body("F11 변경 본문"), token, FORGED)
                 assertThat(reply.status).`as`(malformed).isEqualTo(400)
-                assertThat(reply.message).isEqualTo("요청 경로의 식별자 형식이 올바르지 않습니다.")
+                assertThat(reply.message).isEqualTo("요청 값 'commentId'의 형식이 올바르지 않습니다.")
             }
         }
     }
@@ -111,7 +111,7 @@ class CommentUpdateContractTest : CommentContractTestBase() {
             assertThat(emoji.message).isEqualTo("일부 이모지 등 지원하지 않는 문자를 제외해 주세요.")
             val nul = updateComment(comment, body("$PRIVATE_BODY \u0000 NUL"), token, FORGED)
             assertThat(nul.status).isEqualTo(500)
-            assertThat(nul.message).isEqualTo("서버 에러!")
+            assertThat(nul.message).isEqualTo("서버 내부 오류가 발생했습니다.")
         }
     }
 
@@ -195,7 +195,7 @@ class CommentUpdateContractTest : CommentContractTestBase() {
             unchanged(comment, "F11 최초 본문", token)
             val (failed, logs) = capturingLogs { assertNoSideEffects { updateComment(comment, body("$PRIVATE_BODY 변경 권한 실패"), token) } }
             assertThat(failed.status).isEqualTo(500)
-            assertThat(failed.message).isEqualTo("서버 에러!")
+            assertThat(failed.message).isEqualTo("서버 내부 오류가 발생했습니다.")
             assertNothingSecretIn(logs, PRIVATE_BODY, token)
             assertThat(assertNoSideEffects { updateComment(comment, body("F11 최초 본문"), null) }.status).isEqualTo(401)
         }
@@ -215,7 +215,7 @@ class CommentUpdateContractTest : CommentContractTestBase() {
                 assertNoSideEffects { updateComment(comment, body("$PRIVATE_BODY SQL 권한 실패"), token) }
             }
             assertThat(failed.status).`as`(privilege).isEqualTo(500)
-            assertThat(failed.message).isEqualTo("서버 에러!")
+            assertThat(failed.message).isEqualTo("서버 내부 오류가 발생했습니다.")
             changed(comment, "F11 $privilege 회복", token)
         }
     }

@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.pawbridge.backend.community.internal.homevideo.application.CandidateSource
 import com.pawbridge.backend.community.internal.homevideo.application.HomeVideoManagement.Metadata
+import com.pawbridge.backend.community.internal.homevideo.application.HomeVideoSourceUnavailableException
 import com.pawbridge.backend.community.internal.homevideo.application.VideoLookup
 import com.pawbridge.backend.community.internal.homevideo.domain.CandidateVideo
 import java.net.URI
@@ -18,8 +19,6 @@ import java.time.format.DateTimeParseException
 import java.time.temporal.ChronoUnit
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.TimeUnit
-import org.springframework.http.HttpStatus
-import org.springframework.web.server.ResponseStatusException
 
 /** YouTube Data API v3. [endpoint]는 API 뿌리 주소(`https://www.googleapis.com/youtube/v3`)다. */
 class YouTubeVideoClient(
@@ -282,10 +281,6 @@ class YouTubeVideoClient(
             return true
         }
 
-        private fun unavailable(): ResponseStatusException =
-            ResponseStatusException(
-                HttpStatus.SERVICE_UNAVAILABLE,
-                "YouTube 정보를 확인하지 못했습니다. 잠시 후 다시 시도해 주세요.",
-            )
+        private fun unavailable(): HomeVideoSourceUnavailableException = HomeVideoSourceUnavailableException()
     }
 }

@@ -7,14 +7,6 @@ import ch.qos.logback.core.read.ListAppender
 import com.pawbridge.backend.boot.web.CommonExceptionHandler
 import com.pawbridge.backend.common.error.BusinessExceptionTranslator
 import com.pawbridge.backend.common.error.ErrorResponse
-import com.pawbridge.backend.community.internal.comment.web.CommentDeleteController
-import com.pawbridge.backend.community.internal.comment.web.CommentDeleteExceptionHandler
-import com.pawbridge.backend.community.internal.comment.web.CommentUpdateController
-import com.pawbridge.backend.community.internal.comment.web.CommentUpdateExceptionHandler
-import com.pawbridge.backend.community.internal.post.web.ApiResponse
-import com.pawbridge.backend.community.internal.post.web.PostCreateExceptionHandler
-import com.pawbridge.backend.community.internal.post.web.PostDeleteExceptionHandler
-import com.pawbridge.backend.community.internal.post.web.PostUpdateExceptionHandler
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Timeout
 import org.junit.jupiter.params.ParameterizedTest
@@ -138,35 +130,10 @@ class ErrorLoggingContractTest {
     }
 
     companion object {
-        private const val POST = "com.pawbridge.backend.community.internal.post.infrastructure.JdbcPostWriter"
-
         @JvmStatic
         fun handlers(): List<Handler> = listOf(
             Handler(
-                "게시글 작성", PostCreateExceptionHandler::class.java, "Unexpected post creation failure",
-                POST, "create", "JdbcPostWriter.java", ApiResponse<Void?>(500, "서버 에러!", null),
-            ) { PostCreateExceptionHandler().serverError(it) },
-            Handler(
-                "게시글 수정", PostUpdateExceptionHandler::class.java, "Unexpected post update failure",
-                POST, "update", "JdbcPostWriter.java", ApiResponse<Void?>(500, "서버 에러!", null),
-            ) { PostUpdateExceptionHandler().serverError(it) },
-            Handler(
-                "게시글 삭제", PostDeleteExceptionHandler::class.java, "Unexpected post deletion failure",
-                "com.pawbridge.backend.community.internal.post.infrastructure.JdbcPostDeletion", "delete",
-                "JdbcPostDeletion.java", ApiResponse<Void?>(500, "서버 에러!", null),
-            ) { PostDeleteExceptionHandler().serverError(it) },
-            Handler(
-                "댓글 수정", CommentUpdateExceptionHandler::class.java, "Unexpected comment update failure",
-                "com.pawbridge.backend.community.internal.comment.infrastructure.JdbcCommentWriter", "update",
-                "JdbcCommentWriter.java", CommentUpdateController.Response<Void?>(500, "서버 에러!", null),
-            ) { CommentUpdateExceptionHandler().serverError(it) },
-            Handler(
-                "댓글 삭제", CommentDeleteExceptionHandler::class.java, "Unexpected comment deletion failure",
-                "com.pawbridge.backend.community.internal.comment.infrastructure.JdbcCommentDeletion", "delete",
-                "JdbcCommentDeletion.java", CommentDeleteController.Response<Void?>(500, "서버 에러!", null),
-            ) { CommentDeleteExceptionHandler().serverError(it) },
-            Handler(
-                "공통 어드바이스(회원 프로필 조회)", CommonExceptionHandler::class.java, "처리하지 못한 오류(예외 문구 제외)",
+                "공통 어드바이스", CommonExceptionHandler::class.java, "처리하지 못한 오류(예외 문구 제외)",
                 "com.pawbridge.backend.user.internal.profile.infrastructure.JdbcUserProfileQuery", "require",
                 "JdbcUserProfileQuery.java", ErrorResponse(500, "INTERNAL_SERVER_ERROR", "서버 내부 오류가 발생했습니다."),
             ) {

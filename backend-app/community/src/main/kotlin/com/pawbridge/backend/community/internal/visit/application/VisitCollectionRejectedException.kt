@@ -1,10 +1,14 @@
 package com.pawbridge.backend.community.internal.visit.application
 
-class VisitCollectionRejectedException(private val reason: Reason) : RuntimeException(
-    if (reason == Reason.COOKIE) "방문 쿠키 초기화가 필요합니다." else "오늘까지 최대 366일을 조회할 수 있습니다.",
-) {
+import com.pawbridge.backend.common.error.BusinessException
 
-    enum class Reason { COOKIE, RANGE }
+class VisitCollectionRejectedException(private val reason: Reason) :
+    BusinessException(reason.status, reason.code, reason.message) {
+
+    enum class Reason(val status: Int, val code: String, val message: String) {
+        COOKIE(409, "VISIT_COOKIE_RESET_REQUIRED", "방문 쿠키 초기화가 필요합니다."),
+        RANGE(400, "VISIT_RANGE_EXCEEDED", "오늘까지 최대 366일을 조회할 수 있습니다."),
+    }
 
     fun reason(): Reason = reason
 }

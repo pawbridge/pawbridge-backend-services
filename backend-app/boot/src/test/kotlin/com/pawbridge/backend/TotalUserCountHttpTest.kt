@@ -11,7 +11,6 @@ import com.pawbridge.backend.community.internal.note.web.NoteRecipientExceptionH
 import com.pawbridge.backend.community.internal.post.application.ListPosts
 import com.pawbridge.backend.community.internal.post.application.ReadPost
 import com.pawbridge.backend.community.internal.post.web.PostReadController
-import com.pawbridge.backend.community.internal.post.web.PostReadExceptionHandler
 import com.pawbridge.backend.user.api.ContactMemberQuery
 import com.pawbridge.backend.user.internal.statistics.application.TotalUserCountQuery
 import com.pawbridge.backend.user.internal.statistics.web.TotalUserCountController
@@ -52,7 +51,6 @@ import java.util.stream.Stream
         NoteRecipientExceptionHandler::class,
         ReadNoteRecipient::class,
         PostReadController::class,
-        PostReadExceptionHandler::class,
         ReadSecurityConfiguration::class,
         F3TestInputs.SecurityInputs::class,
         CommonExceptionHandler::class,

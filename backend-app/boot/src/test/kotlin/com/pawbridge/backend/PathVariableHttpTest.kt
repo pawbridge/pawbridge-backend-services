@@ -4,8 +4,8 @@ import com.fasterxml.jackson.databind.ObjectMapper
 import io.mockk.clearAllMocks
 import io.mockk.confirmVerified
 import org.assertj.core.api.Assertions.assertThat
-import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.AfterAll
+import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
@@ -14,9 +14,9 @@ import org.junit.jupiter.params.provider.MethodSource
 import org.springframework.http.HttpMethod
 import org.springframework.http.MediaType
 import org.springframework.test.web.servlet.MockMvc
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request
-import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder
 
 /**
  * Path variables that cannot be converted, for every endpoint that has one. The production chain and the real
@@ -106,24 +106,25 @@ class PathVariableHttpTest {
     }
 
     companion object {
-        private const val IDENTIFIER_400 =
-            "{\"code\":400,\"message\":\"요청 경로의 식별자 형식이 올바르지 않습니다.\",\"data\":null}"
         private const val NOTE_400 = "{\"message\":\"요청 형식과 로그인 정보를 확인해 주세요.\"}"
         private const val NO_STORE = "no-store"
         private const val OVERFLOW = "9223372036854775808"
 
         @JvmStatic
         fun rows(): List<Row> = buildList {
-            fun identifier(method: String, template: String, values: List<String>, role: String?, json: String? = null, multipart: Boolean = false) {
-                values.forEach { value ->
-                    add(Row(method, template.replace("{x}", value), role, 400, IDENTIFIER_400, json = json, multipart = multipart))
-                }
-            }
-            // user는 공통 어드바이스가 응답한다. 문구에 경로 변수 이름이 들어간다.
-            fun common(method: String, template: String, name: String, values: List<String>, role: String, json: String? = null) {
+            // 게시판과 user는 공통 어드바이스가 응답한다. 문구에 경로 변수 이름이 들어간다.
+            fun common(
+                method: String,
+                template: String,
+                name: String,
+                values: List<String>,
+                role: String?,
+                json: String? = null,
+                multipart: Boolean = false,
+            ) {
                 val body = "{\"code\":400,\"errorCode\":\"BAD_REQUEST\",\"message\":\"요청 값 '$name'의 형식이 올바르지 않습니다.\",\"data\":null}"
                 values.forEach { value ->
-                    add(Row(method, template.replace("{x}", value), role, 400, body, json = json))
+                    add(Row(method, template.replace("{x}", value), role, 400, body, json = json, multipart = multipart))
                 }
             }
             fun note(method: String, template: String, values: List<String>, json: String? = null) {
@@ -134,16 +135,16 @@ class PathVariableHttpTest {
 
             val longs = listOf("abc", OVERFLOW)
             // community: posts and comments
-            identifier("PUT", "/api/v1/admin/posts/{x}", listOf("not-a-long"), "ROLE_ADMIN", multipart = true)
-            identifier("DELETE", "/api/v1/admin/posts/{x}", listOf("not-a-long"), "ROLE_ADMIN")
-            identifier("GET", "/api/v1/admin/posts/{x}", listOf("no-number", OVERFLOW, "read", "search"), "ROLE_ADMIN")
-            identifier("PUT", "/api/v1/posts/{x}", longs, "ROLE_USER", multipart = true)
-            identifier("DELETE", "/api/v1/posts/{x}", longs, "ROLE_USER")
-            identifier("GET", "/api/v1/posts/read/{x}", listOf("abc", "search", OVERFLOW), null)
-            identifier("POST", "/api/v1/comments/posts/{x}", longs, "ROLE_USER", json = "{\"content\":\"댓글\"}")
-            identifier("PUT", "/api/v1/comments/{x}", longs, "ROLE_USER", json = "{\"content\":\"수정\"}")
-            identifier("DELETE", "/api/v1/comments/{x}", longs, "ROLE_USER")
-            identifier("GET", "/api/v1/comments/posts/read/{x}", longs, null)
+            common("PUT", "/api/v1/admin/posts/{x}", "postId", listOf("not-a-long"), "ROLE_ADMIN", multipart = true)
+            common("DELETE", "/api/v1/admin/posts/{x}", "postId", listOf("not-a-long"), "ROLE_ADMIN")
+            common("GET", "/api/v1/admin/posts/{x}", "postId", listOf("no-number", OVERFLOW, "read", "search"), "ROLE_ADMIN")
+            common("PUT", "/api/v1/posts/{x}", "postId", longs, "ROLE_USER", multipart = true)
+            common("DELETE", "/api/v1/posts/{x}", "postId", longs, "ROLE_USER")
+            common("GET", "/api/v1/posts/read/{x}", "postId", listOf("abc", "search", OVERFLOW), null)
+            common("POST", "/api/v1/comments/posts/{x}", "postId", longs, "ROLE_USER", json = "{\"content\":\"댓글\"}")
+            common("PUT", "/api/v1/comments/{x}", "commentId", longs, "ROLE_USER", json = "{\"content\":\"수정\"}")
+            common("DELETE", "/api/v1/comments/{x}", "commentId", longs, "ROLE_USER")
+            common("GET", "/api/v1/comments/posts/read/{x}", "postId", longs, null)
             // community: notes
             note("PUT", "/api/v1/notes/blocks/{x}", listOf("not-a-long", OVERFLOW, "status"))
             note("DELETE", "/api/v1/notes/blocks/{x}", listOf("not-a-long", OVERFLOW, "status"))

@@ -6,9 +6,7 @@ import com.pawbridge.backend.community.internal.report.application.AnimalReports
 import com.pawbridge.backend.community.internal.report.infrastructure.JdbcAnimalReports
 import com.pawbridge.backend.community.internal.report.infrastructure.S3AnimalReportMediaUploader
 import com.pawbridge.backend.community.internal.report.web.AnimalReportController
-import com.pawbridge.backend.community.internal.report.web.AnimalReportExceptionHandler
 import com.pawbridge.backend.user.api.UserNicknameQuery
-import java.time.Clock
 import org.springframework.beans.factory.annotation.Qualifier
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty
 import org.springframework.context.annotation.Bean
@@ -16,6 +14,7 @@ import org.springframework.context.annotation.Configuration
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.transaction.support.TransactionTemplate
 import software.amazon.awssdk.services.s3.S3Client
+import java.time.Clock
 
 @Configuration(proxyBeanMethods = false)
 @ConditionalOnProperty(prefix = "pawbridge.animal-reports", name = ["enabled"], havingValue = "true", matchIfMissing = false)
@@ -46,10 +45,5 @@ class AnimalReportConfiguration {
     @Bean
     fun animalReportController(reports: AnimalReports): AnimalReportController {
         return AnimalReportController(reports)
-    }
-
-    @Bean
-    fun animalReportExceptionHandler(): AnimalReportExceptionHandler {
-        return AnimalReportExceptionHandler()
     }
 }
