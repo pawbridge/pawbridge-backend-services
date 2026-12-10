@@ -8,6 +8,7 @@ dependencies {
     implementation 'org.springframework.data:spring-data-redis'
     implementation 'org.springframework.data:spring-data-commons'
     implementation platform('org.springframework.boot:spring-boot-dependencies:3.4.11')
+    implementation project(':common')
     implementation project(':user')
     implementation 'org.springframework:spring-web'
     implementation 'jakarta.validation:jakarta.validation-api'

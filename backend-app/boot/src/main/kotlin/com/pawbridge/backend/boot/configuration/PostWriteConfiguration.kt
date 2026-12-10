@@ -16,12 +16,8 @@ import com.pawbridge.backend.community.internal.post.infrastructure.media.S3Post
 import com.pawbridge.backend.community.internal.post.web.AdminPostDeleteController
 import com.pawbridge.backend.community.internal.post.web.AdminPostUpdateController
 import com.pawbridge.backend.community.internal.post.web.PostCreateController
-import com.pawbridge.backend.community.internal.post.web.PostCreateExceptionHandler
 import com.pawbridge.backend.community.internal.post.web.PostDeleteController
-import com.pawbridge.backend.community.internal.post.web.PostDeleteExceptionHandler
-import com.pawbridge.backend.community.internal.post.web.PostMultipartExceptionHandler
 import com.pawbridge.backend.community.internal.post.web.PostUpdateController
-import com.pawbridge.backend.community.internal.post.web.PostUpdateExceptionHandler
 import com.pawbridge.backend.user.api.UserNicknameQuery
 import com.zaxxer.hikari.HikariDataSource
 import org.springframework.beans.factory.annotation.Qualifier
@@ -129,11 +125,6 @@ class PostWriteConfiguration {
     }
 
     @Bean
-    fun postDeleteExceptionHandler(): PostDeleteExceptionHandler {
-        return PostDeleteExceptionHandler()
-    }
-
-    @Bean
     fun updatePost(
         reader: PostReader,
         media: PostMediaRemover,
@@ -157,20 +148,5 @@ class PostWriteConfiguration {
     @Bean
     fun adminPostDeleteController(delete: DeletePost): AdminPostDeleteController {
         return AdminPostDeleteController(delete)
-    }
-
-    @Bean
-    fun postUpdateExceptionHandler(): PostUpdateExceptionHandler {
-        return PostUpdateExceptionHandler()
-    }
-
-    @Bean
-    fun postMultipartExceptionHandler(): PostMultipartExceptionHandler {
-        return PostMultipartExceptionHandler()
-    }
-
-    @Bean
-    fun postCreateExceptionHandler(): PostCreateExceptionHandler {
-        return PostCreateExceptionHandler()
     }
 }

@@ -4,13 +4,12 @@ import com.pawbridge.backend.community.internal.homevideo.application.HomeVideoR
 import com.pawbridge.backend.community.internal.homevideo.application.ReadHomeVideos
 import com.pawbridge.backend.community.internal.homevideo.infrastructure.JdbcHomeVideoReader
 import com.pawbridge.backend.community.internal.homevideo.web.HomeVideoController
-import com.pawbridge.backend.community.internal.homevideo.web.HomeVideoExceptionHandler
-import java.time.Clock
 import org.springframework.beans.factory.annotation.Qualifier
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.transaction.support.TransactionTemplate
+import java.time.Clock
 
 @Configuration(proxyBeanMethods = false)
 class HomeVideoReadConfiguration {
@@ -35,10 +34,5 @@ class HomeVideoReadConfiguration {
     @Bean
     fun homeVideoController(videos: ReadHomeVideos): HomeVideoController {
         return HomeVideoController(videos)
-    }
-
-    @Bean
-    fun homeVideoExceptionHandler(): HomeVideoExceptionHandler {
-        return HomeVideoExceptionHandler()
     }
 }

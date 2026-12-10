@@ -6,6 +6,8 @@ import ch.qos.logback.core.read.ListAppender
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.ninjasquad.springmockk.MockkBean
 import com.pawbridge.backend.boot.configuration.ReadSecurityConfiguration
+import com.pawbridge.backend.boot.web.CommonExceptionHandler
+import com.pawbridge.backend.common.error.ErrorResponse
 import com.pawbridge.backend.community.internal.comment.application.CommentDeletion
 import com.pawbridge.backend.community.internal.comment.application.CommentDetails
 import com.pawbridge.backend.community.internal.comment.application.CommentModification
@@ -16,17 +18,12 @@ import com.pawbridge.backend.community.internal.comment.application.ListComments
 import com.pawbridge.backend.community.internal.comment.application.UnsupportedCommentCharactersException
 import com.pawbridge.backend.community.internal.comment.application.UpdateComment
 import com.pawbridge.backend.community.internal.comment.web.CommentCreateController
-import com.pawbridge.backend.community.internal.comment.web.CommentCreateExceptionHandler
 import com.pawbridge.backend.community.internal.comment.web.CommentDeleteController
-import com.pawbridge.backend.community.internal.comment.web.CommentDeleteExceptionHandler
 import com.pawbridge.backend.community.internal.comment.web.CommentReadController
-import com.pawbridge.backend.community.internal.comment.web.CommentReadExceptionHandler
 import com.pawbridge.backend.community.internal.comment.web.CommentUpdateController
-import com.pawbridge.backend.community.internal.comment.web.CommentUpdateExceptionHandler
 import com.pawbridge.backend.community.internal.post.application.ListPosts
 import com.pawbridge.backend.community.internal.post.application.ReadPost
 import com.pawbridge.backend.community.internal.post.web.PostReadController
-import com.pawbridge.backend.community.internal.post.web.PostReadExceptionHandler
 import com.pawbridge.backend.user.api.UserNicknameQuery
 import com.pawbridge.backend.user.api.UserNicknameUnavailableException
 import io.jsonwebtoken.Jwts
@@ -70,18 +67,14 @@ import java.util.stream.Stream
 @ContextConfiguration(
     classes = [
         CommentUpdateController::class,
-        CommentUpdateExceptionHandler::class,
         UpdateComment::class,
         CommentCreateController::class,
-        CommentCreateExceptionHandler::class,
         CommentDeleteController::class,
-        CommentDeleteExceptionHandler::class,
         CommentReadController::class,
-        CommentReadExceptionHandler::class,
         PostReadController::class,
-        PostReadExceptionHandler::class,
         ReadSecurityConfiguration::class,
         F3TestInputs.SecurityInputs::class,
+        CommonExceptionHandler::class,
     ],
 )
 class CommentUpdateHttpTest {
@@ -218,7 +211,7 @@ class CommentUpdateHttpTest {
         result
             .andExpect(status().isBadRequest())
             .andExpect(
-                content().json("{\"code\":400,\"message\":\"content: 내용은 필수입니다\",\"data\":null}", JsonCompareMode.STRICT),
+                content().json("{\"code\":400,\"errorCode\":\"BAD_REQUEST\",\"message\":\"content: 내용은 필수입니다\",\"data\":null}", JsonCompareMode.STRICT),
             )
         confirmVerified(comments, users, modification, createComment, deletion, listComments, readPost, listPosts)
     }
@@ -253,7 +246,7 @@ class CommentUpdateHttpTest {
             .andExpect(status().isBadRequest())
             .andExpect(
                 content().json(
-                    "{\"code\":400,\"message\":\"요청 본문 형식이 올바르지 않습니다.\",\"data\":null}",
+                    "{\"code\":400,\"errorCode\":\"BAD_REQUEST\",\"message\":\"요청 본문 형식이 올바르지 않습니다.\",\"data\":null}",
                     JsonCompareMode.STRICT,
                 ),
             )
@@ -275,7 +268,7 @@ class CommentUpdateHttpTest {
         result
             .andExpect(status().isNotFound())
             .andExpect(
-                content().json("{\"code\":404,\"message\":\"댓글을 찾을 수 없습니다.\",\"data\":null}", JsonCompareMode.STRICT),
+                content().json("{\"code\":404,\"errorCode\":\"COMMENT_NOT_FOUND\",\"message\":\"댓글을 찾을 수 없습니다.\",\"data\":null}", JsonCompareMode.STRICT),
             )
         verify(exactly = 1) { comments.findById(id) }
         confirmVerified(users, modification)
@@ -302,7 +295,7 @@ class CommentUpdateHttpTest {
             .andExpect(status().isForbidden())
             .andExpect(
                 content().json(
-                    "{\"code\":403,\"message\":\"댓글에 접근할 권한이 없습니다.\",\"data\":null}",
+                    "{\"code\":403,\"errorCode\":\"COMMENT_FORBIDDEN\",\"message\":\"댓글에 접근할 권한이 없습니다.\",\"data\":null}",
                     JsonCompareMode.STRICT,
                 ),
             )
@@ -315,6 +308,7 @@ class CommentUpdateHttpTest {
     fun `조회나 닉네임이나 쓰기가 실패할 때__수정하면__안전한 오류 계약을 지키고 민감 로그를 남기지 않는다`(
         stage: Int,
         expectedStatus: Int,
+        errorCode: String,
         message: String,
     ) {
         // given
@@ -354,7 +348,7 @@ class CommentUpdateHttpTest {
             .andExpect(status().`is`(expectedStatus))
             .andExpect(
                 content().json(
-                    mapper.writeValueAsString(CommentUpdateController.Response<Void?>(expectedStatus, message, null)),
+                    mapper.writeValueAsString(ErrorResponse(expectedStatus, errorCode, message)),
                     JsonCompareMode.STRICT,
                 ),
             )
@@ -474,10 +468,10 @@ class CommentUpdateHttpTest {
         @JvmStatic
         fun updateFailures(): Stream<Arguments> {
             return Stream.of(
-                Arguments.of(0, 500, "서버 에러!"),
-                Arguments.of(1, 500, "서버 에러!"),
-                Arguments.of(2, 400, "일부 이모지 등 지원하지 않는 문자를 제외해 주세요."),
-                Arguments.of(3, 500, "서버 에러!"),
+                Arguments.of(0, 500, "INTERNAL_SERVER_ERROR", "서버 내부 오류가 발생했습니다."),
+                Arguments.of(1, 500, "INTERNAL_SERVER_ERROR", "서버 내부 오류가 발생했습니다."),
+                Arguments.of(2, 400, "UNSUPPORTED_CHARACTERS", "일부 이모지 등 지원하지 않는 문자를 제외해 주세요."),
+                Arguments.of(3, 500, "INTERNAL_SERVER_ERROR", "서버 내부 오류가 발생했습니다."),
             )
         }
 

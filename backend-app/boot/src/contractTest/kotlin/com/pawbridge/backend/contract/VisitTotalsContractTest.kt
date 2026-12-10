@@ -37,7 +37,7 @@ class VisitTotalsContractTest : ApiContractTestBase() {
     }
 
     @Test
-    fun `합계 열 권한이 없을 때__오늘을 조회하면__안전한 503이고 쿠키와 캐시가 없으며 복구되면 조회된다`() {
+    fun `합계 열 권한이 없을 때__오늘을 조회하면__안전한 500이고 쿠키와 캐시가 없으며 복구되면 조회된다`() {
         // given
         val today = seoulToday()
         execute("INSERT INTO pawbridge_community.daily_visit_count(visit_date, unique_visitors) VALUES (?::date, 9)", today.toString())
@@ -49,9 +49,9 @@ class VisitTotalsContractTest : ApiContractTestBase() {
         val recovered = visit(mapOf(today to 9L))
 
         // then
-        assertThat(denied.status).isEqualTo(503)
-        assertThat(denied.text).isEqualTo("""{"code":503,"message":"방문 통계를 불러올 수 없습니다.","data":null}""")
-        assertThat(denied.headers.firstValue("Cache-Control").orElse("")).isEqualTo("no-store")
+        assertThat(denied.status).isEqualTo(500)
+        assertThat(denied.text).isEqualTo("""{"code":500,"errorCode":"INTERNAL_SERVER_ERROR","message":"서버 내부 오류가 발생했습니다.","data":null}""")
+        assertThat(denied.headers.firstValue("Cache-Control").orElse("")).contains("no-store")
         assertThat(denied.headers.firstValue("Set-Cookie")).isEmpty
         assertThat(recovered.get("count").asLong()).isEqualTo(9L)
     }

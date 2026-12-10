@@ -12,9 +12,9 @@ import java.util.UUID
  */
 @JvmRecord
 data class HomeVideoOrderRequest(
-    @field:NotNull
-    @field:Size(max = 3)
-    val ids: List<@NotNull UUID>?,
-    @field:Min(0)
+    @field:NotNull(message = "영상 순서를 보내 주세요.")
+    @field:Size(max = 3, message = "영상은 3개까지 정할 수 있습니다.")
+    val ids: List<@NotNull(message = "영상 ID가 비었습니다.") UUID>?,
+    @field:Min(0, message = REVISION_INVALID)
     val revision: Long,
 )

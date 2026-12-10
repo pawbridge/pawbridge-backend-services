@@ -5,6 +5,7 @@ import ch.qos.logback.classic.spi.ILoggingEvent
 import ch.qos.logback.core.read.ListAppender
 import com.ninjasquad.springmockk.MockkBean
 import com.pawbridge.backend.boot.configuration.ReadSecurityConfiguration
+import com.pawbridge.backend.boot.web.CommonExceptionHandler
 import com.pawbridge.backend.community.internal.comment.application.CommentDeletion
 import com.pawbridge.backend.community.internal.comment.application.CommentNotFoundException
 import com.pawbridge.backend.community.internal.comment.application.CreateComment
@@ -12,15 +13,11 @@ import com.pawbridge.backend.community.internal.comment.application.ListComments
 import com.pawbridge.backend.community.internal.comment.application.UnsupportedCommentCharactersException
 import com.pawbridge.backend.community.internal.comment.domain.CommentNotOwnedException
 import com.pawbridge.backend.community.internal.comment.web.CommentCreateController
-import com.pawbridge.backend.community.internal.comment.web.CommentCreateExceptionHandler
 import com.pawbridge.backend.community.internal.comment.web.CommentDeleteController
-import com.pawbridge.backend.community.internal.comment.web.CommentDeleteExceptionHandler
 import com.pawbridge.backend.community.internal.comment.web.CommentReadController
-import com.pawbridge.backend.community.internal.comment.web.CommentReadExceptionHandler
 import com.pawbridge.backend.community.internal.post.application.ListPosts
 import com.pawbridge.backend.community.internal.post.application.ReadPost
 import com.pawbridge.backend.community.internal.post.web.PostReadController
-import com.pawbridge.backend.community.internal.post.web.PostReadExceptionHandler
 import io.jsonwebtoken.Jwts
 import io.jsonwebtoken.security.Keys
 import io.mockk.confirmVerified
@@ -58,15 +55,12 @@ import java.util.stream.Stream
 @ContextConfiguration(
     classes = [
         CommentDeleteController::class,
-        CommentDeleteExceptionHandler::class,
         CommentCreateController::class,
-        CommentCreateExceptionHandler::class,
         CommentReadController::class,
-        CommentReadExceptionHandler::class,
         PostReadController::class,
-        PostReadExceptionHandler::class,
         ReadSecurityConfiguration::class,
         F3TestInputs.SecurityInputs::class,
+        CommonExceptionHandler::class,
     ],
 )
 class CommentDeleteHttpTest {
@@ -153,7 +147,7 @@ class CommentDeleteHttpTest {
         result
             .andExpect(status().isNotFound())
             .andExpect(
-                content().json("{\"code\":404,\"message\":\"댓글을 찾을 수 없습니다.\",\"data\":null}", JsonCompareMode.STRICT),
+                content().json("{\"code\":404,\"errorCode\":\"COMMENT_NOT_FOUND\",\"message\":\"댓글을 찾을 수 없습니다.\",\"data\":null}", JsonCompareMode.STRICT),
             )
         verify(exactly = 1) { deletion.delete(commentId, 7) }
     }
@@ -174,7 +168,7 @@ class CommentDeleteHttpTest {
             .andExpect(status().isForbidden())
             .andExpect(
                 content().json(
-                    "{\"code\":403,\"message\":\"댓글에 접근할 권한이 없습니다.\",\"data\":null}",
+                    "{\"code\":403,\"errorCode\":\"COMMENT_FORBIDDEN\",\"message\":\"댓글에 접근할 권한이 없습니다.\",\"data\":null}",
                     JsonCompareMode.STRICT,
                 ),
             )
@@ -185,6 +179,7 @@ class CommentDeleteHttpTest {
     @MethodSource("deletionFailures")
     fun `인증 뒤 삭제가 실패할 때__댓글을 지우면__401이 아닌 안전한 오류를 주고 민감 정보를 남기지 않는다`(
         expectedStatus: Int,
+        errorCode: String,
         message: String,
         failure: RuntimeException,
     ) {
@@ -212,6 +207,7 @@ class CommentDeleteHttpTest {
         result
             .andExpect(status().`is`(expectedStatus))
             .andExpect(jsonPath("$.code").value(expectedStatus))
+            .andExpect(jsonPath("$.errorCode").value(errorCode))
             .andExpect(jsonPath("$.message").value(message))
             .andExpect(jsonPath("$.data").isEmpty())
         assertThat(appender.list).allSatisfy { event ->
@@ -270,8 +266,8 @@ class CommentDeleteHttpTest {
             )
             failure.addSuppressed(RuntimeException("https://fixture.invalid/synthetic-private-url"))
             return Stream.of(
-                Arguments.of(400, "일부 이모지 등 지원하지 않는 문자를 제외해 주세요.", UnsupportedCommentCharactersException(failure)),
-                Arguments.of(500, "서버 에러!", failure),
+                Arguments.of(400, "UNSUPPORTED_CHARACTERS", "일부 이모지 등 지원하지 않는 문자를 제외해 주세요.", UnsupportedCommentCharactersException(failure)),
+                Arguments.of(500, "INTERNAL_SERVER_ERROR", "서버 내부 오류가 발생했습니다.", failure),
             )
         }
 

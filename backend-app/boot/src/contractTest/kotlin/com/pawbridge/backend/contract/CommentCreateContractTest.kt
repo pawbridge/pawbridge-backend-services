@@ -74,7 +74,7 @@ class CommentCreateContractTest : CommentContractTestBase() {
             for (invalid in listOf("not-a-long", "9223372036854775808")) {
                 val reply = createComment(invalid, "F9 잘못된 경로", token, FORGED)
                 assertThat(reply.status).`as`(invalid).isEqualTo(400)
-                assertThat(reply.message).isEqualTo("요청 경로의 식별자 형식이 올바르지 않습니다.")
+                assertThat(reply.message).isEqualTo("요청 값 'postId'의 형식이 올바르지 않습니다.")
             }
         }
     }
@@ -92,7 +92,7 @@ class CommentCreateContractTest : CommentContractTestBase() {
             assertThat(emoji.message).isEqualTo("일부 이모지 등 지원하지 않는 문자를 제외해 주세요.")
             val nul = createComment(POST, "F9 \u0000 NUL", token, FORGED)
             assertThat(nul.status).isEqualTo(500)
-            assertThat(nul.message).isEqualTo("서버 에러!")
+            assertThat(nul.message).isEqualTo("서버 내부 오류가 발생했습니다.")
             assertThat(nul.data.isNull).isTrue()
         }
     }
@@ -154,7 +154,7 @@ class CommentCreateContractTest : CommentContractTestBase() {
 
         // then
         assertThat(failed.status).isEqualTo(500)
-        assertThat(failed.message).isEqualTo("서버 에러!")
+        assertThat(failed.message).isEqualTo("서버 내부 오류가 발생했습니다.")
         assertThat(failed.data.isNull).isTrue()
         assertThat(recovered.get("content").asText()).isEqualTo("F9 댓글 권한 회복")
         assertNothingSecretIn(logs, PRIVATE_BODY, token)
@@ -173,7 +173,7 @@ class CommentCreateContractTest : CommentContractTestBase() {
 
         // then
         assertThat(failed.status).isEqualTo(500)
-        assertThat(failed.message).isEqualTo("서버 에러!")
+        assertThat(failed.message).isEqualTo("서버 내부 오류가 발생했습니다.")
         assertThat(recovered.get("content").asText()).isEqualTo("F9 댓글 권한 회복")
     }
 

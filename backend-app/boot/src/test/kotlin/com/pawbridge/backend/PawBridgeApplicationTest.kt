@@ -16,13 +16,11 @@ import com.pawbridge.backend.community.internal.note.web.PrivateNoteStreamRegist
 import com.pawbridge.backend.community.internal.post.infrastructure.JdbcPostSearchRebuild
 import com.pawbridge.backend.community.internal.report.application.AnimalReports
 import com.pawbridge.backend.community.internal.report.web.AnimalReportController
-import com.pawbridge.backend.community.internal.report.web.AnimalReportExceptionHandler
 import com.pawbridge.backend.community.internal.visit.application.ReadTodayVisits
 import com.pawbridge.backend.community.internal.visit.application.VisitCollection
 import com.pawbridge.backend.community.internal.visit.application.VisitCountReader
 import com.pawbridge.backend.community.internal.visit.application.VisitIdentity
 import com.pawbridge.backend.community.internal.visit.web.VisitTodayController
-import com.pawbridge.backend.community.internal.visit.web.VisitTodayExceptionHandler
 import com.pawbridge.backend.store.internal.catalog.application.StoreCatalog
 import com.pawbridge.backend.store.internal.catalog.web.StoreCatalogController
 import com.pawbridge.backend.store.internal.catalog.web.StoreCatalogExceptionHandler
@@ -180,7 +178,6 @@ class PawBridgeApplicationTest {
                 assertThat(context).hasSingleBean(ReadTodayVisits::class.java)
                 assertThat(context.getBeansOfType(AnimalReports::class.java)).isEmpty()
                 assertThat(context.getBeansOfType(AnimalReportController::class.java)).isEmpty()
-                assertThat(context.getBeansOfType(AnimalReportExceptionHandler::class.java)).isEmpty()
                 assertThat(context.getBeansOfType(UserAnimalActivities::class.java)).isEmpty()
                 assertThat(context.getBeansOfType(ShelterMembership::class.java)).isEmpty()
                 assertThat(context.getBeansOfType(AuthSessions::class.java)).isEmpty()
@@ -288,7 +285,6 @@ class PawBridgeApplicationTest {
             assertThat(context.getBeansOfType(VisitCountReader::class.java)).isEmpty()
             assertThat(context.getBeansOfType(ReadTodayVisits::class.java)).isEmpty()
             assertThat(context.getBeansOfType(VisitTodayController::class.java)).isEmpty()
-            assertThat(context.getBeansOfType(VisitTodayExceptionHandler::class.java)).isEmpty()
             confirmVerified(jdbc, transaction)
         }
     }

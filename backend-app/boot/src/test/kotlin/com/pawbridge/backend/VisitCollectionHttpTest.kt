@@ -2,17 +2,18 @@ package com.pawbridge.backend
 
 import com.ninjasquad.springmockk.MockkBean
 import com.pawbridge.backend.boot.configuration.ReadSecurityConfiguration
+import com.pawbridge.backend.boot.web.CommonExceptionHandler
 import com.pawbridge.backend.community.internal.visit.application.TodayVisits
 import com.pawbridge.backend.community.internal.visit.application.VisitCollection
 import com.pawbridge.backend.community.internal.visit.application.VisitCollectionRejectedException
 import com.pawbridge.backend.community.internal.visit.application.VisitIdentity
 import com.pawbridge.backend.community.internal.visit.web.VisitCollectionController
-import com.pawbridge.backend.community.internal.visit.web.VisitCollectionExceptionHandler
 import io.mockk.confirmVerified
 import io.mockk.every
 import io.mockk.verify
 import jakarta.servlet.http.Cookie
 import org.assertj.core.api.Assertions.assertThat
+import org.hamcrest.Matchers
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.ValueSource
@@ -45,10 +46,10 @@ import java.util.Base64
 @ContextConfiguration(
     classes = [
         VisitCollectionController::class,
-        VisitCollectionExceptionHandler::class,
         ReadSecurityConfiguration::class,
         F3TestInputs.SecurityInputs::class,
         VisitCollectionHttpTest.Inputs::class,
+        CommonExceptionHandler::class,
     ],
 )
 class VisitCollectionHttpTest {
@@ -116,11 +117,11 @@ class VisitCollectionHttpTest {
         // then
         result
             .andExpect(status().isForbidden())
-            .andExpect(header().string("Cache-Control", "no-store"))
+            .andExpect(header().string("Cache-Control", Matchers.containsString("no-store")))
             .andExpect(header().doesNotExist("Set-Cookie"))
             .andExpect(
                 content().json(
-                    "{\"code\":403,\"message\":\"허용된 출처의 요청만 가능합니다.\",\"data\":null}",
+                    "{\"code\":403,\"errorCode\":\"FORBIDDEN\",\"message\":\"허용된 출처의 요청만 가능합니다.\",\"data\":null}",
                     JsonCompareMode.STRICT,
                 ),
             )
@@ -197,11 +198,11 @@ class VisitCollectionHttpTest {
         results.forEach { result ->
             result
                 .andExpect(status().isConflict())
-                .andExpect(header().string("Cache-Control", "no-store"))
+                .andExpect(header().string("Cache-Control", Matchers.containsString("no-store")))
                 .andExpect(header().doesNotExist("Set-Cookie"))
                 .andExpect(
                     content().json(
-                        "{\"code\":409,\"message\":\"방문 쿠키 초기화가 필요합니다.\",\"data\":null}",
+                        "{\"code\":409,\"errorCode\":\"VISIT_COOKIE_RESET_REQUIRED\",\"message\":\"방문 쿠키 초기화가 필요합니다.\",\"data\":null}",
                         JsonCompareMode.STRICT,
                     ),
                 )
@@ -250,7 +251,8 @@ class VisitCollectionHttpTest {
             )
         badDate
             .andExpect(status().isBadRequest())
-            .andExpect(jsonPath("$.message").value("날짜 형식을 확인해 주세요."))
+            .andExpect(jsonPath("$.errorCode").value("BAD_REQUEST"))
+            .andExpect(jsonPath("$.message").value("요청 값 'startDate'의 형식이 올바르지 않습니다."))
         missingEnd
             .andExpect(status().isBadRequest())
             .andExpect(jsonPath("$.message").value("필수 요청 파라미터 'endDate'(이)가 누락되었습니다."))
@@ -269,17 +271,17 @@ class VisitCollectionHttpTest {
 
         // then
         storage
-            .andExpect(status().isServiceUnavailable())
-            .andExpect(header().string("Cache-Control", "no-store"))
+            .andExpect(status().isInternalServerError())
+            .andExpect(header().string("Cache-Control", Matchers.containsString("no-store")))
             .andExpect(
                 content().json(
-                    "{\"code\":503,\"message\":\"방문 통계를 불러올 수 없습니다.\",\"data\":null}",
+                    "{\"code\":500,\"errorCode\":\"INTERNAL_SERVER_ERROR\",\"message\":\"서버 내부 오류가 발생했습니다.\",\"data\":null}",
                     JsonCompareMode.STRICT,
                 ),
             )
         runtime
             .andExpect(status().isInternalServerError())
-            .andExpect(content().json("{\"code\":500,\"message\":\"서버 에러!\",\"data\":null}", JsonCompareMode.STRICT))
+            .andExpect(content().json("{\"code\":500,\"errorCode\":\"INTERNAL_SERVER_ERROR\",\"message\":\"서버 내부 오류가 발생했습니다.\",\"data\":null}", JsonCompareMode.STRICT))
         verify(exactly = 2) { visits.count(null) }
     }
 

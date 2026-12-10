@@ -80,11 +80,11 @@ class AdviceScopeHttpTest {
         fun rows(): List<Row> = listOf(
             Row(
                 "게시글 없음", "/api/v1/posts/read/42", INVALID, 404,
-                "{\"code\":404,\"message\":\"게시글을 찾을 수 없습니다.\",\"data\":null}",
+                "{\"code\":404,\"errorCode\":\"POST_NOT_FOUND\",\"message\":\"게시글을 찾을 수 없습니다.\",\"data\":null}",
             ) { every { RelaxedBeans.mock<ReadPost>().read(any()) } throws PostNotFoundException() },
             Row(
                 "게시글 조회 런타임 실패", "/api/v1/posts/read/42", INVALID, 500,
-                "{\"code\":500,\"message\":\"서버 에러!\",\"data\":null}",
+                "{\"code\":500,\"errorCode\":\"INTERNAL_SERVER_ERROR\",\"message\":\"서버 내부 오류가 발생했습니다.\",\"data\":null}",
             ) { every { RelaxedBeans.mock<ReadPost>().read(any()) } throws IllegalStateException("synthetic-private-post") },
             Row(
                 "관리자 집계 런타임 실패", "/api/v1/admin/users/stats/total-users", admin, 500,

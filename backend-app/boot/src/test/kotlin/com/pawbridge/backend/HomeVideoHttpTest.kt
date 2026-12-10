@@ -1,15 +1,14 @@
 package com.pawbridge.backend
 
+import com.ninjasquad.springmockk.MockkBean
 import com.pawbridge.backend.boot.configuration.ReadSecurityConfiguration
+import com.pawbridge.backend.boot.web.CommonExceptionHandler
 import com.pawbridge.backend.community.internal.homevideo.application.HomeVideo
 import com.pawbridge.backend.community.internal.homevideo.application.ReadHomeVideos
 import com.pawbridge.backend.community.internal.homevideo.web.HomeVideoController
-import com.pawbridge.backend.community.internal.homevideo.web.HomeVideoExceptionHandler
 import com.pawbridge.backend.community.internal.post.application.ListPosts
 import com.pawbridge.backend.community.internal.post.application.ReadPost
 import com.pawbridge.backend.community.internal.post.web.PostReadController
-import com.pawbridge.backend.community.internal.post.web.PostReadExceptionHandler
-import com.ninjasquad.springmockk.MockkBean
 import io.mockk.confirmVerified
 import io.mockk.every
 import io.mockk.verify
@@ -45,11 +44,10 @@ import java.util.stream.Stream
 @ContextConfiguration(
     classes = [
         HomeVideoController::class,
-        HomeVideoExceptionHandler::class,
         PostReadController::class,
-        PostReadExceptionHandler::class,
         ReadSecurityConfiguration::class,
         F3TestInputs.SecurityInputs::class,
+        CommonExceptionHandler::class,
     ],
 )
 class HomeVideoHttpTest {
@@ -155,7 +153,7 @@ class HomeVideoHttpTest {
 
     @ParameterizedTest
     @MethodSource("readFailures")
-    fun `조회나 트랜잭션이나 런타임 실패가 났을 때__홈을 읽으면__안전한 503 응답만 돌려준다`(
+    fun `조회나 트랜잭션이나 런타임 실패가 났을 때__홈을 읽으면__내부 정보 없는 500으로 응답한다`(
         failure: RuntimeException,
     ) {
         // given
@@ -166,11 +164,11 @@ class HomeVideoHttpTest {
 
         // then
         result
-            .andExpect(status().isServiceUnavailable())
+            .andExpect(status().isInternalServerError())
             .andExpect(header().doesNotExist("Set-Cookie"))
             .andExpect(
                 content().json(
-                    "{\"code\":503,\"message\":\"영상을 처리하지 못했습니다. 잠시 후 다시 시도해 주세요.\",\"data\":null}",
+                    "{\"code\":500,\"errorCode\":\"INTERNAL_SERVER_ERROR\",\"message\":\"서버 내부 오류가 발생했습니다.\",\"data\":null}",
                     JsonCompareMode.STRICT,
                 ),
             )

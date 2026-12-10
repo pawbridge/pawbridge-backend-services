@@ -3,22 +3,21 @@ package com.pawbridge.backend
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.ninjasquad.springmockk.MockkBean
 import com.pawbridge.backend.boot.configuration.ReadSecurityConfiguration
+import com.pawbridge.backend.boot.web.CommonExceptionHandler
 import com.pawbridge.backend.community.internal.homevideo.application.ReadHomeVideos
 import com.pawbridge.backend.community.internal.homevideo.web.HomeVideoController
-import com.pawbridge.backend.community.internal.homevideo.web.HomeVideoExceptionHandler
 import com.pawbridge.backend.community.internal.post.application.ListPosts
 import com.pawbridge.backend.community.internal.post.application.ReadPost
 import com.pawbridge.backend.community.internal.post.web.PostReadController
-import com.pawbridge.backend.community.internal.post.web.PostReadExceptionHandler
 import com.pawbridge.backend.community.internal.visit.application.ReadTodayVisits
 import com.pawbridge.backend.community.internal.visit.application.TodayVisits
 import com.pawbridge.backend.community.internal.visit.web.VisitTodayController
-import com.pawbridge.backend.community.internal.visit.web.VisitTodayExceptionHandler
 import io.mockk.confirmVerified
 import io.mockk.every
 import io.mockk.verify
 import jakarta.servlet.http.Cookie
 import org.assertj.core.api.Assertions.assertThat
+import org.hamcrest.Matchers
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.Arguments
@@ -48,13 +47,11 @@ import java.util.stream.Stream
 @ContextConfiguration(
     classes = [
         VisitTodayController::class,
-        VisitTodayExceptionHandler::class,
         HomeVideoController::class,
-        HomeVideoExceptionHandler::class,
         PostReadController::class,
-        PostReadExceptionHandler::class,
         ReadSecurityConfiguration::class,
         F3TestInputs.SecurityInputs::class,
+        CommonExceptionHandler::class,
     ],
 )
 class VisitTodayHttpTest {
@@ -117,7 +114,7 @@ class VisitTodayHttpTest {
     }
 
     @Test
-    fun `데이터 접근 실패가 주어졌을 때__오늘 방문을 조회하면__명시적 no-store와 안전한 503을 돌려준다`() {
+    fun `데이터 접근 실패가 주어졌을 때__오늘 방문을 조회하면__캐시 금지와 내부 정보 없는 500을 돌려준다`() {
         // given
         every { visits.read() } throws DataAccessResourceFailureException(
             "synthetic-private-query",
@@ -129,12 +126,12 @@ class VisitTodayHttpTest {
 
         // then
         result
-            .andExpect(status().isServiceUnavailable())
-            .andExpect(header().string("Cache-Control", "no-store"))
+            .andExpect(status().isInternalServerError())
+            .andExpect(header().string("Cache-Control", Matchers.containsString("no-store")))
             .andExpect(header().doesNotExist("Set-Cookie"))
             .andExpect(
                 content().json(
-                    "{\"code\":503,\"message\":\"방문 통계를 불러올 수 없습니다.\",\"data\":null}",
+                    "{\"code\":500,\"errorCode\":\"INTERNAL_SERVER_ERROR\",\"message\":\"서버 내부 오류가 발생했습니다.\",\"data\":null}",
                     JsonCompareMode.STRICT,
                 ),
             )
@@ -155,7 +152,7 @@ class VisitTodayHttpTest {
         val visit = mvc.perform(get("/api/v1/visits/today"))
             .andExpect(status().isInternalServerError())
             .andExpect(header().doesNotExist("Set-Cookie"))
-            .andExpect(content().json("{\"code\":500,\"message\":\"서버 에러!\",\"data\":null}", JsonCompareMode.STRICT))
+            .andExpect(content().json("{\"code\":500,\"errorCode\":\"INTERNAL_SERVER_ERROR\",\"message\":\"서버 내부 오류가 발생했습니다.\",\"data\":null}", JsonCompareMode.STRICT))
             .andReturn().response
         val post = mvc.perform(get("/api/v1/posts/read/42"))
             .andExpect(status().isInternalServerError())
@@ -188,10 +185,10 @@ class VisitTodayHttpTest {
                 ),
             )
         home
-            .andExpect(status().isServiceUnavailable())
+            .andExpect(status().isInternalServerError())
             .andExpect(
                 content().json(
-                    "{\"code\":503,\"message\":\"영상을 처리하지 못했습니다. 잠시 후 다시 시도해 주세요.\",\"data\":null}",
+                    "{\"code\":500,\"errorCode\":\"INTERNAL_SERVER_ERROR\",\"message\":\"서버 내부 오류가 발생했습니다.\",\"data\":null}",
                     JsonCompareMode.STRICT,
                 ),
             )

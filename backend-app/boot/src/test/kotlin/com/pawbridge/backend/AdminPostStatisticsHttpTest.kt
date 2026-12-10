@@ -2,12 +2,12 @@ package com.pawbridge.backend
 
 import com.ninjasquad.springmockk.MockkBean
 import com.pawbridge.backend.boot.configuration.ReadSecurityConfiguration
+import com.pawbridge.backend.boot.web.CommonExceptionHandler
 import com.pawbridge.backend.community.internal.post.application.AdminPostStatisticsQuery
 import com.pawbridge.backend.community.internal.post.application.AdminPostStatisticsQuery.BoardTypeStats
 import com.pawbridge.backend.community.internal.post.application.AdminPostStatisticsQuery.DailyPostStats
 import com.pawbridge.backend.community.internal.post.application.AdminPostStatisticsQuery.PostPeriodStatsResponse
 import com.pawbridge.backend.community.internal.post.web.AdminPostStatisticsController
-import com.pawbridge.backend.community.internal.post.web.AdminPostStatisticsExceptionHandler
 import io.mockk.confirmVerified
 import io.mockk.every
 import io.mockk.verify
@@ -40,9 +40,9 @@ import java.time.LocalDate
 @ContextConfiguration(
     classes = [
         AdminPostStatisticsController::class,
-        AdminPostStatisticsExceptionHandler::class,
         ReadSecurityConfiguration::class,
         F3TestInputs.SecurityInputs::class,
+        CommonExceptionHandler::class,
     ],
 )
 class AdminPostStatisticsHttpTest {
@@ -120,7 +120,7 @@ class AdminPostStatisticsHttpTest {
 
     @ParameterizedTest
     @ValueSource(strings = ["startDate", "endDate", "malformed"])
-    fun `누락되었거나 잘못된 날짜__바인딩하면__조회 없이 서로 다른 원래 400 본문을 유지한다`(
+    fun `누락되었거나 잘못된 날짜__바인딩하면__조회 없이 400으로 응답한다`(
         defect: String,
     ) {
         // given
@@ -138,16 +138,17 @@ class AdminPostStatisticsHttpTest {
             .andExpect(header().doesNotExist("Set-Cookie"))
 
         // then
-        if (defect == "malformed") {
-            result.andExpect(content().string(""))
+        val message = if (defect == "malformed") {
+            "요청 값 'startDate'의 형식이 올바르지 않습니다."
         } else {
-            result.andExpect(
-                content().json(
-                    "{\"code\":400,\"message\":\"필수 요청 파라미터 '" + defect + "'(이)가 누락되었습니다.\",\"data\":null}",
-                    JsonCompareMode.STRICT,
-                ),
-            )
+            "필수 요청 파라미터 '$defect'(이)가 누락되었습니다."
         }
+        result.andExpect(
+            content().json(
+                "{\"code\":400,\"errorCode\":\"BAD_REQUEST\",\"message\":\"$message\",\"data\":null}",
+                JsonCompareMode.STRICT,
+            ),
+        )
         confirmVerified(statistics)
         cleared()
     }
@@ -171,7 +172,10 @@ class AdminPostStatisticsHttpTest {
         result
             .andExpect(status().isBadRequest())
             .andExpect(
-                content().json("{\"code\":400,\"message\":\"" + reason + "\",\"data\":null}", JsonCompareMode.STRICT),
+                content().json(
+                    "{\"code\":400,\"errorCode\":\"BAD_REQUEST\",\"message\":\"" + reason + "\",\"data\":null}",
+                    JsonCompareMode.STRICT,
+                ),
             )
         verify(exactly = 1) { statistics.period(DAY, DAY.minusDays(1)) }
         confirmVerified(statistics)
@@ -205,7 +209,7 @@ class AdminPostStatisticsHttpTest {
             .andExpect(status().isInternalServerError())
             .andExpect(header().doesNotExist("Set-Cookie"))
             .andExpect(
-                content().json("{\"code\":500,\"message\":\"서버 에러!\",\"data\":null}", JsonCompareMode.STRICT),
+                content().json("{\"code\":500,\"errorCode\":\"INTERNAL_SERVER_ERROR\",\"message\":\"서버 내부 오류가 발생했습니다.\",\"data\":null}", JsonCompareMode.STRICT),
             )
         verify(exactly = 1) { statistics.period(DAY, DAY) }
         confirmVerified(statistics)

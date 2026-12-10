@@ -5,6 +5,7 @@ import ch.qos.logback.classic.spi.ILoggingEvent
 import ch.qos.logback.core.read.ListAppender
 import com.ninjasquad.springmockk.MockkBean
 import com.pawbridge.backend.boot.configuration.ReadSecurityConfiguration
+import com.pawbridge.backend.boot.web.CommonExceptionHandler
 import com.pawbridge.backend.community.internal.post.application.DeletePost
 import com.pawbridge.backend.community.internal.post.application.PostDeletion
 import com.pawbridge.backend.community.internal.post.application.PostMediaRemover
@@ -15,8 +16,6 @@ import com.pawbridge.backend.community.internal.post.application.PostSnapshot
 import com.pawbridge.backend.community.internal.post.application.UpdatePost
 import com.pawbridge.backend.community.internal.post.web.AdminPostDeleteController
 import com.pawbridge.backend.community.internal.post.web.AdminPostUpdateController
-import com.pawbridge.backend.community.internal.post.web.PostDeleteExceptionHandler
-import com.pawbridge.backend.community.internal.post.web.PostUpdateExceptionHandler
 import com.pawbridge.backend.user.api.UserNicknameQuery
 import io.mockk.confirmVerified
 import io.mockk.every
@@ -58,11 +57,10 @@ import java.util.Optional
     classes = [
         AdminPostUpdateController::class,
         AdminPostDeleteController::class,
-        PostUpdateExceptionHandler::class,
-        PostDeleteExceptionHandler::class,
         ReadSecurityConfiguration::class,
         F3TestInputs.SecurityInputs::class,
         AdminPostMutationHttpTest.UseCases::class,
+        CommonExceptionHandler::class,
     ],
 )
 class AdminPostMutationHttpTest {
@@ -217,7 +215,7 @@ class AdminPostMutationHttpTest {
         // then
         result
             .andExpect(status().isInternalServerError())
-            .andExpect(jsonPath("$.message").value("서버 에러!"))
+            .andExpect(jsonPath("$.message").value("서버 내부 오류가 발생했습니다."))
             .andExpect(content().string(Matchers.not(Matchers.containsString(PRIVATE))))
         verify(exactly = 1) { remover.remove(existing.imageUrls()) }
         confirmVerified(remover)
@@ -269,9 +267,7 @@ class AdminPostMutationHttpTest {
             justRun { remover.remove(any()) }
             every { deletion.delete(42, 7) } throws IllegalStateException(PRIVATE)
         }
-        val logger = LoggerFactory.getLogger(
-            if (method == "PUT") PostUpdateExceptionHandler::class.java else PostDeleteExceptionHandler::class.java,
-        ) as Logger
+        val logger = LoggerFactory.getLogger(CommonExceptionHandler::class.java) as Logger
         val events = ListAppender<ILoggingEvent>()
         events.start()
         logger.addAppender(events)
@@ -283,7 +279,8 @@ class AdminPostMutationHttpTest {
             // then
             result
                 .andExpect(status().`is`(expected))
-                .andExpect(jsonPath("$.message").value(if (expected == 404) "게시글을 찾을 수 없습니다." else "서버 에러!"))
+                .andExpect(jsonPath("$.errorCode").value(if (expected == 404) "POST_NOT_FOUND" else "INTERNAL_SERVER_ERROR"))
+                .andExpect(jsonPath("$.message").value(if (expected == 404) "게시글을 찾을 수 없습니다." else "서버 내부 오류가 발생했습니다."))
                 .andExpect(content().string(Matchers.not(Matchers.containsString(PRIVATE))))
             assertThat(events.list).allSatisfy { event ->
                 assertThat(event.formattedMessage).doesNotContain(PRIVATE)

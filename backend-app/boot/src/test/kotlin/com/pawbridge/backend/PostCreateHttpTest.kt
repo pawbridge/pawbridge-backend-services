@@ -2,11 +2,11 @@ package com.pawbridge.backend
 
 import com.ninjasquad.springmockk.MockkBean
 import com.pawbridge.backend.boot.configuration.ReadSecurityConfiguration
+import com.pawbridge.backend.boot.web.CommonExceptionHandler
 import com.pawbridge.backend.community.internal.post.application.CreatePost
 import com.pawbridge.backend.community.internal.post.application.PostDetails
 import com.pawbridge.backend.community.internal.post.domain.PostBoardType
 import com.pawbridge.backend.community.internal.post.web.PostCreateController
-import com.pawbridge.backend.community.internal.post.web.PostCreateExceptionHandler
 import io.mockk.confirmVerified
 import io.mockk.every
 import io.mockk.verify
@@ -31,9 +31,9 @@ import java.time.LocalDateTime
 @ContextConfiguration(
     classes = [
         PostCreateController::class,
-        PostCreateExceptionHandler::class,
         ReadSecurityConfiguration::class,
         F3TestInputs.SecurityInputs::class,
+        CommonExceptionHandler::class,
     ],
 )
 class PostCreateHttpTest {
@@ -94,7 +94,7 @@ class PostCreateHttpTest {
         // then
         result
             .andExpect(status().isInternalServerError())
-            .andExpect(jsonPath("$.message").value("서버 에러!"))
+            .andExpect(jsonPath("$.message").value("서버 내부 오류가 발생했습니다."))
     }
 
     companion object {

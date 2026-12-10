@@ -2,6 +2,7 @@ package com.pawbridge.backend
 
 import com.ninjasquad.springmockk.MockkBean
 import com.pawbridge.backend.boot.configuration.ReadSecurityConfiguration
+import com.pawbridge.backend.boot.web.CommonExceptionHandler
 import com.pawbridge.backend.community.internal.post.application.PostMediaRemover
 import com.pawbridge.backend.community.internal.post.application.PostMediaUploader
 import com.pawbridge.backend.community.internal.post.application.PostModification
@@ -10,7 +11,6 @@ import com.pawbridge.backend.community.internal.post.application.PostSnapshot
 import com.pawbridge.backend.community.internal.post.application.PostUpload
 import com.pawbridge.backend.community.internal.post.application.UpdatePost
 import com.pawbridge.backend.community.internal.post.web.PostUpdateController
-import com.pawbridge.backend.community.internal.post.web.PostUpdateExceptionHandler
 import com.pawbridge.backend.user.api.UserNicknameQuery
 import io.mockk.confirmVerified
 import io.mockk.every
@@ -46,10 +46,10 @@ import java.util.Optional
 @ContextConfiguration(
     classes = [
         PostUpdateController::class,
-        PostUpdateExceptionHandler::class,
         ReadSecurityConfiguration::class,
         F3TestInputs.SecurityInputs::class,
         PostUpdateHttpTest.UseCase::class,
+        CommonExceptionHandler::class,
     ],
 )
 class PostUpdateHttpTest {
@@ -226,6 +226,7 @@ class PostUpdateHttpTest {
         // then
         result
             .andExpect(status().isForbidden())
+            .andExpect(jsonPath("$.errorCode").value("POST_FORBIDDEN"))
             .andExpect(jsonPath("$.message").value("게시글에 접근할 권한이 없습니다."))
         confirmVerified(remover, uploader, users, writer)
     }
@@ -244,6 +245,7 @@ class PostUpdateHttpTest {
         // then
         result
             .andExpect(status().isNotFound())
+            .andExpect(jsonPath("$.errorCode").value("POST_NOT_FOUND"))
             .andExpect(jsonPath("$.message").value("게시글을 찾을 수 없습니다."))
         confirmVerified(remover, uploader, users, writer)
     }
