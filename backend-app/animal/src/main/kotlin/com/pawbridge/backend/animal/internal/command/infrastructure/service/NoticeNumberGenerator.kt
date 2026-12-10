@@ -4,6 +4,7 @@ import com.pawbridge.backend.animal.internal.command.infrastructure.repository.A
 import org.slf4j.LoggerFactory
 import org.springframework.transaction.TransactionDefinition
 import org.springframework.transaction.support.TransactionSynchronizationManager
+import java.time.Clock
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
@@ -14,6 +15,7 @@ import java.time.format.DateTimeFormatter
  */
 class NoticeNumberGenerator(
     private val animalRepository: AnimalRepository,
+    private val clock: Clock,
 ) {
 
     /**
@@ -31,7 +33,7 @@ class NoticeNumberGenerator(
             throw IllegalStateException("수동 공고번호에는 명시적인 READ_COMMITTED 격리 수준이 필요합니다.")
         }
 
-        val date = LocalDate.now()
+        val date = LocalDate.now(clock)
         val today = date.format(DATE_FORMAT)
         val prefix = PREFIX + "-" + today + "-"
 

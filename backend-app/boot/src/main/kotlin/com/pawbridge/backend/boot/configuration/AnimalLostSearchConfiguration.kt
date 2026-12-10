@@ -13,12 +13,14 @@ import org.springframework.beans.factory.annotation.Value
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
+import org.springframework.context.annotation.Import
 import org.springframework.data.jpa.repository.support.JpaRepositoryFactory
 import org.springframework.orm.jpa.JpaTransactionManager
 import org.springframework.orm.jpa.LocalContainerEntityManagerFactoryBean
 import org.springframework.orm.jpa.SharedEntityManagerCreator
 import org.springframework.orm.jpa.persistenceunit.PersistenceManagedTypes
 import org.springframework.orm.jpa.vendor.HibernateJpaVendorAdapter
+import java.time.Clock
 
 /**
  * Opt-in read-only persistence; inference completes before the service opens its short read transaction.
@@ -26,6 +28,7 @@ import org.springframework.orm.jpa.vendor.HibernateJpaVendorAdapter
  */
 @Configuration(proxyBeanMethods = false)
 @ConditionalOnProperty(prefix = "pawbridge.animal-lost-search", name = ["enabled"], havingValue = "true")
+@Import(ServiceClockConfiguration::class)
 class AnimalLostSearchConfiguration {
     @Bean
     fun animalLostSearchEntityManagerFactory(
@@ -75,10 +78,11 @@ class AnimalLostSearchConfiguration {
         @Qualifier("animalLostSearchEntityManagerFactory") factory: EntityManagerFactory,
         @Value("\${python-ai-service.internal-api-key:}") key: String,
         @Qualifier("animalLostSearchTransactions") transactions: JpaTransactionManager,
+        @Qualifier("serviceClock") clock: Clock,
     ): LostSearchService {
         val sharedEntityManager = SharedEntityManagerCreator.createSharedEntityManager(factory)
         val animals = JpaRepositoryFactory(sharedEntityManager).getRepository(AnimalRepository::class.java)
-        return LostSearchService(client, animals, AnimalMapper(), key, transactions)
+        return LostSearchService(client, animals, AnimalMapper(clock), key, transactions)
     }
 
     @Bean

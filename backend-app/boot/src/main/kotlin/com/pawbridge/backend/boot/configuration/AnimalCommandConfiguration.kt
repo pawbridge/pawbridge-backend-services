@@ -16,20 +16,24 @@ import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 import org.springframework.context.annotation.Import
 import org.springframework.orm.jpa.JpaTransactionManager
+import java.time.Clock
 
 /** One opt-in writer persistence unit; no entity/repository scan or additional pool. */
 @Configuration(proxyBeanMethods = false)
 @ConditionalOnProperty(prefix = "pawbridge.animal-commands", name = ["enabled"], havingValue = "true")
-@Import(AnimalJpaWriterConfiguration::class)
+@Import(AnimalJpaWriterConfiguration::class, ServiceClockConfiguration::class)
 class AnimalCommandConfiguration {
     @Bean
-    fun animalCommandMapper(): AnimalMapper {
-        return AnimalMapper()
+    fun animalCommandMapper(@Qualifier("serviceClock") clock: Clock): AnimalMapper {
+        return AnimalMapper(clock)
     }
 
     @Bean
-    fun animalCommandNoticeNumbers(animals: AnimalRepository): NoticeNumberGenerator {
-        return NoticeNumberGenerator(animals)
+    fun animalCommandNoticeNumbers(
+        animals: AnimalRepository,
+        @Qualifier("serviceClock") clock: Clock,
+    ): NoticeNumberGenerator {
+        return NoticeNumberGenerator(animals, clock)
     }
 
     @Bean

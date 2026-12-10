@@ -59,6 +59,7 @@ import org.springframework.transaction.support.TransactionTemplate
 import org.springframework.util.unit.DataSize
 import java.net.http.HttpClient
 import java.time.Clock
+import java.time.ZoneId
 import java.time.ZoneOffset
 import java.util.function.Function
 import javax.sql.DataSource
@@ -196,7 +197,8 @@ class PawBridgeApplicationTest {
                 assertThat(context.getBeansOfType(ScheduledTaskHolder::class.java)).isEmpty()
                 assertThat(context.getBeansOfType(VisitCollection::class.java)).isEmpty()
                 assertThat(context.getBeansOfType(VisitIdentity::class.java)).isEmpty()
-                assertThat(context.getBeansOfType(Clock::class.java)).containsOnlyKeys("readClock")
+                assertThat(context.getBeansOfType(Clock::class.java)).containsOnlyKeys("readClock", "serviceClock")
+                assertThat(context.getBean("serviceClock", Clock::class.java).zone).isEqualTo(ZoneId.of("Asia/Seoul"))
                 assertThat(context.getBean("readClock", Clock::class.java).zone).isEqualTo(ZoneOffset.UTC)
                 val pools = context.getBeansOfType(HikariDataSource::class.java)
                 assertThat(pools).containsOnlyKeys("dataSource")

@@ -52,6 +52,7 @@ import com.pawbridge.backend.boot.configuration.ShelterCommandConfiguration
 import com.pawbridge.backend.boot.configuration.ShelterDirectoryConfiguration
 import com.pawbridge.backend.boot.configuration.ShelterMembershipConfiguration
 import com.pawbridge.backend.boot.configuration.ShelterObservationConfiguration
+import com.pawbridge.backend.boot.configuration.ServiceClockConfiguration
 import com.pawbridge.backend.boot.configuration.ShutdownDiagnosticsConfiguration
 import com.pawbridge.backend.boot.configuration.SignupStatisticsReadConfiguration
 import com.pawbridge.backend.boot.configuration.SocialOAuthConfiguration
@@ -109,6 +110,7 @@ import org.springframework.context.annotation.Import
     ],
 )
 @Import(
+    ServiceClockConfiguration::class,
     ManagementSecurityConfiguration::class,
     PaymentCompensationMetricsConfiguration::class,
     GatewayFeaturesConfiguration::class,

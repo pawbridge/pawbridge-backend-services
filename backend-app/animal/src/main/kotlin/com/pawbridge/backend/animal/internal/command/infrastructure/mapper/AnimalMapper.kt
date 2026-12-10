@@ -4,9 +4,10 @@ import com.pawbridge.backend.animal.internal.command.infrastructure.dto.request.
 import com.pawbridge.backend.animal.internal.command.infrastructure.dto.response.AnimalDetailResponse
 import com.pawbridge.backend.animal.internal.command.infrastructure.entity.Animal
 import com.pawbridge.backend.animal.internal.command.infrastructure.entity.Shelter
+import java.time.Clock
 import java.time.LocalDate
 
-class AnimalMapper {
+class AnimalMapper(private val clock: Clock) {
 
     fun toEntity(request: CreateAnimalRequest, shelter: Shelter?): Animal {
         return Animal.builder()
@@ -70,7 +71,7 @@ class AnimalMapper {
         if (birthYear == null) {
             return null
         }
-        val currentYear = LocalDate.now().year
+        val currentYear = LocalDate.now(clock).year
         return currentYear - birthYear
     }
 }
