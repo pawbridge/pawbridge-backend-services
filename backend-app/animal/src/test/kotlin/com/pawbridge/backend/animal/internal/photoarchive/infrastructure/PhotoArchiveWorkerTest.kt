@@ -122,8 +122,67 @@ class PhotoArchiveWorkerTest {
         // then
         assertThat(result.failed).isEqualTo(1)
         assertThat(result.completed).isEqualTo(1)
+        assertThat(result.failures).isEqualTo(mapOf("SOURCE_HTTP_404" to 1))
         verify(exactly = 1) { store.complete(second, photo, properties.recheckSeconds) }
         verify(exactly = 1) { store.retry(claim, "SOURCE_HTTP_404", 86400) }
+        verify(exactly = 0) { store.missing(any(), any(), any()) }
+    }
+
+    @Test
+    fun `원본이 이미 두 번 없었던 사진이 세 번째도 없을 때__한 번 실행하면__재시도 대신 원본 없음으로 넘기고 더 길게 쉰다`() {
+        // given
+        val second = claim.copy(attempts = 1)
+        val third = PhotoArchiveStore.Claim(2, 1, 1, "two", "http://openapi.animal.go.kr/third", 2)
+        val fifthGone = PhotoArchiveStore.Claim(3, 1, 1, "three", "http://openapi.animal.go.kr/gone", 4)
+
+        every { store.discover(any()) } returns 0
+        every { store.claim(any(), any()) } returnsMany listOf(
+            Optional.of(second),
+            Optional.of(third),
+            Optional.of(fifthGone),
+            Optional.empty(),
+        )
+        every { http.download(second.sourceUrl) } throws PhotoArchiveFailure("SOURCE_HTTP_404", true)
+        every { http.download(third.sourceUrl) } throws PhotoArchiveFailure("SOURCE_HTTP_404", true)
+        every { http.download(fifthGone.sourceUrl) } throws PhotoArchiveFailure("SOURCE_HTTP_410", true)
+        every { store.retry(any(), any(), any()) } returns true
+        every { store.missing(any(), any(), any()) } returns true
+
+        // when
+        val result = worker.runOnce()
+
+        // then
+        assertThat(result.failed).isEqualTo(3)
+        assertThat(result.failures).isEqualTo(mapOf("SOURCE_HTTP_404" to 2, "SOURCE_HTTP_410" to 1))
+        verify(exactly = 1) { store.retry(second, "SOURCE_HTTP_404", 86400) }
+        verify(exactly = 1) { store.missing(third, "SOURCE_HTTP_404", 2 * 86400) }
+        verify(exactly = 1) { store.missing(fifthGone, "SOURCE_HTTP_410", 7 * 86400) }
+        verify(exactly = 0) { store.missing(second, any(), any()) }
+    }
+
+    @Test
+    fun `압축 서비스가 형식이나 크기로 사진을 거절할 때__한 번 실행하면__재시도하지 않고 거절로 남긴다`() {
+        // given
+        val second = PhotoArchiveStore.Claim(2, 1, 1, "two", "http://openapi.animal.go.kr/second", 0)
+
+        every { store.discover(any()) } returns 0
+        every { store.claim(any(), any()) } returnsMany listOf(Optional.of(claim), Optional.of(second), Optional.empty())
+        every { http.download(any()) } returns raw
+        every { http.optimize(any()) } throwsMany listOf(
+            PhotoArchiveFailure("OPTIMIZER_HTTP_422", true),
+            PhotoArchiveFailure("OPTIMIZER_HTTP_413", true),
+        )
+        every { store.reject(any(), any()) } returns true
+
+        // when
+        val result = worker.runOnce()
+
+        // then
+        assertThat(result.failures).isEqualTo(mapOf("OPTIMIZER_HTTP_422" to 1, "OPTIMIZER_HTTP_413" to 1))
+        verify(exactly = 1) { store.reject(claim, "OPTIMIZER_HTTP_422") }
+        verify(exactly = 1) { store.reject(second, "OPTIMIZER_HTTP_413") }
+        verify(exactly = 0) { store.retry(any(), any(), any()) }
+        verify(exactly = 0) { storage.saveAndVerify(any()) }
     }
 
     @Test
@@ -238,6 +297,17 @@ class PhotoArchiveWorkerTest {
         assertThat(PhotoArchiveWorker.retryDelay(0)).isEqualTo(60)
         assertThat(PhotoArchiveWorker.retryDelay(1)).isEqualTo(120)
         assertThat(PhotoArchiveWorker.retryDelay(1000)).isEqualTo(3600)
+    }
+
+    @Test
+    fun `원본 없음이 이어질 때__다음 확인 간격을 계산하면__이틀 나흘로 늘다가 일주일에서 멈춘다`() {
+        // given
+        // when
+        // then
+        assertThat(PhotoArchiveWorker.missingDelay(3)).isEqualTo(2 * 86400)
+        assertThat(PhotoArchiveWorker.missingDelay(4)).isEqualTo(4 * 86400)
+        assertThat(PhotoArchiveWorker.missingDelay(5)).isEqualTo(7 * 86400)
+        assertThat(PhotoArchiveWorker.missingDelay(1000)).isEqualTo(7 * 86400)
     }
 
     @Test

@@ -62,16 +62,21 @@ class LostGalleryFeedRepositoryContractTest : JpaContractBase() {
         animalWithPhoto(6); archive(6, 'f', archivedUrl = "https://source.invalid/other.jpg")
         animalWithPhoto(7, "ETC"); archive(7, '1')
         animalWithPhoto(8, imageUrl = "https://source.invalid/changed.jpg"); archive(8, '2')
+        // The archived copy of the current URL stays published while the source is rechecked, missing or rejected.
+        animalWithPhoto(9); archive(9, '3', state = "RETRY")
+        animalWithPhoto(10); archive(10, '4', state = "PROCESSING")
+        animalWithPhoto(11); archive(11, '5', state = "MISSING")
+        animalWithPhoto(12); archive(12, '6', state = "REJECTED")
 
         // when
         val result = assertNoSideEffects { feed.snapshot(null) }
 
         // then
-        assertThat(ids(result)).isEqualTo(listOf(1, 2, 3))
+        assertThat(ids(result)).isEqualTo(listOf(1, 2, 3, 9, 10, 11, 12))
         val body = mapper.readTree(result.body)
-        assertThat(body.get("count").asInt()).isEqualTo(3)
+        assertThat(body.get("count").asInt()).isEqualTo(7)
         assertThat(body.get("photos").map { it.get("url").asText() })
-            .isEqualTo(listOf("a", "b", "c").map { "https://signed.invalid/apms/photos/${sha(it[0])}.jpg" })
+            .isEqualTo(listOf("a", "b", "c", "3", "4", "5", "6").map { "https://signed.invalid/apms/photos/${sha(it[0])}.jpg" })
         assertThat(body.get("records").first().get("species").asText()).isEqualTo("DOG")
     }
 
