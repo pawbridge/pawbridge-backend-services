@@ -3,12 +3,13 @@ package com.pawbridge.backend.animal.internal.chatbot.infrastructure.dto
 import com.pawbridge.backend.animal.internal.command.infrastructure.repository.ShelterRegistration
 
 /**
- * 공공데이터에는 한 시설이 계약한 시마다 따로 등록돼 있다(운영 366건 가운데 115건이 25개 시설에 몰려 있다, 2026-12-10).
+ * 공공데이터에는 한 시설이 계약한 시마다 따로 등록돼 있다(2026-12-10 운영 366건 가운데 115건이 25개 시설에 몰려 있다).
  * 등록 건마다 운영시간이 달라 어느 공고에서 묻느냐에 따라 답이 갈리므로, 같은 시설의 등록 건을 찾아 한 번에 본다.
  */
 object ShelterFacility {
-    // 주소에서 도로명과 건물번호만 본다. 뒤에 붙는 동 이름, 건물 이름, 층과 시도·구 이름 변경은 같은 주소로 친다.
-    private val ROAD_ADDRESS = Regex("""([가-힣0-9]+(?:로|길|거리))\s*(\d+(?:-\d+)?)""")
+    // 주소에서 도로명(번길 포함)과 건물번호만 본다. 뒤에 붙는 동 이름, 건물 이름, 층과 시도·구 이름 변경은 같은 주소로 친다.
+    // "가현산로 23번길 36"과 "가현산로23번길 36"은 같게, 번호 뒤에 글자가 바로 붙는 "원효로2가 84-10"(지번)은 주소로 읽지 않는다.
+    private val ROAD_ADDRESS = Regex("""([가-힣0-9]+(?:로|길|거리))\s*(\d+번[가-힣]?길)?\s*(\d+(?:-\d+)?)(?![가-힣0-9])""")
     private val NOT_DIGIT = Regex("""\D""")
     private val SPACE = Regex("""\s+""")
 
@@ -48,7 +49,7 @@ object ShelterFacility {
     private fun pairKeys(registration: ShelterRegistration): List<String> {
         val phone = registration.phone?.replace(NOT_DIGIT, "")?.takeIf { digits -> digits.isNotEmpty() }
         val road = registration.address?.let { address -> ROAD_ADDRESS.find(address) }
-            ?.let { match -> match.groupValues[1] + " " + match.groupValues[2] }
+            ?.let { match -> match.groupValues[1] + match.groupValues[2] + " " + match.groupValues[3] }
         val name = registration.name?.replace(SPACE, "")?.takeIf { text -> text.isNotEmpty() }
 
         val keys = ArrayList<String>()

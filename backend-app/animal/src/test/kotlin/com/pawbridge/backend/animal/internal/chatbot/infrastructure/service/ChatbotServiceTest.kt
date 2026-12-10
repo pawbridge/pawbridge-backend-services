@@ -260,6 +260,43 @@ class ChatbotServiceTest {
     }
 
     @Test
+    fun `등록 건 목록에 공고의 보호소가 없을 때__질문하면__그 보호소의 공공정보만 읽어 보낸다`() {
+        // given
+        stubUntilAi(shelterAnimal(null))
+        every { publicInformation.findShelterRegistrations() } answers {
+            inTransaction("registrations", true, listOf(ShelterRegistration(10L, "다른 보호소", "000-0000-0000", null)))
+        }
+        every { publicInformation.findByShelterIdIn(setOf(9L)) } answers {
+            inTransaction("public-hours", true, listOf(collected(mapOf("weekdayOpen" to "09:00", "weekdayClose" to "18:00"))))
+        }
+
+        // when
+        service.createMessage(41L, ChatbotMessageRequest(SESSION, "언제 방문할 수 있나요"), null, request, response)
+
+        // then
+        val input = slot<PythonChatbotMessageRequest>()
+        verify(exactly = 1) { ai.createChatbotMessage(KEY, capture(input)) }
+        assertEquals("평일 09:00~18:00 (방문 전 전화 확인 필요)", input.captured.shelterContext!!.operatingHours)
+    }
+
+    @Test
+    fun `등록 건 목록을 읽다가 실패할 때__질문하면__운영시간만 비우지 않고 예외를 전파하며 AI를 부르지 않는다`() {
+        // given
+        // 같은 DB의 앞선 조회(동물, 세션, 최근 대화)가 실패할 때와 같게 질문 전체를 실패시킨다.
+        stubUntilAi(shelterAnimal(null))
+        every { publicInformation.findShelterRegistrations() } throws IllegalStateException("fixture-db-down")
+
+        // when
+        val thrown = assertThrows(IllegalStateException::class.java) {
+            service.createMessage(41L, ChatbotMessageRequest(SESSION, "언제 방문할 수 있나요"), null, request, response)
+        }
+
+        // then
+        assertEquals("fixture-db-down", thrown.message)
+        verify(exactly = 0) { ai.createChatbotMessage(any(), any()) }
+    }
+
+    @Test
     fun `같은 시설이 여러 번 등록돼 있을 때__질문하면__그 등록 건들의 공공정보를 모아 한 줄 글로 보낸다`() {
         // given
         // 공고의 보호소(9)와 이름·전화가 같은 10, 11은 같은 시설이고 12는 전화만 같아 다른 시설이다.
@@ -324,7 +361,7 @@ class ChatbotServiceTest {
         // given
         stubUntilAi(shelterAnimal(null))
         every { publicInformation.findShelterRegistrations() } answers {
-            inTransaction("registrations", true, listOf<ShelterRegistration>())
+            inTransaction("registrations", true, listOf(ShelterRegistration(9L, "가상 보호소", null, null)))
         }
         every { publicInformation.findByShelterIdIn(setOf(9L)) } answers {
             inTransaction(

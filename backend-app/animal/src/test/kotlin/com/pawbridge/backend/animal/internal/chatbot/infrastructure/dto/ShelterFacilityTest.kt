@@ -28,6 +28,15 @@ class ShelterFacilityTest {
     companion object {
         private fun reg(id: Long, name: String?, phone: String?, address: String?) = ShelterRegistration(id, name, phone, address)
 
+        // 1·2(이름+전화)와 3·4(전화+주소)가 따로 묶인 뒤, 5가 1과는 주소+이름으로 4와는 전화+이름으로 이어진다.
+        private val bridged = listOf(
+            reg(1, "가 병원", "031-000-0001", "경기도 예시시 가나로 1"),
+            reg(2, "가 병원", "031-000-0001", null),
+            reg(3, "나 센터", "031-000-0002", "경기도 예시시 다라로 2"),
+            reg(4, "가 병원", "031-000-0002", "경기도 예시시 다라로 2 (예시동)"),
+            reg(5, "가 병원", "031-000-0002", "경기도 예시시 가나로 1 1층"),
+        )
+
         @JvmStatic
         fun cases(): Stream<Arguments> = Stream.of(
             Arguments.of(
@@ -94,6 +103,37 @@ class ShelterFacilityTest {
                     reg(3, "가나 협회", "031-000-2851", "경기도 양주시 남면 감악산로 63-37 (남면)"),
                 ),
                 setOf(1L, 2L, 3L),
+            ),
+            Arguments.of(
+                "뒤에 온 등록 건 하나가 앞의 두 묶음을 이으면 어느 쪽에서 물어도 모두 한 시설이다",
+                3L,
+                bridged,
+                setOf(1L, 2L, 3L, 4L, 5L),
+            ),
+            Arguments.of(
+                "등록 건이 거꾸로 들어와도 묶음은 같다",
+                2L,
+                bridged.reversed(),
+                setOf(1L, 2L, 3L, 4L, 5L),
+            ),
+            Arguments.of(
+                "번길 앞을 띄어 쓴 주소와 붙여 쓴 주소는 같은 주소이고 큰길의 같은 번호 건물과는 다르다",
+                1L,
+                listOf(
+                    reg(1, "가 병원", "032-000-0001", "인천광역시 서구 가현산로23번길 36 (마전동)"),
+                    reg(2, "나 센터", "032-000-0001", "인천광역시 서구 가현산로 23번길 36"),
+                    reg(3, "다 병원", "032-000-0001", "인천광역시 서구 가현산로 23"),
+                ),
+                setOf(1L, 2L),
+            ),
+            Arguments.of(
+                "도로명처럼 보이는 지번 주소(원효로2가 84-10)는 도로명 주소로 읽지 않는다",
+                1L,
+                listOf(
+                    reg(1, "가 병원", "02-000-0001", "서울특별시 용산구 원효로2가 84-10"),
+                    reg(2, "나 병원", "02-000-0001", "서울특별시 용산구 원효로 2"),
+                ),
+                setOf(1L),
             ),
             Arguments.of(
                 "비어 있는 칸끼리는 같은 값으로 치지 않는다",

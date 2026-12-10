@@ -19,7 +19,7 @@ class ShelterPublicHoursTest {
         val hours = ShelterPublicHours("09:00", "18:00", null, null, "토요일+일요일+공휴일")
 
         // when
-        val text = hours.describe()
+        val text = ShelterPublicHours.describe(listOf(hours))
 
         // then
         assertEquals("평일 09:00~18:00, 휴무 토요일, 일요일, 공휴일 (방문 전 전화 확인 필요)", text)
@@ -31,7 +31,7 @@ class ShelterPublicHoursTest {
         val hours = ShelterPublicHours(" 10:00 ", "17:00", "10:00", "15:00", " 연중무휴 ")
 
         // when
-        val text = hours.describe()
+        val text = ShelterPublicHours.describe(listOf(hours))
 
         // then
         assertEquals("평일 10:00~17:00, 주말 10:00~15:00, 연중무휴 (방문 전 전화 확인 필요)", text)
@@ -42,7 +42,7 @@ class ShelterPublicHoursTest {
     fun `쓸 수 있는 값이 하나도 없을 때__글로 만들면__null이다`(hours: ShelterPublicHours) {
         // given
         // when
-        val text = hours.describe()
+        val text = ShelterPublicHours.describe(listOf(hours))
 
         // then
         assertNull(text)
@@ -54,7 +54,7 @@ class ShelterPublicHoursTest {
         val hours = ShelterPublicHours("09:00", "18:00", ":", ":", "0")
 
         // when
-        val text = hours.describe()
+        val text = ShelterPublicHours.describe(listOf(hours))
 
         // then
         assertEquals("평일 09:00~18:00 (방문 전 전화 확인 필요)", text)
@@ -66,7 +66,7 @@ class ShelterPublicHoursTest {
         val hours = ShelterPublicHours(null, null, null, null, "공휴일+일요일+월요일+일요일")
 
         // when
-        val text = hours.describe()
+        val text = ShelterPublicHours.describe(listOf(hours))
 
         // then
         assertEquals("휴무 월요일, 일요일, 공휴일 (방문 전 전화 확인 필요)", text)
@@ -79,7 +79,7 @@ class ShelterPublicHoursTest {
         val hours = ShelterPublicHours("00:00", "24:00", "09:00", "13:00", "일요일")
 
         // when
-        val text = hours.describe()
+        val text = ShelterPublicHours.describe(listOf(hours))
 
         // then
         assertEquals("주말 09:00~13:00, 휴무 일요일 (방문 전 전화 확인 필요)", text)
@@ -174,6 +174,9 @@ class ShelterPublicHoursTest {
             Arguments.of(ShelterPublicHours(null, null, null, null, "일요일+격주 토요일")),
             // 평일과 주말이 모두 0시부터 24시
             Arguments.of(ShelterPublicHours("00:00", "24:00", " 00:00", "24:00 ", null)),
+            // 0시부터 24시와 함께 적힌 연중무휴(늘 연다는 같은 채움 값이라 시간과 함께 버린다)
+            Arguments.of(ShelterPublicHours("00:00", "24:00", null, null, "연중무휴")),
+            Arguments.of(ShelterPublicHours(null, null, "00:00", "24:00", "연중무휴")),
         )
 
         @JvmStatic
@@ -241,6 +244,20 @@ class ShelterPublicHoursTest {
                 "연중무휴는 과반이 그렇게 적고 절반 이상이 적은 휴무 요일이 없을 때만 쓴다",
                 listOf(closed("연중무휴"), closed("연중무휴"), closed("일요일")),
                 "연중무휴$NOTE",
+            ),
+            Arguments.of(
+                "연중무휴가 정확히 절반이고 절반에 이른 휴무 요일도 없으면 휴무일을 적지 않는다",
+                listOf(closed("연중무휴"), closed("연중무휴"), closed("일요일"), closed("토요일")),
+                null,
+            ),
+            Arguments.of(
+                "0시부터 24시로 적은 등록 건의 연중무휴는 휴무일을 정할 때 세지 않는다",
+                listOf(
+                    ShelterPublicHours("09:00", "18:00", null, null, "토요일+일요일"),
+                    ShelterPublicHours("00:00", "24:00", null, null, "연중무휴"),
+                    ShelterPublicHours("00:00", "24:00", "09:00", "13:00", "연중무휴"),
+                ),
+                "평일 09:00~18:00, 휴무 토요일, 일요일$NOTE",
             ),
             Arguments.of(
                 "연중무휴와 휴무 요일이 절반씩이면 휴무 요일을 쓴다",

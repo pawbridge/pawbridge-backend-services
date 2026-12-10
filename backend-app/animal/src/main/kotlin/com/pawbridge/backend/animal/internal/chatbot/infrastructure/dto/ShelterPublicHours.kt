@@ -13,9 +13,6 @@ data class ShelterPublicHours(
     val weekendClose: String?,
     val closedDays: String?,
 ) {
-    /** 이 등록 건 하나만으로 만든 글. 규칙은 등록 건 여럿을 받는 [describe]와 같다. */
-    fun describe(): String? = describe(listOf(this))
-
     companion object {
         /**
          * 같은 시설의 등록 건들로 챗봇 프롬프트의 운영시간 칸에 넣을 한 줄 글을 만든다.
@@ -24,13 +21,17 @@ data class ShelterPublicHours(
          * 어느 등록 건이 맞는지 알 수 없어서 이렇게 정한다(2026-12-10 운영 366건으로 확인).
          * - 시간: 쓸 수 있는 값의 과반이 같으면 그 값, 과반이 없으면 모든 값이 겹치는 구간. 겹치지 않으면 적지 않는다.
          * - 휴무일: 값을 적은 등록 건의 절반 이상이 적은 요일. 토요일과 일요일이 모두 휴무면 주말 시간은 적지 않는다.
+         *   평일이나 주말을 0시부터 24시로 적은 등록 건의 연중무휴는 세지 않는다.
          * 방문자가 보는 글이라 공공데이터 출처와 기준일은 적지 않고 전화 확인 안내만 붙인다.
          */
         fun describe(registrations: List<ShelterPublicHours>): String? {
             val weekday = agreedRange(registrations.map { hours -> timeRange(hours.weekdayOpen, hours.weekdayClose) })
             var weekend = agreedRange(registrations.map { hours -> timeRange(hours.weekendOpen, hours.weekendClose) })
 
-            val closedAnswers = registrations.mapNotNull { hours -> closedDaySet(hours.closedDays) }
+            // 0시부터 24시로 적은 등록 건의 연중무휴는 시간과 같은 채움 값이라 시간과 함께 버린다.
+            val closedAnswers = registrations
+                .filterNot { hours -> hours.allDayFiller() && closedDaySet(hours.closedDays)?.isEmpty() == true }
+                .mapNotNull { hours -> closedDaySet(hours.closedDays) }
             val closed = DAY_NAMES.filter { day -> closedAnswers.count { answer -> day in answer } * 2 >= closedAnswers.size }
                 .takeIf { closedAnswers.isNotEmpty() }
                 .orEmpty()
@@ -103,6 +104,11 @@ data class ShelterPublicHours(
             }
             return range
         }
+
+        private fun ShelterPublicHours.allDayFiller(): Boolean =
+            isAllDay(weekdayOpen, weekdayClose) || isAllDay(weekendOpen, weekendClose)
+
+        private fun isAllDay(open: String?, close: String?): Boolean = (open?.trim() to close?.trim()) == ALL_DAY
 
         /** 쓸 수 있는 구간의 과반이 같으면 그 구간, 아니면 모두 겹치는 구간. 시각은 "HH:MM" 고정 폭이라 글자 순서가 시간 순서다. */
         private fun agreedRange(ranges: List<Pair<String, String>?>): Pair<String, String>? {
