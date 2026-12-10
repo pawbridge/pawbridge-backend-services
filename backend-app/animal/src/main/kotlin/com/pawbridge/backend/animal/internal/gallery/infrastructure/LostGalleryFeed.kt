@@ -207,12 +207,17 @@ open class LostGalleryFeed(
         const val MAX_BODY_BYTES: Int = 128 * 1024 * 1024
 
         // Java text block: the closing delimiter is on its own line, so the text ends with a line feed.
+        // A copy archived from the current URL stays published while that URL is rechecked, missing or rejected;
+        // the state only records the last source check (restores the 2026-10-19 MSA fix lost in the monolith move).
         @JvmField
         val SQL: String = """
             SELECT a.id, a.species, a.status, a.happen_date, a.happen_place, a.color, a.special_mark, a.description,
                    p.object_key, p.stored_sha256, p.stored_bytes, p.content_type
             FROM pawbridge_animal.apms_photo_archive p JOIN pawbridge_animal.animals a ON a.id = p.animal_id
-            WHERE p.state = 'READY' AND p.slot = 1
+            WHERE p.slot = 1
+              AND (p.state = 'READY' OR (p.state IN ('RETRY', 'PROCESSING', 'MISSING', 'REJECTED')
+                   AND p.object_key IS NOT NULL AND p.stored_sha256 IS NOT NULL
+                   AND p.stored_bytes IS NOT NULL AND p.content_type IS NOT NULL))
               AND p.source_url = p.archived_source_url AND p.source_url = TRIM(a.image_url)
               AND a.species IN ('DOG', 'CAT')
             ORDER BY a.id LIMIT 100001

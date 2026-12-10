@@ -133,6 +133,7 @@ class PhotoArchiveStore(
                 "SELECT p.* FROM pawbridge_animal.apms_photo_archive p JOIN pawbridge_animal.animals a ON a.id=p.animal_id " +
                     "WHERE a.api_source='APMS_ANIMAL' AND p.source_url IS NOT NULL AND " +
                     "((p.state IN ('PENDING','RETRY','READY') AND p.next_attempt_at<=CURRENT_TIMESTAMP(6)) " +
+                    "OR (p.state='MISSING' AND a.status IN ('NOTICE','PROTECT') AND p.next_attempt_at<=CURRENT_TIMESTAMP(6)) " +
                     "OR (p.state='PROCESSING' AND p.lease_until<=CURRENT_TIMESTAMP(6))) " +
                     "ORDER BY " + order + " LIMIT 1 " + "FOR UPDATE OF p SKIP LOCKED",
                 RowMapper { row, _ ->
@@ -192,12 +193,22 @@ class PhotoArchiveStore(
         ) == 1
     }
 
-    fun retry(claim: Claim, code: String?, seconds: Int): Boolean {
+    fun retry(claim: Claim, code: String?, seconds: Int): Boolean = fail(claim, "RETRY", code, seconds)
+
+    /** The source keeps answering 404: checked again later, only while the animal is in a shelter (NOTICE or PROTECT). */
+    fun missing(claim: Claim, code: String?, seconds: Int): Boolean = fail(claim, "MISSING", code, seconds)
+
+    /** The optimizer refuses this exact file; it is not claimed again until the source URL changes. */
+    fun reject(claim: Claim, code: String?): Boolean = fail(claim, "REJECTED", code, 0)
+
+    // Failure keeps any archived copy of the same URL; only the source check result changes.
+    private fun fail(claim: Claim, state: String, code: String?, seconds: Int): Boolean {
         return jdbc.update(
-            "UPDATE pawbridge_animal.apms_photo_archive SET state='RETRY',attempts=attempts+1,error_code=?," +
+            "UPDATE pawbridge_animal.apms_photo_archive SET state=?,attempts=attempts+1,error_code=?," +
                 "next_attempt_at=" + "(clock_timestamp() + CAST(? AS integer) * INTERVAL '1 second')" +
                 ",lease_token=NULL,lease_until=NULL " +
                 "WHERE animal_id=? AND slot=? AND generation=? AND lease_token=? AND lease_until>CURRENT_TIMESTAMP(6)",
+            state,
             code,
             seconds,
             claim.animalId,

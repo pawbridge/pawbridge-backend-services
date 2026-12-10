@@ -51,20 +51,25 @@ class PhotoArchiveStoreRepositoryContractTest : AnimalRepositoryContractBase() {
     fun `이미 보관 기록이 있는 사진 주소가 바뀌거나 지워졌을 때__다시 탐색하면__세대를 올리고 대기나 없음으로 되돌린다`() {
         // given
         apms(10, "https://fixture.invalid/a.jpg", "https://fixture.invalid/b.jpg")
+        apms(11, "https://fixture.invalid/c.jpg", "https://fixture.invalid/d.jpg")
         store.discover(10)
         store.discover(10)
         execute("UPDATE pawbridge_animal.apms_photo_archive SET state = 'READY', attempts = 2 WHERE animal_id = 10")
+        execute("UPDATE pawbridge_animal.apms_photo_archive SET state = CASE slot WHEN 1 THEN 'MISSING' ELSE 'REJECTED' END, attempts = 5 WHERE animal_id = 11")
         execute("UPDATE pawbridge_animal.animals SET image_url = 'https://fixture.invalid/a2.jpg', image_url2 = NULL WHERE id = 10")
+        execute("UPDATE pawbridge_animal.animals SET image_url = 'https://fixture.invalid/c2.jpg', image_url2 = 'https://fixture.invalid/d2.jpg' WHERE id = 11")
 
         // when
         var rounds = 0
-        while (archive(10, 1)!!.startsWith("READY") && rounds++ < 5) {
+        while ((archive(10, 1)!!.startsWith("READY") || archive(11, 1)!!.startsWith("MISSING")) && rounds++ < 5) {
             store.discover(10)
         }
 
         // then
         assertThat(archive(10, 1)).isEqualTo("PENDING|2|0|https://fixture.invalid/a2.jpg")
         assertThat(archive(10, 2)).isEqualTo("ABSENT|2|0|-")
+        assertThat(archive(11, 1)).`as`("A missing source starts over once the shelter replaces the URL").isEqualTo("PENDING|2|0|https://fixture.invalid/c2.jpg")
+        assertThat(archive(11, 2)).isEqualTo("PENDING|2|0|https://fixture.invalid/d2.jpg")
     }
 
     @Test
@@ -165,5 +170,55 @@ class PhotoArchiveStoreRepositoryContractTest : AnimalRepositoryContractBase() {
         assertThat(again).isFalse()
         assertThat(archive(10, 1)).isEqualTo("RETRY|1|1|https://fixture.invalid/a.jpg")
         assertThat(scalar("SELECT error_code || '|' || (next_attempt_at > now()) FROM pawbridge_animal.apms_photo_archive WHERE animal_id = 10")).isEqualTo("TIMEOUT|true")
+    }
+
+    @Test
+    fun `임대를 가진 작업이 원본 없음이나 거절로 끝났을 때__기록하면__그 상태와 시도 수와 이유를 남기고 임대가 없는 작업은 거절한다`() {
+        // given
+        apms(10, "https://fixture.invalid/a.jpg", "https://fixture.invalid/b.jpg")
+        store.discover(10)
+        execute("UPDATE pawbridge_animal.apms_photo_archive SET next_attempt_at = now() - interval '1 hour', attempts = 2")
+        val first = store.claim(60).get()
+        val second = store.claim(60).get()
+        val (missingClaim, rejectedClaim) = if (first.slot == 1) first to second else second to first
+
+        // when
+        val wrongToken = store.missing(missingClaim.copy(token = "other"), "SOURCE_HTTP_404", 172800)
+        val missing = store.missing(missingClaim, "SOURCE_HTTP_404", 172800)
+        val missingAgain = store.missing(missingClaim, "SOURCE_HTTP_404", 172800)
+        val rejected = store.reject(rejectedClaim, "OPTIMIZER_HTTP_422")
+        val rejectedAgain = store.reject(rejectedClaim, "OPTIMIZER_HTTP_422")
+
+        // then
+        assertThat(listOf(wrongToken, missingAgain, rejectedAgain)).containsOnly(false)
+        assertThat(listOf(missing, rejected)).containsOnly(true)
+        assertThat(archive(10, 1)).isEqualTo("MISSING|1|3|https://fixture.invalid/a.jpg")
+        assertThat(archive(10, 2)).isEqualTo("REJECTED|1|3|https://fixture.invalid/b.jpg")
+        assertThat(scalar("SELECT error_code || '|' || (next_attempt_at > now() + interval '1 day') || '|' || (lease_token IS NULL) FROM pawbridge_animal.apms_photo_archive WHERE animal_id = 10 AND slot = 1"))
+            .isEqualTo("SOURCE_HTTP_404|true|true")
+        assertThat(scalar("SELECT error_code || '|' || (lease_token IS NULL) FROM pawbridge_animal.apms_photo_archive WHERE animal_id = 10 AND slot = 2"))
+            .isEqualTo("OPTIMIZER_HTTP_422|true")
+    }
+
+    @Test
+    fun `원본 없음과 거절 상태의 사진이 기한이 됐을 때__받아 가면__공고 중이거나 보호 중인 동물의 원본 없음만 주고 떠난 동물과 거절은 주지 않는다`() {
+        // given
+        apms(10, "https://fixture.invalid/protected.jpg")
+        apms(11, "https://fixture.invalid/adopted.jpg")
+        apms(12, "https://fixture.invalid/rejected.jpg")
+        apms(13, "https://fixture.invalid/notice.jpg")
+        execute("UPDATE pawbridge_animal.animals SET status = 'ADOPTED' WHERE id = 11")
+        execute("UPDATE pawbridge_animal.animals SET status = 'NOTICE' WHERE id = 13")
+        store.discover(10)
+        execute("UPDATE pawbridge_animal.apms_photo_archive SET state = 'MISSING', next_attempt_at = now() - interval '1 hour' WHERE animal_id IN (10, 11, 13)")
+        execute("UPDATE pawbridge_animal.apms_photo_archive SET state = 'REJECTED', next_attempt_at = now() - interval '2 hour' WHERE animal_id = 12")
+
+        // when
+        val claimed = listOf(store.claim(60, false), store.claim(60, true)).map { it.map { claim -> claim.animalId }.orElse(null) }
+        val rest = store.claim(60, false)
+
+        // then
+        assertThat(claimed).containsExactlyInAnyOrder(10L, 13L)
+        assertThat(rest).`as`("A departed animal's missing photo and a rejected photo are not retried").isEmpty
     }
 }
