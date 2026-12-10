@@ -46,7 +46,7 @@ class NoteRecipientContractTest : NoteContractBase() {
         val reply = withoutWrites { get("$PATH$CALLER", caller) }
 
         // then
-        assertError(reply, 403, "NOTE_RECIPIENT_UNAVAILABLE", BLOCKED)
+        assertError(reply, 403, "NOTE_RECIPIENT_NOT_ALLOWED", BLOCKED)
     }
 
     @ParameterizedTest(name = "{displayName}[{index}]")
@@ -62,7 +62,7 @@ class NoteRecipientContractTest : NoteContractBase() {
         val reopened = withoutWrites { get("$PATH$OTHER", caller) }
 
         // then
-        assertError(blocked, 403, "NOTE_RECIPIENT_UNAVAILABLE", BLOCKED)
+        assertError(blocked, 403, "NOTE_RECIPIENT_NOT_ALLOWED", BLOCKED)
         assertThat(reopened.status).isEqualTo(200)
     }
 

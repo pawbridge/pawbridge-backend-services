@@ -320,7 +320,7 @@ class NoteNotificationsHttpTest {
         recipient
             .andExpect(status().isForbidden())
             .andExpect(header().string("Cache-Control", Matchers.containsString("no-store")))
-            .andExpect(content().json("{\"code\":403,\"errorCode\":\"NOTE_RECIPIENT_UNAVAILABLE\",\"message\":\"이 상대에게 쪽지를 보낼 수 없습니다.\",\"data\":null}", JsonCompareMode.STRICT))
+            .andExpect(content().json("{\"code\":403,\"errorCode\":\"NOTE_RECIPIENT_NOT_ALLOWED\",\"message\":\"이 상대에게 쪽지를 보낼 수 없습니다.\",\"data\":null}", JsonCompareMode.STRICT))
         blockStatus
             .andExpect(status().isBadRequest())
             .andExpect(header().string("Cache-Control", Matchers.containsString("no-store")))

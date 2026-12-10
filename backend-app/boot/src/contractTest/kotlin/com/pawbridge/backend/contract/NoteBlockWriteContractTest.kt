@@ -232,7 +232,7 @@ class NoteBlockWriteContractTest : NoteContractBase() {
         assertThat(item.get("createdAt").asText()).endsWith("Z")
         assertThat(page.json.get("data").get("totalElements").asInt()).isEqualTo(1)
         assertOk(status, mapOf("memberIds" to listOf(BLOCK_OTHER)))
-        assertError(recipient, 403, "NOTE_RECIPIENT_UNAVAILABLE", "이 상대에게 쪽지를 보낼 수 없습니다.")
+        assertError(recipient, 403, "NOTE_RECIPIENT_NOT_ALLOWED", "이 상대에게 쪽지를 보낼 수 없습니다.")
         assertOk(statusAfter, mapOf("memberIds" to emptyList<Long>()))
         assertOk(
             recipientAfter,

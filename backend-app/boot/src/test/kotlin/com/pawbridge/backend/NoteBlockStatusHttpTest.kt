@@ -265,7 +265,7 @@ class NoteBlockStatusHttpTest {
             .andExpect(status().isForbidden())
             .andExpect(header().string("Cache-Control", Matchers.containsString("no-store")))
             .andExpect(header().doesNotExist("Set-Cookie"))
-            .andExpect(content().json("{\"code\":403,\"errorCode\":\"NOTE_RECIPIENT_UNAVAILABLE\",\"message\":\"이 상대에게 쪽지를 보낼 수 없습니다.\",\"data\":null}", JsonCompareMode.STRICT))
+            .andExpect(content().json("{\"code\":403,\"errorCode\":\"NOTE_RECIPIENT_NOT_ALLOWED\",\"message\":\"이 상대에게 쪽지를 보낼 수 없습니다.\",\"data\":null}", JsonCompareMode.STRICT))
         verify(exactly = 1) { members.get(7) }
         confirmVerified(members, blocks, recipientBlocks)
     }
