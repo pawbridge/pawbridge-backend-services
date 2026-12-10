@@ -4,8 +4,10 @@ import com.pawbridge.backend.community.internal.chat.application.MemberChat
 import com.pawbridge.backend.community.internal.chat.application.MemberChatModels.Failure
 import com.pawbridge.backend.community.internal.chat.application.MemberChatModels.Receipt
 import com.pawbridge.backend.community.internal.chat.application.MemberChatModels.Send
+import com.pawbridge.backend.community.internal.chat.application.MemberChatRejectedException
 import com.pawbridge.backend.community.internal.chat.infrastructure.MemberChatTickets
 import com.pawbridge.backend.community.support.TestFaker
+import com.pawbridge.backend.user.api.ContactMemberUnavailableException
 import io.mockk.confirmVerified
 import io.mockk.every
 import io.mockk.mockk
@@ -49,6 +51,37 @@ class MemberChatSocketDispatchTest {
         assertThat(outbound).singleElement().satisfies({ message ->
             assertThat(SimpMessageHeaderAccessor.getDestination(message.headers)).isEqualTo("/user/s1/queue/chat")
             assertThat(message.payload).isEqualTo(receipt)
+        })
+    }
+
+    @Test
+    fun `업무 거절일 때__전송하면__거절의 상태와 문구를 실패 프레임으로 돌려준다`() {
+        // given
+        every { chat.send(any(), any()) } throws
+            MemberChatRejectedException(403, "CHAT_BLOCKED", "차단된 상대에게 메시지를 보낼 수 없습니다.")
+
+        // when
+        dispatch(VALID_FRAME, MemberChatTickets.Identity(7, Long.MAX_VALUE))
+
+        // then
+        assertThat(outbound).singleElement().satisfies({ message ->
+            assertThat(message.payload).isEqualTo(Failure(REQUEST, 403, "차단된 상대에게 메시지를 보낼 수 없습니다."))
+        })
+    }
+
+    @Test
+    fun `회원 조회 같은 예상 못 한 실패일 때__전송하면__내부 문구 없이 같은 메시지로 다시 시도하라고 안내한다`() {
+        // given
+        every { chat.send(any(), any()) } throws
+            ContactMemberUnavailableException(IllegalStateException("synthetic-private-member"))
+
+        // when
+        dispatch(VALID_FRAME, MemberChatTickets.Identity(7, Long.MAX_VALUE))
+
+        // then
+        assertThat(outbound).singleElement().satisfies({ message ->
+            assertThat(message.payload)
+                .isEqualTo(Failure(REQUEST, 503, "전송 결과를 확인하지 못했습니다. 같은 메시지로 다시 시도하세요."))
         })
     }
 
