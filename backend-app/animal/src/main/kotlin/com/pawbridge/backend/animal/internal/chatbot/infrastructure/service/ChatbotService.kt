@@ -10,6 +10,7 @@ import com.pawbridge.backend.animal.internal.chatbot.infrastructure.dto.ChatbotM
 import com.pawbridge.backend.animal.internal.chatbot.infrastructure.dto.ChatbotMessageResponse
 import com.pawbridge.backend.animal.internal.chatbot.infrastructure.dto.ChatbotRecentMessage
 import com.pawbridge.backend.animal.internal.chatbot.infrastructure.dto.ShelterChatbotContext
+import com.pawbridge.backend.animal.internal.chatbot.infrastructure.dto.ShelterFacility
 import com.pawbridge.backend.animal.internal.chatbot.infrastructure.dto.ShelterPublicHours
 import com.pawbridge.backend.animal.internal.chatbot.infrastructure.entity.ChatbotBlockLog
 import com.pawbridge.backend.animal.internal.chatbot.infrastructure.entity.ChatbotDeviceType
@@ -239,7 +240,8 @@ class ChatbotService(
 
     // 보호소가 PawBridge에 직접 적은 운영시간이 있으면 그것을 쓴다(보호소가 직접 고친 값이 더 최신일 가능성이 높다).
     // 비어 있을 때만 수집기가 공공데이터에서 모은 운영시간과 휴무일을 한 줄 글로 만들어 넣는다.
-    // 이 경우 질문마다 기본키 조회가 한 번 늘어난다.
+    // 한 시설이 여러 번 등록돼 등록 건마다 값이 다르므로 같은 시설의 등록 건을 모두 모아 만든다.
+    // 이 경우 질문마다 조회가 두 번 늘어난다(등록 건 목록, 그 시설의 공공정보).
     private fun operatingHours(shelter: Shelter?): String? {
         if (shelter == null) {
             return null
@@ -250,11 +252,11 @@ class ChatbotService(
         }
         val shelterId = shelter.id ?: return entered
         val collected = reads.execute {
-            shelterPublicInformation.findById(shelterId)
-                .map { information -> ShelterPublicHours.fromDetails(information.details) }
-                .orElse(null)
+            val facility = ShelterFacility.sameFacility(shelterId, shelterPublicInformation.findShelterRegistrations())
+            shelterPublicInformation.findByShelterIdIn(facility)
+                .mapNotNull { information -> ShelterPublicHours.fromDetails(information.details) }
         }
-        return collected?.describe() ?: entered
+        return ShelterPublicHours.describe(collected.orEmpty()) ?: entered
     }
 
     // 건강 해설 근거 번호([1])는 그 응답에서만 뜻이 있다. 저장된 답은 다음 질문의 최근 대화로 다시 쓰이고

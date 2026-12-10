@@ -24,6 +24,7 @@ import com.pawbridge.backend.animal.internal.command.infrastructure.entity.Shelt
 import com.pawbridge.backend.animal.internal.command.infrastructure.enums.Species
 import com.pawbridge.backend.animal.internal.command.infrastructure.repository.AnimalRepository
 import com.pawbridge.backend.animal.internal.command.infrastructure.repository.ShelterPublicInformationRepository
+import com.pawbridge.backend.animal.internal.command.infrastructure.repository.ShelterRegistration
 import io.mockk.confirmVerified
 import io.mockk.every
 import io.mockk.mockk
@@ -217,18 +218,23 @@ class ChatbotServiceTest {
         // given
         val withoutHours = shelterAnimal(entered)
         stubUntilAi(withoutHours)
-        every { publicInformation.findById(9L) } answers {
+        every { publicInformation.findShelterRegistrations() } answers {
+            inTransaction("registrations", true, listOf(ShelterRegistration(9L, "가상 보호소", null, null)))
+        }
+        every { publicInformation.findByShelterIdIn(setOf(9L)) } answers {
             inTransaction(
                 "public-hours",
                 true,
-                collected(
-                    mapOf(
-                        "phone" to "000-0000-0000",
-                        "weekdayOpen" to "09:00",
-                        "weekdayClose" to "18:00",
-                        "closedDays" to "토요일+일요일",
-                        "latitude" to 37.5,
-                        "sourceUpdatedDate" to "2026-01-02",
+                listOf(
+                    collected(
+                        mapOf(
+                            "phone" to "000-0000-0000",
+                            "weekdayOpen" to "09:00",
+                            "weekdayClose" to "18:00",
+                            "closedDays" to "토요일+일요일",
+                            "latitude" to 37.5,
+                            "sourceUpdatedDate" to "2026-01-02",
+                        ),
                     ),
                 ),
             )
@@ -241,23 +247,103 @@ class ChatbotServiceTest {
         val input = slot<PythonChatbotMessageRequest>()
         verify(exactly = 1) { ai.createChatbotMessage(KEY, capture(input)) }
         assertEquals(
-            "평일 09:00~18:00, 휴무 토요일, 일요일 (공공데이터 2026-01-02 기준, 방문 전 전화 확인 필요)",
+            "평일 09:00~18:00, 휴무 토요일, 일요일 (방문 전 전화 확인 필요)",
             input.captured.shelterContext!!.operatingHours,
         )
-        // 공공정보는 AI 호출 직전, 최근 대화 조회 다음의 별도 읽기 트랜잭션에서 한 번만 읽는다.
+        // 등록 건 목록과 공공정보는 AI 호출 직전, 최근 대화 조회 다음의 읽기 트랜잭션 하나에서 한 번씩만 읽는다.
         assertEquals(
-            listOf("history", "commit:R", "begin:R", "public-hours", "commit:R", "ai"),
+            listOf("history", "commit:R", "begin:R", "registrations", "public-hours", "commit:R", "ai"),
             events.subList(events.indexOf("history"), events.indexOf("ai") + 1),
         )
-        verify(exactly = 1) { publicInformation.findById(9L) }
+        verify(exactly = 1) { publicInformation.findShelterRegistrations() }
+        verify(exactly = 1) { publicInformation.findByShelterIdIn(setOf(9L)) }
+    }
+
+    @Test
+    fun `등록 건 목록에 공고의 보호소가 없을 때__질문하면__그 보호소의 공공정보만 읽어 보낸다`() {
+        // given
+        stubUntilAi(shelterAnimal(null))
+        every { publicInformation.findShelterRegistrations() } answers {
+            inTransaction("registrations", true, listOf(ShelterRegistration(10L, "다른 보호소", "000-0000-0000", null)))
+        }
+        every { publicInformation.findByShelterIdIn(setOf(9L)) } answers {
+            inTransaction("public-hours", true, listOf(collected(mapOf("weekdayOpen" to "09:00", "weekdayClose" to "18:00"))))
+        }
+
+        // when
+        service.createMessage(41L, ChatbotMessageRequest(SESSION, "언제 방문할 수 있나요"), null, request, response)
+
+        // then
+        val input = slot<PythonChatbotMessageRequest>()
+        verify(exactly = 1) { ai.createChatbotMessage(KEY, capture(input)) }
+        assertEquals("평일 09:00~18:00 (방문 전 전화 확인 필요)", input.captured.shelterContext!!.operatingHours)
+    }
+
+    @Test
+    fun `등록 건 목록을 읽다가 실패할 때__질문하면__운영시간만 비우지 않고 예외를 전파하며 AI를 부르지 않는다`() {
+        // given
+        // 같은 DB의 앞선 조회(동물, 세션, 최근 대화)가 실패할 때와 같게 질문 전체를 실패시킨다.
+        stubUntilAi(shelterAnimal(null))
+        every { publicInformation.findShelterRegistrations() } throws IllegalStateException("fixture-db-down")
+
+        // when
+        val thrown = assertThrows(IllegalStateException::class.java) {
+            service.createMessage(41L, ChatbotMessageRequest(SESSION, "언제 방문할 수 있나요"), null, request, response)
+        }
+
+        // then
+        assertEquals("fixture-db-down", thrown.message)
+        verify(exactly = 0) { ai.createChatbotMessage(any(), any()) }
+    }
+
+    @Test
+    fun `같은 시설이 여러 번 등록돼 있을 때__질문하면__그 등록 건들의 공공정보를 모아 한 줄 글로 보낸다`() {
+        // given
+        // 공고의 보호소(9)와 이름·전화가 같은 10, 11은 같은 시설이고 12는 전화만 같아 다른 시설이다.
+        stubUntilAi(shelterAnimal(null))
+        every { publicInformation.findShelterRegistrations() } answers {
+            inTransaction(
+                "registrations",
+                true,
+                listOf(
+                    ShelterRegistration(9L, "가상 보호소", "000-0000-0000", "가상시 가상로 1"),
+                    ShelterRegistration(10L, "가상 보호소", "000-0000-0000", "가상시 가상동 12"),
+                    ShelterRegistration(11L, "가상보호소", "00000000000", null),
+                    ShelterRegistration(12L, "다른 병원", "000-0000-0000", "다른시 다른로 9"),
+                ),
+            )
+        }
+        every { publicInformation.findByShelterIdIn(setOf(9L, 10L, 11L)) } answers {
+            inTransaction(
+                "public-hours",
+                true,
+                listOf(
+                    collected(mapOf("weekdayOpen" to "00:00", "weekdayClose" to "24:00", "closedDays" to "일요일")),
+                    collected(mapOf("weekdayOpen" to "09:00", "weekdayClose" to "18:00", "closedDays" to "일요일")),
+                    collected(mapOf("weekdayOpen" to "10:00", "weekdayClose" to "17:00", "closedDays" to "0")),
+                ),
+            )
+        }
+
+        // when
+        service.createMessage(41L, ChatbotMessageRequest(SESSION, "언제 방문할 수 있나요"), null, request, response)
+
+        // then
+        val input = slot<PythonChatbotMessageRequest>()
+        verify(exactly = 1) { ai.createChatbotMessage(KEY, capture(input)) }
+        assertEquals("평일 10:00~17:00, 휴무 일요일 (방문 전 전화 확인 필요)", input.captured.shelterContext!!.operatingHours)
+        verify(exactly = 1) { publicInformation.findByShelterIdIn(setOf(9L, 10L, 11L)) }
     }
 
     @Test
     fun `보호소가 적은 운영시간도 수집된 공공정보도 없을 때__질문하면__운영시간 칸을 비워 보낸다`() {
         // given
         stubUntilAi(shelterAnimal(null))
-        every { publicInformation.findById(9L) } answers {
-            inTransaction("public-hours", true, Optional.empty<ShelterPublicInformation>())
+        every { publicInformation.findShelterRegistrations() } answers {
+            inTransaction("registrations", true, listOf(ShelterRegistration(9L, "가상 보호소", null, null)))
+        }
+        every { publicInformation.findByShelterIdIn(setOf(9L)) } answers {
+            inTransaction("public-hours", true, listOf<ShelterPublicInformation>())
         }
 
         // when
@@ -274,11 +360,14 @@ class ChatbotServiceTest {
     fun `수집된 공공정보가 모두 뜻 모를 값일 때__질문하면__운영시간 칸을 비워 보낸다`() {
         // given
         stubUntilAi(shelterAnimal(null))
-        every { publicInformation.findById(9L) } answers {
+        every { publicInformation.findShelterRegistrations() } answers {
+            inTransaction("registrations", true, listOf(ShelterRegistration(9L, "가상 보호소", null, null)))
+        }
+        every { publicInformation.findByShelterIdIn(setOf(9L)) } answers {
             inTransaction(
                 "public-hours",
                 true,
-                collected(mapOf("weekdayOpen" to ":", "weekdayClose" to ":", "closedDays" to "0", "sourceUpdatedDate" to "2026-01-02")),
+                listOf(collected(mapOf("weekdayOpen" to ":", "weekdayClose" to ":", "closedDays" to "0", "sourceUpdatedDate" to "2026-01-02"))),
             )
         }
 
@@ -757,10 +846,10 @@ class ChatbotServiceTest {
     }
 
     /** 수집기가 저장한 details를 가진 공공정보 행. 읽기 전용 엔티티라 값은 흉내 낸다. */
-    private fun collected(details: Map<String, Any?>): Optional<ShelterPublicInformation> {
+    private fun collected(details: Map<String, Any?>): ShelterPublicInformation {
         val row = mockk<ShelterPublicInformation>()
         every { row.details } returns details
-        return Optional.of(row)
+        return row
     }
 
     /** 보호소 id가 9이고 운영시간만 주어진 값인 동물. */
