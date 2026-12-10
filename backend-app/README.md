@@ -98,6 +98,16 @@ F18은 `GET /api/v1/notes/blocks/status?memberIds=...`만 추가한다. 원래 �
 
 F17과 F18의 새 RO TX에서 연결 생성·시스템 완료·deadline 실패는 구체적인 CannotCreateTransactionException/TransactionSystemException/TransactionTimedOutException만 저장소503으로 분류한다. User typed 실패는 회원503, transaction usage와 그 외 Runtime은 일반 쪽지503을 유지한다. 원본 autocommit의 DAO 연결 실패가 후보의 TX 예외로 감싸지는 기술적 차이에 대한 명시적 적응이다.
 
+## 시각 기준
+
+이 서비스의 "지금"과 "오늘"은 한국 시각이다. JVM이 어떤 시간대로 뜨든 같아야 한다.
+
+- 시계는 하나다. `ServiceClockConfiguration`의 `serviceClock` 빈(`Asia/Seoul`)을 주입받아 쓴다. 시간대 이름은 이 클래스의 `SERVICE_ZONE` 한 곳에만 있다.
+- 운영 코드는 시계 없이 `LocalDate.now()` 같은 호출을 하지 않고, `Clock`을 따로 만들지 않는다. `ClockUsagePolicyTest`(`:boot:test`)가 운영 소스를 훑어 확인한다. 아직 옮기지 못한 곳은 그 시험의 목록에 수와 함께 적혀 있고, 목록은 줄어들기만 한다.
+- DB 연결은 풀에서 `SET TIME ZONE 'Asia/Seoul'`로 시작한다(`ReadConfiguration.dataSource`). PostgreSQL 드라이버는 JVM 시간대를 세션에 넣기 때문에, 이 설정이 없으면 `CURRENT_TIMESTAMP`를 저장하는 SQL이 JVM 시간대를 따른다. `DatabaseSessionTimeZoneContractTest`가 UTC와 Asia/Seoul 두 JVM에서 세션 시간대와 서비스 시계가 같은 시각을 주는지 본다.
+- 이미지의 `TZ=Asia/Seoul`은 로그와 Spring Batch 기록처럼 프레임워크가 JVM 기본 시간대로 쓰는 값을 위한 것이다.
+- 시간대 없는 칼럼의 저장 기준은 아직 표마다 다르다. JPA 설정 4곳의 `hibernate.jdbc.time_zone=UTC`와 UTC 달력으로 쓰는 JDBC 코드는 UTC 벽시계를 저장한다. 이것을 한국 시각으로 옮기는 일은 저장값 변환과 함께 표 묶음별로 따로 한다.
+
 ## DB·실행 설정
 
 ### DB 커넥션 풀 (단일 풀)

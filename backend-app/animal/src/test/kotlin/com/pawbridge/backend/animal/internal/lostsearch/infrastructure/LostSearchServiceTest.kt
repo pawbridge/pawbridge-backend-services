@@ -39,13 +39,15 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import java.util.stream.Stream
+import java.time.Clock
+import java.time.ZoneId
 
 class LostSearchServiceTest {
     private val client = mockk<PythonLostSearchClient>()
     private val animals = mockk<AnimalRepository>()
     private val reader = mockk<JpaTransactionManager>()
     private val transaction = mockk<TransactionStatus>()
-    private val mapper = AnimalMapper()
+    private val mapper = AnimalMapper(Clock.system(ZoneId.of("Asia/Seoul")))
     private val service = LostSearchService(client, animals, mapper, KEY, reader)
 
     private fun request(): LostSearchRequest {

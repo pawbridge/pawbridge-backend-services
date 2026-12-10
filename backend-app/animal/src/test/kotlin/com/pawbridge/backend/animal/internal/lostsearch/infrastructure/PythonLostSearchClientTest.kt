@@ -27,6 +27,8 @@ import org.springframework.orm.jpa.JpaTransactionManager
 import org.springframework.web.server.ResponseStatusException
 import java.io.IOException
 import java.nio.charset.StandardCharsets
+import java.time.Clock
+import java.time.ZoneId
 
 class PythonLostSearchClientTest {
     private val transport = mockk<Client>()
@@ -183,7 +185,7 @@ class PythonLostSearchClientTest {
         events.start()
         log.addAppender(events)
         try {
-            val service = LostSearchService(client(), repository, AnimalMapper(), KEY, manager)
+            val service = LostSearchService(client(), repository, AnimalMapper(Clock.system(ZoneId.of("Asia/Seoul"))), KEY, manager)
             val request = LostSearchRequest()
             request.species = Species.DOG
             request.image = MockMultipartFile("image", byteArrayOf(1))
