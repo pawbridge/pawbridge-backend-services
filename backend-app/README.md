@@ -6,7 +6,7 @@ Java 21·Gradle 8.14.3·Spring Boot 3.4.11의 독립 멀티프로젝트다. F2�
 
 정확한 `GET /api/v1/notes/notifications?cursor=...`만 추가한다. 현재 회원 active → Clock 시각1회 → 받은함21행 → 표시20행의 null 제외·첫 등장 순서 sender 일괄 조회 → 다음 cursor → 전체 unreadCount 순서를 유지한다. 같은 요청 시각을 쓰지만 여러 조회의 원자 snapshot을 보장하지 않으며 단계별로 기존 RO tx/연결을 반환한다. User 단건·batch와 Clock·단일 pool을 재사용한다.
 
-정렬은 mailbox.created_at/UUID 내림차순이고 응답 createdAt은 note.created_at이다. 만료는 note.expires_at > now이며, 본인 INBOX 커서 anchor에는 만료 조건을 붙이지 않는다. 다른 회원·SENT·없는 cursor는 빈 content와 전체 unreadCount를 반환한다. 결과3필드·알림7필드와 nullable actorId·탈퇴 표시·원문 공백 nickname·Instant 미세초·read·href를 보존하고 본문은 읽거나 반환하지 않는다. 회원/저장소/일반503과 scoped no-store를 구분하며 발송·읽음·SSE·예약·원본 실행기 종료는 추가하지 않는다.
+정렬은 mailbox.created_at/UUID 내림차순이고 응답 createdAt은 note.created_at이다. 만료는 note.expires_at > now이며, 본인 INBOX 커서 anchor에는 만료 조건을 붙이지 않는다. 다른 회원·SENT·없는 cursor는 빈 content와 전체 unreadCount를 반환한다. 결과3필드·알림7필드와 nullable actorId·탈퇴 표시·원문 공백 nickname·Instant 미세초·read·href를 보존하고 본문은 읽거나 반환하지 않는다. 회원 조회, 저장소, 그 밖의 실패는 공통 500으로 응답하며 발송·읽음·SSE·예약·원본 실행기 종료는 추가하지 않는다.
 
 원본 annotated optional UUID의 실제 MVC12 관측을 먼저 수행해 기대값을 고정했다. missing/empty/space/empty-repeated는 null로200, 축약 UUID도 정규화되어200, 반복 값은 첫 값을 사용하고 CSV·잘못된 값·범위 초과 component는 서비스 호출 전400이다. 관측용 임시 클래스는 게시하지 않는다.
 
@@ -92,11 +92,11 @@ Community는 User의 공개 API만 참조한다. User 부재·명시된 조회 �
 
 공개 게시글 GET은 `/api/v1/posts/read/{postId}` 단건, `/api/v1/posts/read` 목록, `/api/v1/posts/search?keyword=...` 검색이다. 기존 envelope와 data 9필드, 이미지 null/순서/중복과 LocalDateTime 의미를 보존한다. 공개 댓글 GET `/api/v1/comments/posts/read/{postId}`는 아래 F8의 7필드 배열 계약을 따른다. 기존 malformed ID의 generic 500 동작은 유지하며 400 개선을 섞지 않는다. `/api/posts/...` alias rewrite는 기존 Gateway 책임이다. 작성자 닉네임 조회는 업무 간 Java 계약으로 연결한다. 본인 닉네임 수정 HTTP는 아래 F13의 정확한 PUT 경로만 제공하며 로그인·신규 토큰 발급 API는 없다. F3는 같은 기존 경로 `POST /api/v1/posts`의 multipart 작성만 추가한다.
 
-F17은 `GET /api/v1/notes/recipients/{member}`만 추가한다. 서명 JWT의 Long principal로 요청자를 확인한 뒤 자기 자신→양방향 차단→상대 active 순서로 검사하고, User 소유의 `ContactMemberQuery.get(long)`가 제공하는 원문 닉네임·active/deletionPending을 사용한다. 신규 reader 권한은 `contact_deletions.user_id`와 `private_note_blocks.member_id/blocked_id` 세 열뿐이며 본문/메일함/연락처 PII·member/시각 열·writer 권한을 추가하지 않는다. User 조회→차단 조회→상대 조회마다 기존 짧은 RO tx/연결을 반환하며 외곽 TX·Feign·새 pool·event·SSE·탈퇴/차단 쓰기·예약을 편입하지 않는다. 성공은 정확한 4필드, 서비스/바인딩 오류는 message-only와 no-store이며 User 조회 불가503과 차단 저장소503을 구분한다. 인증 오류의 기존 envelope는 유지한다. 이는 후보 코드이며 운영 라우팅이나 원본 서비스 종료를 뜻하지 않는다.
+F17은 `GET /api/v1/notes/recipients/{member}`만 추가한다. 서명 JWT의 Long principal로 요청자를 확인한 뒤 자기 자신→양방향 차단→상대 active 순서로 검사하고, User 소유의 `ContactMemberQuery.get(long)`가 제공하는 원문 닉네임·active/deletionPending을 사용한다. 신규 reader 권한은 `contact_deletions.user_id`와 `private_note_blocks.member_id/blocked_id` 세 열뿐이며 본문/메일함/연락처 PII·member/시각 열·writer 권한을 추가하지 않는다. User 조회→차단 조회→상대 조회마다 기존 짧은 RO tx/연결을 반환하며 외곽 TX·Feign·새 pool·event·SSE·탈퇴/차단 쓰기·예약을 편입하지 않는다. 성공은 정확한 4필드, 서비스/바인딩 오류는 공통 오류 모양(code, errorCode, message, data)이며 User 조회 불가와 차단 저장소 실패는 공통 500이다. 인증 오류의 기존 envelope는 유지한다. 이는 후보 코드이며 운영 라우팅이나 원본 서비스 종료를 뜻하지 않는다.
 
-F18은 `GET /api/v1/notes/blocks/status?memberIds=...`만 추가한다. 원래 입력 목록의 1~100개 양수 검증→현재 회원 active→중복 제거→본인이 차단한 outgoing ID 오름차순 조회를 보존한다. F17 User API·세 표·기존 reader 권한을 재사용하며 target User 조회·새 DDL/ACL·writer·page·추가 필드·외곽 TX를 만들지 않는다. 성공 data는 `memberIds` 한 필드이고 reverse-only/미일치는 제외한다. 누락400은 공통 envelope, 변환/서비스 오류는 message-only이며 no-store와 쿠키 없음은 해당 GET에 한정한다. 빈 query 값의 service400과 CSV+반복 혼합의 변환400은 실제 원본 MVC 관측에 맞춘다. F17 수신자 조회와 미편입 notes/chats·쓰기 경로 기본 거부를 유지하며 운영 라우팅은 변경하지 않는다.
+F18은 `GET /api/v1/notes/blocks/status?memberIds=...`만 추가한다. 원래 입력 목록의 1~100개 양수 검증→현재 회원 active→중복 제거→본인이 차단한 outgoing ID 오름차순 조회를 보존한다. F17 User API·세 표·기존 reader 권한을 재사용하며 target User 조회·새 DDL/ACL·writer·page·추가 필드·외곽 TX를 만들지 않는다. 성공 data는 `memberIds` 한 필드이고 reverse-only/미일치는 제외한다. 누락400과 변환/서비스 오류는 공통 오류 모양이며, 성공 응답의 no-store와 쿠키 없음은 해당 GET에 한정한다. 빈 query 값의 service400과 CSV+반복 혼합의 변환400은 실제 원본 MVC 관측에 맞춘다. F17 수신자 조회와 미편입 notes/chats·쓰기 경로 기본 거부를 유지하며 운영 라우팅은 변경하지 않는다.
 
-F17과 F18의 새 RO TX에서 연결 생성·시스템 완료·deadline 실패는 구체적인 CannotCreateTransactionException/TransactionSystemException/TransactionTimedOutException만 저장소503으로 분류한다. User typed 실패는 회원503, transaction usage와 그 외 Runtime은 일반 쪽지503을 유지한다. 원본 autocommit의 DAO 연결 실패가 후보의 TX 예외로 감싸지는 기술적 차이에 대한 명시적 적응이다.
+F17과 F18의 새 RO TX에서 연결 생성·시스템 완료·deadline 실패, User typed 실패, transaction usage와 그 외 Runtime은 따로 분류하지 않고 모두 공통 500으로 응답한다.
 
 ## DB·실행 설정
 
@@ -354,7 +354,7 @@ F23은 기존 notes8/mailboxes6·blocks3 reader 권한만 쓰며 새 DDL·표·�
 
 기존 `DELETE /api/v1/notes/blocks/{member}`만 편입한다. current와 target 두 ID가 양수인지 TX 전에 확인하고, 어느 쪽이든0/음수면401이다. TX15초 안에서 sorted distinct ID마다 INSERT 뒤 같은 row FOR UPDATE를 수행한 다음 현재 회원 활성 조회1회와 outgoing DELETE1회를 실행한다. self·없는 차단·탈퇴/부재 target도 성공할 수 있으며 target User 조회는 없다. 성공은 빈200/no-store/no-cookie다. 없는 target의 member 행 INSERT는 허용된 변경이므로 전체 DB 무변경으로 표현하지 않는다. current 검증 실패 때 앞선 INSERT는 rollback되어야 한다.
 
-application의 좁은 동기 callback을 adapter가 잠금 뒤 정확1회 호출한다. User 정책은 application에 두며 callback 저장·비동기·재시도·예외 삼킴은 없다. 기존 writeJdbc와 writeTransactionManager를 재사용하고 이 operation 전용15초 TransactionTemplate만 조립한다. 같은 datasource의 활성 TX 잔여시간이 기존 queryTimeout5를 덮으므로 새 JdbcTemplate·pool·TM를 추가하지 않고 기존 공통10초 설정도 바꾸지 않는다. Clock·SSE·afterCommit·Outbox·새 User API는 없다. 원본 쓰기 오류 정책대로 typed User는 회원503, DAO만 저장소503이며 구체 TX3타입을 포함한 다른 Runtime은 일반503이다. scoped 로그에는 타입만 남기고 throwable·SQL·회원값을 전달하지 않는다.
+application의 좁은 동기 callback을 adapter가 잠금 뒤 정확1회 호출한다. User 정책은 application에 두며 callback 저장·비동기·재시도·예외 삼킴은 없다. 기존 writeJdbc와 writeTransactionManager를 재사용하고 이 operation 전용15초 TransactionTemplate만 조립한다. 같은 datasource의 활성 TX 잔여시간이 기존 queryTimeout5를 덮으므로 새 JdbcTemplate·pool·TM를 추가하지 않고 기존 공통10초 설정도 바꾸지 않는다. Clock·SSE·afterCommit·Outbox·새 User API는 없다. typed User, DAO, 구체 TX3타입을 포함한 다른 Runtime은 모두 공통 500이다. 공통 어드바이스 로그에는 예외 타입과 호출 위치만 남기고 예외 문구, SQL, 회원값을 싣지 않는다.
 
 F24가 추가로 쓰는 권한은 기존 members의 SELECT/INSERT/UPDATE(member_id), blocks의 SELECT(member_id,blocked_id)와 DELETE뿐이며 새 DDL·표·스키마·sequence 권한은0이다.
 
@@ -362,7 +362,7 @@ F24가 추가로 쓰는 권한은 기존 members의 SELECT/INSERT/UPDATE(member_
 
 기존 `PUT /api/v1/notes/blocks/{member}` 한 계약의 private 준비다. 두 ID 양수 검증 → positive SELF 거부 → writer TX15 → sorted distinct member마다 INSERT 다음 같은 row FOR UPDATE → current active → target active → Clock.instant 정확1회 → outgoing INSERT ON CONFLICT DO NOTHING → commit 순서를 보존한다. ID0/음수는401, 양수 self는 TX/User/Clock 전에400이며 current 실패는 target/Clock, target 실패는 Clock를 호출하지 않는다. 중복 요청도 잠금·User2회·Clock1회를 수행하고 빈200/no-store/no-cookie로 끝나지만 기존 created_at은 갱신하지 않는다. 없는 target도 성공하는 F24 해제와 달리 F25 target missing/pending은403이며 앞선 member INSERT는 rollback되어야 한다.
 
-application `CreateNoteBlock`이 두 회원 활성 정책과 Clock를 소유하고, `NoteBlockCreation`의 좁은 동기 Supplier가 잠금 뒤 그 순서를 실행한다. 기존 F24 Runnable SAM이나 User single/batch API는 바꾸지 않는다. Boot의4bean은 기존 writeJdbc/writerTM 위 operation 전용 TT15와 기존 readClock를 재사용한다. 공통 TT10/JDBC5·User RO3·단일 pool을 유지하며 새 datasource/TM/Clock·외곽 TX·SSE·afterCommit·Outbox는 없다. typed User는 회원503, DAO만 저장소503, 구체 TX3·usage·Clock/기타 Runtime은 일반503이다. 실제 commit이 DAO로 번역되면 실제 타입대로 처리하며 phase만으로 분류하지 않는다. scoped 로그에는 타입만 남긴다.
+application `CreateNoteBlock`이 두 회원 활성 정책과 Clock를 소유하고, `NoteBlockCreation`의 좁은 동기 Supplier가 잠금 뒤 그 순서를 실행한다. 기존 F24 Runnable SAM이나 User single/batch API는 바꾸지 않는다. Boot의4bean은 기존 writeJdbc/writerTM 위 operation 전용 TT15와 기존 readClock를 재사용한다. 공통 TT10/JDBC5·User RO3·단일 pool을 유지하며 새 datasource/TM/Clock·외곽 TX·SSE·afterCommit·Outbox는 없다. typed User, DAO, 구체 TX3, usage, Clock/기타 Runtime은 모두 공통 500이다.
 
 F25가 추가로 쓰는 권한은 blocks의 INSERT(member_id,blocked_id,created_at)뿐이다. 기존 members SELECT/INSERT/UPDATE(member_id)와 blocks SELECT두ID/DELETE, reader User7/pending1/blocks3/notes8/mailboxes6은 그대로 쓰며, writer created_at SELECT/UPDATE·새 schema/표/업무 DDL/index/sequence 권한은0이다.
 
@@ -372,7 +372,7 @@ F25가 추가로 쓰는 권한은 blocks의 INSERT(member_id,blocked_id,created_
 
 기존 `PUT /api/v1/notes/{id}/read`와 `GET /api/v1/notes/stream?clientId={UUID}`를 같은 사용자 결과로 준비한다. 본인 읽음 commit 뒤 본인의 다른 연결에 resync를 보내고, 기존 알림/단건/목록 REST를 다시 조회해 readAt·unreadCount를 확인한다. rollback·commit 실패에는 알림을 보내지 않는다. 기존 send/withdraw가 다른 JVM에서 실행되면 이 registry에 자동으로 전달되지 않으므로 전체 실시간 알림·Gateway 전환 완료로 표현하지 않는다.
 
-읽음은 TX15 → current member INSERT/FOR UPDATE → callback 안 requireId/active → 본인 mailbox JOIN·strict expiry 조회(clock1) → note lock → 동일 소유/만료 재조회(clock2) → INBOX `read_at=COALESCE(read_at,?)` UPDATE(clock3) → afterCommit resync 순서다. ID 검증을 TX 앞으로 옮기지 않아 비양수 direct call의 member CHECK DAO 선행과 HTTP JWT 양수 guard를 구분한다. 반복 INBOX도 UPDATE/세 번째 시각을 수행하지만 첫 readAt을 보존하고, SENT는 영향0으로 성공·resync한다. 세 번째 expiry 검사나 상대/차단 조회를 추가하지 않는다. app의 좁은 MissingOwnedNote만404로 바꾸며 typed User는 회원503, DAO는 저장소503, 그 밖의 구체 TX/Runtime은 일반503이다. 실제 commit에서 DAO로 번역되면 실제 타입을 따른다. 등록 실패·SQL·TX 예외는 전파하고, afterCommit 내부 hints의 Runtime만 타입 로그 후 성공을 유지한다.
+읽음은 TX15 → current member INSERT/FOR UPDATE → callback 안 requireId/active → 본인 mailbox JOIN·strict expiry 조회(clock1) → note lock → 동일 소유/만료 재조회(clock2) → INBOX `read_at=COALESCE(read_at,?)` UPDATE(clock3) → afterCommit resync 순서다. ID 검증을 TX 앞으로 옮기지 않아 비양수 direct call의 member CHECK DAO 선행과 HTTP JWT 양수 guard를 구분한다. 반복 INBOX도 UPDATE/세 번째 시각을 수행하지만 첫 readAt을 보존하고, SENT는 영향0으로 성공·resync한다. 세 번째 expiry 검사나 상대/차단 조회를 추가하지 않는다. app의 좁은 MissingOwnedNote만404로 바꾸며 typed User, DAO, 그 밖의 구체 TX/Runtime은 공통 500이다. 등록 실패·SQL·TX 예외는 전파하고, afterCommit 내부 hints의 Runtime만 타입 로그 후 성공을 유지한다.
 
 Boot의 정확한 두 matcher를 같은 인증 filter/인가에 넣고 기존 ADMIN 우선·다른 경로 기본거부를 보존한다. 한 번 검증한 같은 JWT Claims의 exp를 JDK Instant details로 전달하며 헤더의 사용자/만료값을 신뢰하지 않는다. 기존 REST의 exp 선택 정책은 보존하고 SSE만 exp를 필수로 한다. 같은 요청의 ASYNC dispatch는 request-attribute context를 복원하며 새 연결은 새 JWT를 검증한다. 세션·raw token 저장·일반 REST context save·전역 ASYNC permitAll은 추가하지 않는다. 같은 registry가 읽음 hints를 구현하고 기존 readClock/writeJdbc/writerTM의 operation 전용 TT15를 조립한다. User API·단일 pool/두 TM·공통 TT10/JDBC5는 유지한다.
 

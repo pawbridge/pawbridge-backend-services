@@ -15,7 +15,6 @@ import com.pawbridge.backend.community.internal.chat.application.MemberChatRejec
 import com.pawbridge.backend.community.internal.note.application.NoteSendStore
 import com.pawbridge.backend.user.api.ContactMember
 import com.pawbridge.backend.user.api.ContactMemberQuery
-import com.pawbridge.backend.user.api.ContactMemberUnavailableException
 import java.nio.charset.StandardCharsets
 import java.security.MessageDigest
 import java.security.NoSuchAlgorithmException

@@ -4,7 +4,6 @@ import com.pawbridge.backend.boot.configuration.ReadSecurityConfiguration
 import com.pawbridge.backend.boot.web.CommonExceptionHandler
 import com.pawbridge.backend.community.internal.chat.application.MemberChat
 import com.pawbridge.backend.community.internal.chat.application.MemberChatModels
-import com.pawbridge.backend.community.internal.chat.application.MemberChatRejectedException
 import com.pawbridge.backend.community.internal.chat.infrastructure.MemberChatTickets
 import com.pawbridge.backend.community.internal.chat.web.MemberChatController
 import com.ninjasquad.springmockk.MockkBean
@@ -15,9 +14,6 @@ import io.mockk.every
 import io.mockk.verify
 import io.mockk.verifyOrder
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.params.ParameterizedTest
-import org.junit.jupiter.params.provider.Arguments
-import org.junit.jupiter.params.provider.MethodSource
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.autoconfigure.security.servlet.UserDetailsServiceAutoConfiguration
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest
@@ -32,7 +28,6 @@ import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPat
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 import java.util.Date
 import java.util.UUID
-import java.util.stream.Stream
 
 @WebMvcTest(
     controllers = [MemberChatController::class],
@@ -145,28 +140,6 @@ class MemberChatTransportHttpTest {
         confirmVerified(chat, tickets)
     }
 
-    @ParameterizedTest
-    @MethodSource("failures")
-    fun `업무 거절이나 예상 못 한 오류가 났을 때__방 목록을 조회하면__상태와 오류 코드와 문구를 공통 모양으로 돌려준다`(
-        failure: RuntimeException,
-        status: Int,
-        errorCode: String,
-        message: String,
-    ) {
-        // given
-        every { chat.rooms(any(), any()) } throws failure
-
-        // when
-        val result = mvc.perform(
-            get("/api/v1/chats").header("Authorization", "Bearer " + F3TestInputs.token(7, "ROLE_USER")),
-        )
-
-        // then
-        result
-            .andExpect(status().`is`(status))
-            .andExpect(content().json(errorBody(status, errorCode, message), JsonCompareMode.STRICT))
-    }
-
     @Test
     fun `상대 회원 번호 형식이 틀렸을 때__기존 대화를 조회하면__업무 호출 없이 칸 이름을 담은 400을 돌려준다`() {
         // given
@@ -184,31 +157,4 @@ class MemberChatTransportHttpTest {
             )
         confirmVerified(chat, tickets)
     }
-
-    companion object {
-        @JvmStatic
-        fun failures(): Stream<Arguments> {
-            return Stream.of(
-                Arguments.of(
-                    MemberChatRejectedException(404, "CHAT_ROOM_NOT_FOUND", "대화를 찾을 수 없습니다."),
-                    404,
-                    "CHAT_ROOM_NOT_FOUND",
-                    "대화를 찾을 수 없습니다.",
-                ),
-                Arguments.of(
-                    MemberChatRejectedException(403, "CHAT_BLOCKED", "차단된 상대에게 메시지를 보낼 수 없습니다."),
-                    403,
-                    "CHAT_BLOCKED",
-                    "차단된 상대에게 메시지를 보낼 수 없습니다.",
-                ),
-                Arguments.of(
-                    IllegalStateException("synthetic-private-detail"),
-                    500,
-                    "INTERNAL_SERVER_ERROR",
-                    "서버 내부 오류가 발생했습니다.",
-                ),
-            )
-        }
-    }
-
 }

@@ -238,8 +238,8 @@ class NoteRecipientHttpTest {
         @JvmStatic
         fun rejectedRecipients(): Stream<Arguments> {
             return Stream.of(
-                Arguments.of("self", 7L, "NOTE_BLOCKED", "이 상대에게 쪽지를 보낼 수 없습니다."),
-                Arguments.of("blocked", 8L, "NOTE_BLOCKED", "이 상대에게 쪽지를 보낼 수 없습니다."),
+                Arguments.of("self", 7L, "NOTE_RECIPIENT_UNAVAILABLE", "이 상대에게 쪽지를 보낼 수 없습니다."),
+                Arguments.of("blocked", 8L, "NOTE_RECIPIENT_UNAVAILABLE", "이 상대에게 쪽지를 보낼 수 없습니다."),
                 Arguments.of("current-pending", 8L, "MEMBER_INACTIVE", "이용할 수 없는 회원입니다."),
                 Arguments.of("target-missing", 8L, "MEMBER_INACTIVE", "이용할 수 없는 회원입니다."),
             )
