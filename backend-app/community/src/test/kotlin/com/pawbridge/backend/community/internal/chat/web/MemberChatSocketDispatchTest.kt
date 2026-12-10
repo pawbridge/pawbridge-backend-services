@@ -70,7 +70,7 @@ class MemberChatSocketDispatchTest {
     }
 
     @Test
-    fun `회원 조회 같은 예상 못 한 실패일 때__전송하면__내부 문구 없이 같은 메시지로 다시 시도하라고 안내한다`() {
+    fun `회원 조회 같은 예상 못 한 실패일 때__전송하면__저장 여부를 단정하지 않고 같은 메시지로 다시 시도하라고 안내한다`() {
         // given
         every { chat.send(any(), any()) } throws
             ContactMemberUnavailableException(IllegalStateException("synthetic-private-member"))
@@ -81,7 +81,7 @@ class MemberChatSocketDispatchTest {
         // then
         assertThat(outbound).singleElement().satisfies({ message ->
             assertThat(message.payload)
-                .isEqualTo(Failure(REQUEST, 503, "전송 결과를 확인하지 못했습니다. 같은 메시지로 다시 시도하세요."))
+                .isEqualTo(Failure(REQUEST, 503, "메시지를 보내는 중 문제가 생겼습니다. 같은 메시지로 다시 시도하세요."))
         })
     }
 
