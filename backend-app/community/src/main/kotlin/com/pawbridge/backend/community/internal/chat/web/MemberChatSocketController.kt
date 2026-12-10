@@ -42,11 +42,11 @@ class MemberChatSocketController(
         }
         val response: Any = try {
             if (identity.expiresAt <= clock.millis()) {
-                throw MemberChatRejectedException(HttpStatus.UNAUTHORIZED.value(), "로그인이 만료되었습니다.")
+                throw MemberChatRejectedException(HttpStatus.UNAUTHORIZED.value(), "LOGIN_REQUIRED", "로그인이 만료되었습니다.")
             }
             service.send(identity.memberId, input)
         } catch (rejected: MemberChatRejectedException) {
-            Failure(input.requestId, rejected.status(), rejected.message)
+            Failure(input.requestId, rejected.status, rejected.message)
         } catch (unavailable: RuntimeException) {
             Failure(input.requestId, 503, "전송 결과를 확인하지 못했습니다. 같은 메시지로 다시 시도하세요.")
         }

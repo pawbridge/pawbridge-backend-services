@@ -5,7 +5,6 @@ import com.pawbridge.backend.community.internal.note.application.NoteBlockReader
 import com.pawbridge.backend.community.internal.note.application.PrivateNoteListReader
 import com.pawbridge.backend.community.internal.note.infrastructure.JdbcPrivateNoteListReader
 import com.pawbridge.backend.community.internal.note.web.PrivateNoteListController
-import com.pawbridge.backend.community.internal.note.web.PrivateNoteListExceptionHandler
 import com.pawbridge.backend.user.api.ContactMemberQuery
 import com.pawbridge.backend.user.api.ContactMembersQuery
 import java.time.Clock
@@ -41,8 +40,4 @@ class PrivateNoteListConfiguration {
         return PrivateNoteListController(notes)
     }
 
-    @Bean
-    fun privateNoteListExceptionHandler(): PrivateNoteListExceptionHandler {
-        return PrivateNoteListExceptionHandler()
-    }
 }

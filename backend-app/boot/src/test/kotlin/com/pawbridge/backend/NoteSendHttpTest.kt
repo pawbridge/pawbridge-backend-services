@@ -2,15 +2,16 @@ package com.pawbridge.backend
 
 import com.ninjasquad.springmockk.MockkBean
 import com.pawbridge.backend.boot.configuration.ReadSecurityConfiguration
+import com.pawbridge.backend.boot.web.CommonExceptionHandler
 import com.pawbridge.backend.community.internal.note.application.SendPrivateNote
 import com.pawbridge.backend.community.internal.note.application.SendPrivateNote.SendNote
 import com.pawbridge.backend.community.internal.note.web.NoteSendController
-import com.pawbridge.backend.community.internal.note.web.NoteSendExceptionHandler
 import io.jsonwebtoken.Jwts
 import io.mockk.confirmVerified
 import io.mockk.every
 import io.mockk.verify
 import org.assertj.core.api.Assertions.assertThat
+import org.hamcrest.Matchers
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.ValueSource
@@ -36,9 +37,9 @@ import java.util.UUID
 @ContextConfiguration(
     classes = [
         NoteSendController::class,
-        NoteSendExceptionHandler::class,
         ReadSecurityConfiguration::class,
         F3TestInputs.SecurityInputs::class,
+        CommonExceptionHandler::class,
     ],
 )
 class NoteSendHttpTest {
@@ -87,7 +88,7 @@ class NoteSendHttpTest {
     }
 
     @Test
-    fun `검증된 호출자의 본문이 깨졌을 때__쪽지를 보내면__유스케이스 호출 없이 범위 한정 400을 돌려준다`() {
+    fun `검증된 호출자의 본문이 깨졌을 때__쪽지를 보내면__유스케이스 호출 없이 공통 400을 돌려준다`() {
         // given
         val token = F3TestInputs.token(7, "ROLE_USER")
 
@@ -102,9 +103,9 @@ class NoteSendHttpTest {
         // then
         result
             .andExpect(status().isBadRequest())
-            .andExpect(header().string("Cache-Control", "no-store"))
+            .andExpect(header().string("Cache-Control", Matchers.containsString("no-store")))
             .andExpect(header().doesNotExist("Set-Cookie"))
-            .andExpect(content().json("{\"message\":\"요청 형식과 로그인 정보를 확인해 주세요.\"}", JsonCompareMode.STRICT))
+            .andExpect(content().json(errorBody(400, "BAD_REQUEST", "요청 본문 형식이 올바르지 않습니다."), JsonCompareMode.STRICT))
         confirmVerified(sending)
         cleared()
     }

@@ -4,7 +4,6 @@ import com.pawbridge.backend.community.internal.note.application.NoteBlockRemova
 import com.pawbridge.backend.community.internal.note.application.RemoveNoteBlock
 import com.pawbridge.backend.community.internal.note.infrastructure.JdbcNoteBlockRemoval
 import com.pawbridge.backend.community.internal.note.web.NoteBlockRemoveController
-import com.pawbridge.backend.community.internal.note.web.NoteBlockRemoveExceptionHandler
 import com.pawbridge.backend.user.api.ContactMemberQuery
 import org.springframework.beans.factory.annotation.Qualifier
 import org.springframework.context.annotation.Bean
@@ -35,8 +34,4 @@ class NoteBlockRemoveConfiguration {
         return NoteBlockRemoveController(removal)
     }
 
-    @Bean
-    fun noteBlockRemoveExceptionHandler(): NoteBlockRemoveExceptionHandler {
-        return NoteBlockRemoveExceptionHandler()
-    }
 }

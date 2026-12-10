@@ -7,7 +7,6 @@ import com.pawbridge.backend.boot.web.CommonExceptionHandler
 import com.pawbridge.backend.community.internal.note.application.NoteBlockReader
 import com.pawbridge.backend.community.internal.note.application.ReadNoteRecipient
 import com.pawbridge.backend.community.internal.note.web.NoteRecipientController
-import com.pawbridge.backend.community.internal.note.web.NoteRecipientExceptionHandler
 import com.pawbridge.backend.community.internal.post.application.ListPosts
 import com.pawbridge.backend.community.internal.post.application.ReadPost
 import com.pawbridge.backend.community.internal.post.web.PostReadController
@@ -48,7 +47,6 @@ import java.util.stream.Stream
     classes = [
         TotalUserCountController::class,
         NoteRecipientController::class,
-        NoteRecipientExceptionHandler::class,
         ReadNoteRecipient::class,
         PostReadController::class,
         ReadSecurityConfiguration::class,

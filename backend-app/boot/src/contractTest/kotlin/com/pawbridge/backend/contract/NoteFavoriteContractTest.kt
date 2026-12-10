@@ -157,7 +157,7 @@ class NoteFavoriteContractTest : NoteContractBase() {
     }
 
     @Test
-    fun `즐겨찾기 쓰기 권한이 없을 때__지정하면__저장소 503이고 재동기화도 없으며 복구하면 한 번 보낸다`() {
+    fun `즐겨찾기 쓰기 권한이 없을 때__지정하면__공통 500이고 재동기화도 없으며 복구하면 한 번 보낸다`() {
         // given
         val caller = token(CALLER)
         val mine = openStream(caller)
@@ -170,14 +170,14 @@ class NoteFavoriteContractTest : NoteContractBase() {
         val recovered = put(sent, caller, true)
 
         // then
-        assertRejected(failed, 503, STORAGE_UNAVAILABLE)
+        assertUnexpected(failed)
         assertEmptyOk(recovered)
         assertThat(favoriteOf(sent)).isTrue()
         mine.awaitExactly("resync", 1)
     }
 
     @Test
-    fun `회원 별명을 읽을 수 없을 때__지정하면__회원 503이고 재동기화도 없으며 복구하면 한 번 보낸다`() {
+    fun `회원 별명을 읽을 수 없을 때__지정하면__공통 500이고 재동기화도 없으며 복구하면 한 번 보낸다`() {
         // given
         val caller = token(CALLER)
         val mine = openStream(caller)
@@ -190,7 +190,7 @@ class NoteFavoriteContractTest : NoteContractBase() {
         val recovered = put(inbox, caller, true)
 
         // then
-        assertRejected(failed, 503, MEMBER_UNAVAILABLE)
+        assertUnexpected(failed)
         assertEmptyOk(recovered)
         assertThat(favoriteOf(inbox)).isTrue()
         mine.awaitExactly("resync", 1)

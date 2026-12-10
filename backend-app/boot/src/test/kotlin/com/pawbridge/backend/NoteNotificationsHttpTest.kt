@@ -13,13 +13,9 @@ import com.pawbridge.backend.community.internal.note.application.ReadBlockedAuth
 import com.pawbridge.backend.community.internal.note.application.ReadNoteNotifications
 import com.pawbridge.backend.community.internal.note.application.ReadNoteRecipient
 import com.pawbridge.backend.community.internal.note.web.NoteBlockListController
-import com.pawbridge.backend.community.internal.note.web.NoteBlockListExceptionHandler
 import com.pawbridge.backend.community.internal.note.web.NoteBlockStatusController
-import com.pawbridge.backend.community.internal.note.web.NoteBlockStatusExceptionHandler
 import com.pawbridge.backend.community.internal.note.web.NoteNotificationsController
-import com.pawbridge.backend.community.internal.note.web.NoteNotificationsExceptionHandler
 import com.pawbridge.backend.community.internal.note.web.NoteRecipientController
-import com.pawbridge.backend.community.internal.note.web.NoteRecipientExceptionHandler
 import com.pawbridge.backend.user.api.ContactMember
 import com.pawbridge.backend.user.api.ContactMemberQuery
 import com.pawbridge.backend.user.api.ContactMemberUnavailableException
@@ -31,6 +27,7 @@ import io.mockk.every
 import io.mockk.verify
 import io.mockk.verifySequence
 import org.assertj.core.api.Assertions.assertThat
+import org.hamcrest.Matchers
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.Arguments
@@ -68,16 +65,12 @@ import java.util.stream.Stream
 @ContextConfiguration(
     classes = [
         NoteNotificationsController::class,
-        NoteNotificationsExceptionHandler::class,
         ReadNoteNotifications::class,
         NoteRecipientController::class,
-        NoteRecipientExceptionHandler::class,
         ReadNoteRecipient::class,
         NoteBlockStatusController::class,
-        NoteBlockStatusExceptionHandler::class,
         ReadBlockedAuthors::class,
         NoteBlockListController::class,
-        NoteBlockListExceptionHandler::class,
         ListNoteBlocks::class,
         TotalUserCountController::class,
         ReadSecurityConfiguration::class,
@@ -213,7 +206,7 @@ class NoteNotificationsHttpTest {
     }
 
     @Test
-    fun `변환할 수 없는 커서가 주어졌을 때__바인딩하면__회원과 시계 전에 메시지만 담은 400을 준다`() {
+    fun `변환할 수 없는 커서가 주어졌을 때__바인딩하면__회원과 시계 전에 칸 이름을 담은 400을 준다`() {
         // given
         val request = authenticatedNotifications("ROLE_USER").param("cursor", "not-a-uuid")
 
@@ -223,9 +216,9 @@ class NoteNotificationsHttpTest {
         // then
         result
             .andExpect(status().isBadRequest())
-            .andExpect(header().string("Cache-Control", "no-store"))
+            .andExpect(header().string("Cache-Control", Matchers.containsString("no-store")))
             .andExpect(header().doesNotExist("Set-Cookie"))
-            .andExpect(content().json("{\"message\":\"요청 형식과 로그인 정보를 확인해 주세요.\"}", JsonCompareMode.STRICT))
+            .andExpect(content().json(errorBody(400, "BAD_REQUEST", "요청 값 'cursor'의 형식이 올바르지 않습니다."), JsonCompareMode.STRICT))
         confirmVerified(members, batches, clock, notes, recipientBlocks, statusBlocks, blocks, counts)
     }
 
@@ -240,19 +233,18 @@ class NoteNotificationsHttpTest {
         // then
         result
             .andExpect(status().isForbidden())
-            .andExpect(header().string("Cache-Control", "no-store"))
+            .andExpect(header().string("Cache-Control", Matchers.containsString("no-store")))
             .andExpect(header().doesNotExist("Set-Cookie"))
-            .andExpect(content().json("{\"message\":\"이용할 수 없는 회원입니다.\"}", JsonCompareMode.STRICT))
+            .andExpect(content().json("{\"code\":403,\"errorCode\":\"MEMBER_INACTIVE\",\"message\":\"이용할 수 없는 회원입니다.\",\"data\":null}", JsonCompareMode.STRICT))
         verify(exactly = 1) { members.get(7) }
         confirmVerified(members, batches, clock, notes, recipientBlocks, statusBlocks, blocks, counts)
     }
 
     @ParameterizedTest
     @MethodSource("dependencyFailures")
-    fun `회원 목록 시계 미읽음 조회가 실패했을 때__읽으면__원인별 503을 주고 이후 단계를 멈춘다`(
+    fun `회원 목록 시계 미읽음 조회가 실패했을 때__읽으면__공통 500을 주고 이후 단계를 멈춘다`(
         phase: String,
         failure: RuntimeException,
-        message: String,
     ) {
         // given
         if (phase == "CURRENT") {
@@ -280,10 +272,10 @@ class NoteNotificationsHttpTest {
 
         // then
         result
-            .andExpect(status().isServiceUnavailable())
-            .andExpect(header().string("Cache-Control", "no-store"))
+            .andExpect(status().isInternalServerError())
+            .andExpect(header().string("Cache-Control", Matchers.containsString("no-store")))
             .andExpect(header().doesNotExist("Set-Cookie"))
-            .andExpect(content().json(mapper.writeValueAsString(mapOf("message" to message)), JsonCompareMode.STRICT))
+            .andExpect(content().json(UNEXPECTED_ERROR_BODY, JsonCompareMode.STRICT))
         verify(exactly = 1) { members.get(7) }
         if (phase != "CURRENT") {
             verify(exactly = 1) { clock.instant() }
@@ -327,12 +319,12 @@ class NoteNotificationsHttpTest {
         // then
         recipient
             .andExpect(status().isForbidden())
-            .andExpect(header().string("Cache-Control", "no-store"))
-            .andExpect(content().json("{\"message\":\"이 상대에게 쪽지를 보낼 수 없습니다.\"}", JsonCompareMode.STRICT))
+            .andExpect(header().string("Cache-Control", Matchers.containsString("no-store")))
+            .andExpect(content().json("{\"code\":403,\"errorCode\":\"NOTE_BLOCKED\",\"message\":\"이 상대에게 쪽지를 보낼 수 없습니다.\",\"data\":null}", JsonCompareMode.STRICT))
         blockStatus
             .andExpect(status().isBadRequest())
-            .andExpect(header().string("Cache-Control", "no-store"))
-            .andExpect(content().json("{\"message\":\"작성자 식별자는 1~100개의 양수여야 합니다.\"}", JsonCompareMode.STRICT))
+            .andExpect(header().string("Cache-Control", Matchers.containsString("no-store")))
+            .andExpect(content().json("{\"code\":400,\"errorCode\":\"INVALID_REQUEST\",\"message\":\"작성자 식별자는 1~100개의 양수여야 합니다.\",\"data\":null}", JsonCompareMode.STRICT))
         blockList
             .andExpect(status().isOk())
             .andExpect(header().string("Cache-Control", "no-store"))
@@ -377,32 +369,26 @@ class NoteNotificationsHttpTest {
 
         @JvmStatic
         fun dependencyFailures(): Stream<Arguments> {
-            val member = "회원 정보를 확인할 수 없습니다. 잠시 후 다시 시도해 주세요."
-            val storage = "쪽지 저장소를 사용할 수 없습니다. 잠시 후 다시 시도해 주세요."
-            val generic = "쪽지를 처리하지 못했습니다. 잠시 후 다시 시도해 주세요."
             return Stream.of(
                 Arguments.of(
                     "CURRENT",
                     ContactMemberUnavailableException(DataAccessResourceFailureException("synthetic-private-caller")),
-                    member,
                 ),
                 Arguments.of(
                     "BATCH",
                     ContactMemberUnavailableException(TransactionSystemException("synthetic-private-batch-commit")),
-                    member,
                 ),
                 Arguments.of(
                     "LIST_DAO",
                     DataAccessResourceFailureException("synthetic-private-list", SQLException("synthetic-private-password")),
-                    storage,
                 ),
-                Arguments.of("UNREAD_DAO", DataAccessResourceFailureException("synthetic-private-unread"), storage),
-                Arguments.of("BEGIN", CannotCreateTransactionException("synthetic-private-begin"), storage),
-                Arguments.of("COMMIT", TransactionSystemException("synthetic-private-commit"), storage),
-                Arguments.of("TIMEOUT", TransactionTimedOutException("synthetic-private-timeout"), storage),
-                Arguments.of("USAGE", IllegalTransactionStateException("synthetic-private-usage"), generic),
-                Arguments.of("RUNTIME", IllegalStateException("Bearer synthetic-private-token"), generic),
-                Arguments.of("CLOCK", IllegalStateException("synthetic-private-clock"), generic),
+                Arguments.of("UNREAD_DAO", DataAccessResourceFailureException("synthetic-private-unread")),
+                Arguments.of("BEGIN", CannotCreateTransactionException("synthetic-private-begin")),
+                Arguments.of("COMMIT", TransactionSystemException("synthetic-private-commit")),
+                Arguments.of("TIMEOUT", TransactionTimedOutException("synthetic-private-timeout")),
+                Arguments.of("USAGE", IllegalTransactionStateException("synthetic-private-usage")),
+                Arguments.of("RUNTIME", IllegalStateException("Bearer synthetic-private-token")),
+                Arguments.of("CLOCK", IllegalStateException("synthetic-private-clock")),
             )
         }
 

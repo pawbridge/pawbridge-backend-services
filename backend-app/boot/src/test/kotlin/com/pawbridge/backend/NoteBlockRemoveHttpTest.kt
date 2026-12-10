@@ -1,6 +1,5 @@
 package com.pawbridge.backend
 
-import com.fasterxml.jackson.databind.ObjectMapper
 import com.ninjasquad.springmockk.MockkBean
 import com.pawbridge.backend.boot.configuration.ReadSecurityConfiguration
 import com.pawbridge.backend.boot.web.CommonExceptionHandler
@@ -9,9 +8,7 @@ import com.pawbridge.backend.community.internal.note.application.NoteBlockStatus
 import com.pawbridge.backend.community.internal.note.application.ReadBlockedAuthors
 import com.pawbridge.backend.community.internal.note.application.RemoveNoteBlock
 import com.pawbridge.backend.community.internal.note.web.NoteBlockRemoveController
-import com.pawbridge.backend.community.internal.note.web.NoteBlockRemoveExceptionHandler
 import com.pawbridge.backend.community.internal.note.web.NoteBlockStatusController
-import com.pawbridge.backend.community.internal.note.web.NoteBlockStatusExceptionHandler
 import com.pawbridge.backend.user.api.ContactMember
 import com.pawbridge.backend.user.api.ContactMemberQuery
 import com.pawbridge.backend.user.api.ContactMemberUnavailableException
@@ -22,6 +19,7 @@ import io.mockk.every
 import io.mockk.verify
 import io.mockk.verifySequence
 import org.assertj.core.api.Assertions.assertThat
+import org.hamcrest.Matchers
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.Arguments
@@ -56,10 +54,8 @@ import java.util.stream.Stream
 @ContextConfiguration(
     classes = [
         NoteBlockRemoveController::class,
-        NoteBlockRemoveExceptionHandler::class,
         RemoveNoteBlock::class,
         NoteBlockStatusController::class,
-        NoteBlockStatusExceptionHandler::class,
         ReadBlockedAuthors::class,
         TotalUserCountController::class,
         ReadSecurityConfiguration::class,
@@ -70,9 +66,6 @@ import java.util.stream.Stream
 class NoteBlockRemoveHttpTest {
     @Autowired
     lateinit var mvc: MockMvc
-
-    @Autowired
-    lateinit var mapper: ObjectMapper
 
     @MockkBean
     lateinit var members: ContactMemberQuery
@@ -137,9 +130,9 @@ class NoteBlockRemoveHttpTest {
         // then
         result
             .andExpect(status().isUnauthorized())
-            .andExpect(header().string("Cache-Control", "no-store"))
+            .andExpect(header().string("Cache-Control", Matchers.containsString("no-store")))
             .andExpect(header().doesNotExist("Set-Cookie"))
-            .andExpect(content().json("{\"message\":\"로그인이 필요합니다.\"}", JsonCompareMode.STRICT))
+            .andExpect(content().json("{\"code\":401,\"errorCode\":\"LOGIN_REQUIRED\",\"message\":\"로그인이 필요합니다.\",\"data\":null}", JsonCompareMode.STRICT))
         noDependencies()
     }
 
@@ -157,9 +150,9 @@ class NoteBlockRemoveHttpTest {
         // then
         result
             .andExpect(status().isForbidden())
-            .andExpect(header().string("Cache-Control", "no-store"))
+            .andExpect(header().string("Cache-Control", Matchers.containsString("no-store")))
             .andExpect(header().doesNotExist("Set-Cookie"))
-            .andExpect(content().json("{\"message\":\"이용할 수 없는 회원입니다.\"}", JsonCompareMode.STRICT))
+            .andExpect(content().json("{\"code\":403,\"errorCode\":\"MEMBER_INACTIVE\",\"message\":\"이용할 수 없는 회원입니다.\",\"data\":null}", JsonCompareMode.STRICT))
         verify(exactly = 1) { removal.remove(7L, 8L, any()) }
         verify(exactly = 1) { members.get(7) }
         confirmVerified(removal, members, statuses, counts)
@@ -168,10 +161,9 @@ class NoteBlockRemoveHttpTest {
 
     @ParameterizedTest
     @MethodSource("dependencyFailures")
-    fun `회원 저장소나 쓰기 런타임 오류가 났을 때__해제하면__원인별 503을 주고 컨텍스트를 비운다`(
+    fun `회원 저장소나 쓰기 런타임 오류가 났을 때__해제하면__공통 500을 주고 컨텍스트를 비운다`(
         phase: String,
         failure: RuntimeException,
-        message: String,
     ) {
         // given
         val beforeGuard = listOf("BEGIN", "TIMEOUT", "USAGE").contains(phase)
@@ -194,10 +186,10 @@ class NoteBlockRemoveHttpTest {
 
         // then
         result
-            .andExpect(status().isServiceUnavailable())
-            .andExpect(header().string("Cache-Control", "no-store"))
+            .andExpect(status().isInternalServerError())
+            .andExpect(header().string("Cache-Control", Matchers.containsString("no-store")))
             .andExpect(header().doesNotExist("Set-Cookie"))
-            .andExpect(content().json(mapper.writeValueAsString(mapOf("message" to message)), JsonCompareMode.STRICT))
+            .andExpect(content().json(UNEXPECTED_ERROR_BODY, JsonCompareMode.STRICT))
         verify(exactly = 1) { removal.remove(7L, 8L, any()) }
         if (!beforeGuard) {
             verify(exactly = 1) { members.get(7) }
@@ -217,9 +209,6 @@ class NoteBlockRemoveHttpTest {
 
     companion object {
         private const val PATH = "/api/v1/notes/blocks/"
-        private const val MEMBER = "회원 정보를 확인할 수 없습니다. 잠시 후 다시 시도해 주세요."
-        private const val STORAGE = "쪽지 저장소를 사용할 수 없습니다. 잠시 후 다시 시도해 주세요."
-        private const val GENERIC = "쪽지를 처리하지 못했습니다. 잠시 후 다시 시도해 주세요."
 
         @JvmStatic
         fun dependencyFailures(): Stream<Arguments> {
@@ -227,14 +216,13 @@ class NoteBlockRemoveHttpTest {
                 Arguments.of(
                     "USER",
                     ContactMemberUnavailableException(TransactionSystemException("synthetic-private-user-commit")),
-                    MEMBER,
                 ),
-                Arguments.of("DAO", DataAccessResourceFailureException("synthetic-private-delete"), STORAGE),
-                Arguments.of("BEGIN", CannotCreateTransactionException("synthetic-private-begin"), GENERIC),
-                Arguments.of("COMMIT", TransactionSystemException("synthetic-private-commit"), GENERIC),
-                Arguments.of("TIMEOUT", TransactionTimedOutException("synthetic-private-timeout"), GENERIC),
-                Arguments.of("USAGE", IllegalTransactionStateException("synthetic-private-usage"), GENERIC),
-                Arguments.of("RUNTIME", IllegalStateException("synthetic-private-runtime"), GENERIC),
+                Arguments.of("DAO", DataAccessResourceFailureException("synthetic-private-delete")),
+                Arguments.of("BEGIN", CannotCreateTransactionException("synthetic-private-begin")),
+                Arguments.of("COMMIT", TransactionSystemException("synthetic-private-commit")),
+                Arguments.of("TIMEOUT", TransactionTimedOutException("synthetic-private-timeout")),
+                Arguments.of("USAGE", IllegalTransactionStateException("synthetic-private-usage")),
+                Arguments.of("RUNTIME", IllegalStateException("synthetic-private-runtime")),
             )
         }
 

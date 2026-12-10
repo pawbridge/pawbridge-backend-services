@@ -4,7 +4,6 @@ import com.pawbridge.backend.community.internal.note.application.NoteBlockReader
 import com.pawbridge.backend.community.internal.note.application.ReadNoteRecipient
 import com.pawbridge.backend.community.internal.note.infrastructure.JdbcNoteBlockReader
 import com.pawbridge.backend.community.internal.note.web.NoteRecipientController
-import com.pawbridge.backend.community.internal.note.web.NoteRecipientExceptionHandler
 import com.pawbridge.backend.user.api.ContactMemberQuery
 import com.pawbridge.backend.user.internal.contact.infrastructure.JdbcContactMemberQuery
 import org.springframework.beans.factory.annotation.Qualifier
@@ -41,8 +40,4 @@ class NoteRecipientReadConfiguration {
         return NoteRecipientController(recipients)
     }
 
-    @Bean
-    fun noteRecipientExceptionHandler(): NoteRecipientExceptionHandler {
-        return NoteRecipientExceptionHandler()
-    }
 }

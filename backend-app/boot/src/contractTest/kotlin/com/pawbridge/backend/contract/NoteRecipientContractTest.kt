@@ -46,7 +46,7 @@ class NoteRecipientContractTest : NoteContractBase() {
         val reply = withoutWrites { get("$PATH$CALLER", caller) }
 
         // then
-        assertRejected(reply, 403, BLOCKED)
+        assertError(reply, 403, "NOTE_BLOCKED", BLOCKED)
     }
 
     @ParameterizedTest(name = "{displayName}[{index}]")
@@ -62,7 +62,7 @@ class NoteRecipientContractTest : NoteContractBase() {
         val reopened = withoutWrites { get("$PATH$OTHER", caller) }
 
         // then
-        assertRejected(blocked, 403, BLOCKED)
+        assertError(blocked, 403, "NOTE_BLOCKED", BLOCKED)
         assertThat(reopened.status).isEqualTo(200)
     }
 
@@ -78,7 +78,7 @@ class NoteRecipientContractTest : NoteContractBase() {
         val restored = withoutWrites { get("$PATH$OTHER", caller) }
 
         // then
-        assertRejected(pending, 403, INACTIVE)
+        assertError(pending, 403, "MEMBER_INACTIVE", INACTIVE)
         assertThat(restored.status).isEqualTo(200)
     }
 
@@ -92,11 +92,11 @@ class NoteRecipientContractTest : NoteContractBase() {
         val reply = withoutWrites { get("$PATH$member", caller) }
 
         // then
-        assertRejected(reply, 401, LOGIN)
+        assertError(reply, 401, "LOGIN_REQUIRED", LOGIN)
     }
 
     @Test
-    fun `회원 확인 원본을 읽을 수 없을 때__수신자를 조회하면__회원 503이고 복구하면 다시 열린다`() {
+    fun `회원 확인 원본을 읽을 수 없을 때__수신자를 조회하면__공통 500이고 복구하면 다시 열린다`() {
         // given
         val caller = token(CALLER)
 
@@ -107,12 +107,12 @@ class NoteRecipientContractTest : NoteContractBase() {
         val recovered = withoutWrites { get("$PATH$OTHER", caller) }
 
         // then
-        assertRejected(failed, 503, MEMBER_UNAVAILABLE)
+        assertUnexpected(failed)
         assertThat(recovered.status).isEqualTo(200)
     }
 
     @Test
-    fun `차단 원본을 읽을 수 없을 때__수신자를 조회하면__저장소 503이고 복구하면 다시 열린다`() {
+    fun `차단 원본을 읽을 수 없을 때__수신자를 조회하면__공통 500이고 복구하면 다시 열린다`() {
         // given
         val caller = token(CALLER)
 
@@ -123,7 +123,7 @@ class NoteRecipientContractTest : NoteContractBase() {
         val recovered = withoutWrites { get("$PATH$OTHER", caller) }
 
         // then
-        assertRejected(failed, 503, STORAGE_UNAVAILABLE)
+        assertUnexpected(failed)
         assertThat(recovered.status).isEqualTo(200)
     }
 
@@ -152,7 +152,7 @@ class NoteRecipientContractTest : NoteContractBase() {
         val reply = withoutWrites { get("${PATH}not-a-number", caller) }
 
         // then
-        assertRejected(reply, 400, INVALID)
+        assertError(reply, 400, "BAD_REQUEST", "요청 값 'member'의 형식이 올바르지 않습니다.")
     }
 
     @Test
@@ -178,6 +178,5 @@ class NoteRecipientContractTest : NoteContractBase() {
         const val BLOCKED = "이 상대에게 쪽지를 보낼 수 없습니다."
         const val INACTIVE = "이용할 수 없는 회원입니다."
         const val LOGIN = "로그인이 필요합니다."
-        const val INVALID = "요청 형식과 로그인 정보를 확인해 주세요."
     }
 }

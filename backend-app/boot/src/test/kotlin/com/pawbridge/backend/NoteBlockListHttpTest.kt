@@ -11,11 +11,8 @@ import com.pawbridge.backend.community.internal.note.application.NoteBlockStatus
 import com.pawbridge.backend.community.internal.note.application.ReadBlockedAuthors
 import com.pawbridge.backend.community.internal.note.application.ReadNoteRecipient
 import com.pawbridge.backend.community.internal.note.web.NoteBlockListController
-import com.pawbridge.backend.community.internal.note.web.NoteBlockListExceptionHandler
 import com.pawbridge.backend.community.internal.note.web.NoteBlockStatusController
-import com.pawbridge.backend.community.internal.note.web.NoteBlockStatusExceptionHandler
 import com.pawbridge.backend.community.internal.note.web.NoteRecipientController
-import com.pawbridge.backend.community.internal.note.web.NoteRecipientExceptionHandler
 import com.pawbridge.backend.user.api.ContactMember
 import com.pawbridge.backend.user.api.ContactMemberQuery
 import com.pawbridge.backend.user.api.ContactMemberUnavailableException
@@ -27,6 +24,7 @@ import io.mockk.every
 import io.mockk.verify
 import io.mockk.verifySequence
 import org.assertj.core.api.Assertions.assertThat
+import org.hamcrest.Matchers
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.Arguments
@@ -62,13 +60,10 @@ import java.util.stream.Stream
 @ContextConfiguration(
     classes = [
         NoteBlockListController::class,
-        NoteBlockListExceptionHandler::class,
         ListNoteBlocks::class,
         NoteRecipientController::class,
-        NoteRecipientExceptionHandler::class,
         ReadNoteRecipient::class,
         NoteBlockStatusController::class,
-        NoteBlockStatusExceptionHandler::class,
         ReadBlockedAuthors::class,
         TotalUserCountController::class,
         ReadSecurityConfiguration::class,
@@ -190,7 +185,7 @@ class NoteBlockListHttpTest {
 
     @ParameterizedTest
     @ValueSource(strings = ["abc", "2147483648"])
-    fun `변환할 수 없는 페이지가 주어졌을 때__바인딩하면__회원 조회 전에 메시지만 담은 400을 준다`(
+    fun `변환할 수 없는 페이지가 주어졌을 때__바인딩하면__회원 조회 전에 칸 이름을 담은 400을 준다`(
         page: String,
     ) {
         // given
@@ -202,9 +197,9 @@ class NoteBlockListHttpTest {
         // then
         result
             .andExpect(status().isBadRequest())
-            .andExpect(header().string("Cache-Control", "no-store"))
+            .andExpect(header().string("Cache-Control", Matchers.containsString("no-store")))
             .andExpect(header().doesNotExist("Set-Cookie"))
-            .andExpect(content().json("{\"message\":\"요청 형식과 로그인 정보를 확인해 주세요.\"}", JsonCompareMode.STRICT))
+            .andExpect(content().json(errorBody(400, "BAD_REQUEST", "요청 값 'page'의 형식이 올바르지 않습니다."), JsonCompareMode.STRICT))
         confirmVerified(members, batches, blocks, recipientBlocks, statusBlocks, counts)
     }
 
@@ -222,9 +217,9 @@ class NoteBlockListHttpTest {
         // then
         result
             .andExpect(status().isBadRequest())
-            .andExpect(header().string("Cache-Control", "no-store"))
+            .andExpect(header().string("Cache-Control", Matchers.containsString("no-store")))
             .andExpect(header().doesNotExist("Set-Cookie"))
-            .andExpect(content().json("{\"message\":\"페이지 범위를 확인해 주세요.\"}", JsonCompareMode.STRICT))
+            .andExpect(content().json("{\"code\":400,\"errorCode\":\"INVALID_REQUEST\",\"message\":\"페이지 범위를 확인해 주세요.\",\"data\":null}", JsonCompareMode.STRICT))
         confirmVerified(members, batches, blocks, recipientBlocks, statusBlocks, counts)
     }
 
@@ -239,19 +234,18 @@ class NoteBlockListHttpTest {
         // then
         result
             .andExpect(status().isForbidden())
-            .andExpect(header().string("Cache-Control", "no-store"))
+            .andExpect(header().string("Cache-Control", Matchers.containsString("no-store")))
             .andExpect(header().doesNotExist("Set-Cookie"))
-            .andExpect(content().json("{\"message\":\"이용할 수 없는 회원입니다.\"}", JsonCompareMode.STRICT))
+            .andExpect(content().json("{\"code\":403,\"errorCode\":\"MEMBER_INACTIVE\",\"message\":\"이용할 수 없는 회원입니다.\",\"data\":null}", JsonCompareMode.STRICT))
         verify(exactly = 1) { members.get(7) }
         confirmVerified(members, batches, blocks, recipientBlocks, statusBlocks, counts)
     }
 
     @ParameterizedTest
     @MethodSource("dependencyFailures")
-    fun `호출자 배치 차단 조회가 실패했을 때__유효한 페이지를 읽으면__단계별 메시지의 503을 주고 멈춘다`(
+    fun `호출자 배치 차단 조회가 실패했을 때__유효한 페이지를 읽으면__공통 500을 주고 멈춘다`(
         phase: String,
         failure: RuntimeException,
-        message: String,
     ) {
         // given
         if (phase == "CURRENT") {
@@ -276,10 +270,10 @@ class NoteBlockListHttpTest {
 
         // then
         result
-            .andExpect(status().isServiceUnavailable())
-            .andExpect(header().string("Cache-Control", "no-store"))
+            .andExpect(status().isInternalServerError())
+            .andExpect(header().string("Cache-Control", Matchers.containsString("no-store")))
             .andExpect(header().doesNotExist("Set-Cookie"))
-            .andExpect(content().json(mapper.writeValueAsString(mapOf("message" to message)), JsonCompareMode.STRICT))
+            .andExpect(content().json(UNEXPECTED_ERROR_BODY, JsonCompareMode.STRICT))
         verify(exactly = 1) { members.get(7) }
         if (phase != "CURRENT") {
             verify(exactly = 1) { blocks.count(7) }
@@ -316,12 +310,12 @@ class NoteBlockListHttpTest {
         // then
         recipient
             .andExpect(status().isForbidden())
-            .andExpect(header().string("Cache-Control", "no-store"))
-            .andExpect(content().json("{\"message\":\"이 상대에게 쪽지를 보낼 수 없습니다.\"}", JsonCompareMode.STRICT))
+            .andExpect(header().string("Cache-Control", Matchers.containsString("no-store")))
+            .andExpect(content().json("{\"code\":403,\"errorCode\":\"NOTE_BLOCKED\",\"message\":\"이 상대에게 쪽지를 보낼 수 없습니다.\",\"data\":null}", JsonCompareMode.STRICT))
         statusResult
             .andExpect(status().isBadRequest())
-            .andExpect(header().string("Cache-Control", "no-store"))
-            .andExpect(content().json("{\"message\":\"작성자 식별자는 1~100개의 양수여야 합니다.\"}", JsonCompareMode.STRICT))
+            .andExpect(header().string("Cache-Control", Matchers.containsString("no-store")))
+            .andExpect(content().json("{\"code\":400,\"errorCode\":\"INVALID_REQUEST\",\"message\":\"작성자 식별자는 1~100개의 양수여야 합니다.\",\"data\":null}", JsonCompareMode.STRICT))
         admin
             .andExpect(status().isForbidden())
             .andExpect(
@@ -350,31 +344,25 @@ class NoteBlockListHttpTest {
 
         @JvmStatic
         fun dependencyFailures(): Stream<Arguments> {
-            val member = "회원 정보를 확인할 수 없습니다. 잠시 후 다시 시도해 주세요."
-            val storage = "쪽지 저장소를 사용할 수 없습니다. 잠시 후 다시 시도해 주세요."
-            val generic = "쪽지를 처리하지 못했습니다. 잠시 후 다시 시도해 주세요."
             return Stream.of(
                 Arguments.of(
                     "CURRENT",
                     ContactMemberUnavailableException(DataAccessResourceFailureException("synthetic-private-caller")),
-                    member,
                 ),
                 Arguments.of(
                     "BATCH",
                     ContactMemberUnavailableException(TransactionSystemException("synthetic-private-batch-commit")),
-                    member,
                 ),
-                Arguments.of("COUNT_DAO", DataAccessResourceFailureException("synthetic-private-count"), storage),
+                Arguments.of("COUNT_DAO", DataAccessResourceFailureException("synthetic-private-count")),
                 Arguments.of(
                     "LIST_DAO",
                     DataAccessResourceFailureException("synthetic-private-list", SQLException("synthetic-private-password")),
-                    storage,
                 ),
-                Arguments.of("BLOCK_BEGIN", CannotCreateTransactionException("synthetic-private-begin"), storage),
-                Arguments.of("BLOCK_COMMIT", TransactionSystemException("synthetic-private-commit"), storage),
-                Arguments.of("BLOCK_TIMEOUT", TransactionTimedOutException("synthetic-private-timeout"), storage),
-                Arguments.of("USAGE", IllegalTransactionStateException("synthetic-private-usage"), generic),
-                Arguments.of("RUNTIME", IllegalStateException("Bearer synthetic-private-token"), generic),
+                Arguments.of("BLOCK_BEGIN", CannotCreateTransactionException("synthetic-private-begin")),
+                Arguments.of("BLOCK_COMMIT", TransactionSystemException("synthetic-private-commit")),
+                Arguments.of("BLOCK_TIMEOUT", TransactionTimedOutException("synthetic-private-timeout")),
+                Arguments.of("USAGE", IllegalTransactionStateException("synthetic-private-usage")),
+                Arguments.of("RUNTIME", IllegalStateException("Bearer synthetic-private-token")),
             )
         }
 

@@ -50,14 +50,14 @@ open class MemberChatSessions(
     open fun authenticate(sessionId: String, identity: MemberChatTickets.Identity) {
         val connection = connections[sessionId]
         if (connection == null) {
-            throw MemberChatRejectedException(HttpStatus.UNAUTHORIZED.value(), "연결을 다시 시작하세요.")
+            throw MemberChatRejectedException(HttpStatus.UNAUTHORIZED.value(), "CHAT_CONNECTION_REJECTED", "연결을 다시 시작하세요.")
         }
         synchronized(connection) {
             if (connections[sessionId] !== connection || !connection.socket.isOpen || connection.identity != null) {
-                throw MemberChatRejectedException(HttpStatus.UNAUTHORIZED.value(), "연결을 다시 시작하세요.")
+                throw MemberChatRejectedException(HttpStatus.UNAUTHORIZED.value(), "CHAT_CONNECTION_REJECTED", "연결을 다시 시작하세요.")
             }
             if (!lease(connection, identity)) {
-                throw MemberChatRejectedException(HttpStatus.TOO_MANY_REQUESTS.value(), "채팅 연결 한도에 도달했습니다.")
+                throw MemberChatRejectedException(HttpStatus.TOO_MANY_REQUESTS.value(), "CHAT_RATE_LIMITED", "채팅 연결 한도에 도달했습니다.")
             }
             connection.identity = identity
         }
@@ -66,7 +66,7 @@ open class MemberChatSessions(
     open fun requireCurrent(sessionId: String) {
         val connection = connections[sessionId]
         if (connection == null) {
-            throw MemberChatRejectedException(HttpStatus.UNAUTHORIZED.value(), "로그인이 만료되었습니다.")
+            throw MemberChatRejectedException(HttpStatus.UNAUTHORIZED.value(), "LOGIN_REQUIRED", "로그인이 만료되었습니다.")
         }
         val current = synchronized(connection) {
             val identity = connection.identity
@@ -76,7 +76,7 @@ open class MemberChatSessions(
             return
         }
         close(sessionId)
-        throw MemberChatRejectedException(HttpStatus.UNAUTHORIZED.value(), "로그인이 만료되었습니다.")
+        throw MemberChatRejectedException(HttpStatus.UNAUTHORIZED.value(), "LOGIN_REQUIRED", "로그인이 만료되었습니다.")
     }
 
     private fun lease(connection: Connection, identity: MemberChatTickets.Identity): Boolean {

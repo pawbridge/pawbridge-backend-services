@@ -3,14 +3,13 @@ package com.pawbridge.backend
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.ninjasquad.springmockk.MockkBean
 import com.pawbridge.backend.boot.configuration.ReadSecurityConfiguration
+import com.pawbridge.backend.boot.web.CommonExceptionHandler
 import com.pawbridge.backend.community.internal.note.application.NoteBlockReader
 import com.pawbridge.backend.community.internal.note.application.NoteBlockStatusReader
 import com.pawbridge.backend.community.internal.note.application.ReadBlockedAuthors
 import com.pawbridge.backend.community.internal.note.application.ReadNoteRecipient
 import com.pawbridge.backend.community.internal.note.web.NoteBlockStatusController
-import com.pawbridge.backend.community.internal.note.web.NoteBlockStatusExceptionHandler
 import com.pawbridge.backend.community.internal.note.web.NoteRecipientController
-import com.pawbridge.backend.community.internal.note.web.NoteRecipientExceptionHandler
 import com.pawbridge.backend.user.api.ContactMember
 import com.pawbridge.backend.user.api.ContactMemberQuery
 import com.pawbridge.backend.user.api.ContactMemberUnavailableException
@@ -19,6 +18,7 @@ import io.mockk.every
 import io.mockk.verify
 import io.mockk.verifySequence
 import org.assertj.core.api.Assertions.assertThat
+import org.hamcrest.Matchers
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.Arguments
@@ -52,13 +52,12 @@ import java.util.stream.Stream
 @ContextConfiguration(
     classes = [
         NoteBlockStatusController::class,
-        NoteBlockStatusExceptionHandler::class,
         ReadBlockedAuthors::class,
         NoteRecipientController::class,
-        NoteRecipientExceptionHandler::class,
         ReadNoteRecipient::class,
         ReadSecurityConfiguration::class,
         F3TestInputs.SecurityInputs::class,
+        CommonExceptionHandler::class,
     ],
 )
 class NoteBlockStatusHttpTest {
@@ -157,11 +156,11 @@ class NoteBlockStatusHttpTest {
         // then
         result
             .andExpect(status().isBadRequest())
-            .andExpect(header().string("Cache-Control", "no-store"))
+            .andExpect(header().string("Cache-Control", Matchers.containsString("no-store")))
             .andExpect(header().doesNotExist("Set-Cookie"))
             .andExpect(
                 content().json(
-                    "{\"code\":400,\"message\":\"필수 요청 파라미터 'memberIds'(이)가 누락되었습니다.\",\"data\":null}",
+                    errorBody(400, "BAD_REQUEST", "필수 요청 파라미터 'memberIds'(이)가 누락되었습니다."),
                     JsonCompareMode.STRICT,
                 ),
             )
@@ -179,9 +178,9 @@ class NoteBlockStatusHttpTest {
         // then
         result
             .andExpect(status().isBadRequest())
-            .andExpect(header().string("Cache-Control", "no-store"))
+            .andExpect(header().string("Cache-Control", Matchers.containsString("no-store")))
             .andExpect(header().doesNotExist("Set-Cookie"))
-            .andExpect(content().json("{\"message\":\"요청 형식과 로그인 정보를 확인해 주세요.\"}", JsonCompareMode.STRICT))
+            .andExpect(content().json(errorBody(400, "BAD_REQUEST", "요청 값 'memberIds'의 형식이 올바르지 않습니다."), JsonCompareMode.STRICT))
         confirmVerified(members, blocks, recipientBlocks)
     }
 
@@ -196,9 +195,9 @@ class NoteBlockStatusHttpTest {
         // then
         result
             .andExpect(status().isBadRequest())
-            .andExpect(header().string("Cache-Control", "no-store"))
+            .andExpect(header().string("Cache-Control", Matchers.containsString("no-store")))
             .andExpect(header().doesNotExist("Set-Cookie"))
-            .andExpect(content().json("{\"message\":\"작성자 식별자는 1~100개의 양수여야 합니다.\"}", JsonCompareMode.STRICT))
+            .andExpect(content().json("{\"code\":400,\"errorCode\":\"INVALID_REQUEST\",\"message\":\"작성자 식별자는 1~100개의 양수여야 합니다.\",\"data\":null}", JsonCompareMode.STRICT))
         confirmVerified(members, blocks, recipientBlocks)
     }
 
@@ -213,19 +212,18 @@ class NoteBlockStatusHttpTest {
         // then
         result
             .andExpect(status().isForbidden())
-            .andExpect(header().string("Cache-Control", "no-store"))
+            .andExpect(header().string("Cache-Control", Matchers.containsString("no-store")))
             .andExpect(header().doesNotExist("Set-Cookie"))
-            .andExpect(content().json("{\"message\":\"이용할 수 없는 회원입니다.\"}", JsonCompareMode.STRICT))
+            .andExpect(content().json("{\"code\":403,\"errorCode\":\"MEMBER_INACTIVE\",\"message\":\"이용할 수 없는 회원입니다.\",\"data\":null}", JsonCompareMode.STRICT))
         verify(exactly = 1) { members.get(7) }
         confirmVerified(members, blocks, recipientBlocks)
     }
 
     @ParameterizedTest
     @MethodSource("dependencyFailures")
-    fun `회원이나 차단 조회가 실패했을 때__유효한 ID를 읽으면__원인별 메시지의 503을 유지한다`(
+    fun `회원이나 차단 조회가 실패했을 때__유효한 ID를 읽으면__공통 500을 유지한다`(
         source: String,
         failure: RuntimeException,
-        message: String,
     ) {
         // given
         if (source == "user") {
@@ -240,10 +238,10 @@ class NoteBlockStatusHttpTest {
 
         // then
         result
-            .andExpect(status().isServiceUnavailable())
-            .andExpect(header().string("Cache-Control", "no-store"))
+            .andExpect(status().isInternalServerError())
+            .andExpect(header().string("Cache-Control", Matchers.containsString("no-store")))
             .andExpect(header().doesNotExist("Set-Cookie"))
-            .andExpect(content().json(mapper.writeValueAsString(mapOf("message" to message)), JsonCompareMode.STRICT))
+            .andExpect(content().json(UNEXPECTED_ERROR_BODY, JsonCompareMode.STRICT))
         verify(exactly = 1) { members.get(7) }
         if (source != "user") {
             verify(exactly = 1) { blocks.blockedAuthors(7, listOf(8L)) }
@@ -265,9 +263,9 @@ class NoteBlockStatusHttpTest {
         // then
         result
             .andExpect(status().isForbidden())
-            .andExpect(header().string("Cache-Control", "no-store"))
+            .andExpect(header().string("Cache-Control", Matchers.containsString("no-store")))
             .andExpect(header().doesNotExist("Set-Cookie"))
-            .andExpect(content().json("{\"message\":\"이 상대에게 쪽지를 보낼 수 없습니다.\"}", JsonCompareMode.STRICT))
+            .andExpect(content().json("{\"code\":403,\"errorCode\":\"NOTE_BLOCKED\",\"message\":\"이 상대에게 쪽지를 보낼 수 없습니다.\",\"data\":null}", JsonCompareMode.STRICT))
         verify(exactly = 1) { members.get(7) }
         confirmVerified(members, blocks, recipientBlocks)
     }
@@ -292,37 +290,30 @@ class NoteBlockStatusHttpTest {
                 Arguments.of(
                     "user",
                     ContactMemberUnavailableException(DataAccessResourceFailureException("synthetic-private-user-query")),
-                    "회원 정보를 확인할 수 없습니다. 잠시 후 다시 시도해 주세요.",
                 ),
                 Arguments.of(
                     "block",
                     DataAccessResourceFailureException("synthetic-private-block-query", SQLException("synthetic-private-password")),
-                    "쪽지 저장소를 사용할 수 없습니다. 잠시 후 다시 시도해 주세요.",
                 ),
                 Arguments.of(
                     "block",
                     IllegalStateException("Bearer synthetic-private-token"),
-                    "쪽지를 처리하지 못했습니다. 잠시 후 다시 시도해 주세요.",
                 ),
                 Arguments.of(
                     "BLOCK_BEGIN",
                     CannotCreateTransactionException("synthetic-private-begin"),
-                    "쪽지 저장소를 사용할 수 없습니다. 잠시 후 다시 시도해 주세요.",
                 ),
                 Arguments.of(
                     "BLOCK_COMMIT",
                     TransactionSystemException("synthetic-private-commit"),
-                    "쪽지 저장소를 사용할 수 없습니다. 잠시 후 다시 시도해 주세요.",
                 ),
                 Arguments.of(
                     "BLOCK_TIMEOUT",
                     TransactionTimedOutException("synthetic-private-timeout"),
-                    "쪽지 저장소를 사용할 수 없습니다. 잠시 후 다시 시도해 주세요.",
                 ),
                 Arguments.of(
                     "USAGE",
                     IllegalTransactionStateException("synthetic-private-usage"),
-                    "쪽지를 처리하지 못했습니다. 잠시 후 다시 시도해 주세요.",
                 ),
             )
         }
