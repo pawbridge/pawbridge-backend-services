@@ -71,7 +71,6 @@ class AdviceScopeHttpTest {
     }
 
     companion object {
-        private const val STORAGE = "쪽지 저장소를 사용할 수 없습니다. 잠시 후 다시 시도해 주세요."
         private val user = SecurityChainFixture.bearer(7, "ROLE_USER")
         private val admin = SecurityChainFixture.bearer(7, "ROLE_ADMIN")
         private const val INVALID = "Bearer invalid"
@@ -90,9 +89,11 @@ class AdviceScopeHttpTest {
                 "관리자 집계 런타임 실패", "/api/v1/admin/users/stats/total-users", admin, 500,
                 "{\"code\":500,\"errorCode\":\"INTERNAL_SERVER_ERROR\",\"message\":\"서버 내부 오류가 발생했습니다.\",\"data\":null}",
             ) { every { RelaxedBeans.mock<TotalUserCountQuery>().count() } throws IllegalStateException("synthetic-admin-count") },
+            // 쪽지에 남은 실시간 알림 어드바이스가 다른 쪽지 컨트롤러의 실패를 가로채지 않는다.
             Row(
-                "차단 상태 저장소 실패", "/api/v1/notes/blocks/status", user, 503,
-                "{\"message\":\"$STORAGE\"}", "no-store", mapOf("memberIds" to "8"),
+                "차단 상태 저장소 실패", "/api/v1/notes/blocks/status", user, 500,
+                "{\"code\":500,\"errorCode\":\"INTERNAL_SERVER_ERROR\",\"message\":\"서버 내부 오류가 발생했습니다.\",\"data\":null}",
+                query = mapOf("memberIds" to "8"),
             ) {
                 every { RelaxedBeans.mock<ReadBlockedAuthors>().read(any(), any()) } throws
                     TransactionSystemException("synthetic-status-commit")

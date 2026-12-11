@@ -16,13 +16,9 @@ import com.pawbridge.backend.community.internal.note.application.PrivateNoteRead
 import com.pawbridge.backend.community.internal.note.application.ReadNoteNotifications
 import com.pawbridge.backend.community.internal.note.application.ReadPrivateNote
 import com.pawbridge.backend.community.internal.note.web.NoteBlockListController
-import com.pawbridge.backend.community.internal.note.web.NoteBlockListExceptionHandler
 import com.pawbridge.backend.community.internal.note.web.NoteNotificationsController
-import com.pawbridge.backend.community.internal.note.web.NoteNotificationsExceptionHandler
 import com.pawbridge.backend.community.internal.note.web.PrivateNoteListController
-import com.pawbridge.backend.community.internal.note.web.PrivateNoteListExceptionHandler
 import com.pawbridge.backend.community.internal.note.web.PrivateNoteReadController
-import com.pawbridge.backend.community.internal.note.web.PrivateNoteReadExceptionHandler
 import com.pawbridge.backend.user.api.ContactMember
 import com.pawbridge.backend.user.api.ContactMemberQuery
 import com.pawbridge.backend.user.api.ContactMemberUnavailableException
@@ -34,6 +30,7 @@ import io.mockk.every
 import io.mockk.verify
 import io.mockk.verifySequence
 import org.assertj.core.api.Assertions.assertThat
+import org.hamcrest.Matchers
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.Arguments
@@ -71,16 +68,12 @@ import java.util.stream.Stream
 @ContextConfiguration(
     classes = [
         PrivateNoteListController::class,
-        PrivateNoteListExceptionHandler::class,
         ListPrivateNotes::class,
         PrivateNoteReadController::class,
-        PrivateNoteReadExceptionHandler::class,
         ReadPrivateNote::class,
         NoteNotificationsController::class,
-        NoteNotificationsExceptionHandler::class,
         ReadNoteNotifications::class,
         NoteBlockListController::class,
-        NoteBlockListExceptionHandler::class,
         ListNoteBlocks::class,
         TotalUserCountController::class,
         ReadSecurityConfiguration::class,
@@ -245,9 +238,9 @@ class PrivateNoteListHttpTest {
         // then
         result
             .andExpect(status().isBadRequest())
-            .andExpect(header().string("Cache-Control", "no-store"))
+            .andExpect(header().string("Cache-Control", Matchers.containsString("no-store")))
             .andExpect(header().doesNotExist("Set-Cookie"))
-            .andExpect(content().json(mapper.writeValueAsString(mapOf("message" to message)), JsonCompareMode.STRICT))
+            .andExpect(content().json(errorBody(400, "INVALID_REQUEST", message), JsonCompareMode.STRICT))
         noDependencies()
     }
 
@@ -256,6 +249,7 @@ class PrivateNoteListHttpTest {
     fun `변환할 수 없는 즐겨찾기나 페이지가 주어졌을 때__목록을 조회하면__검증 전에 변환 400을 돌려준다`(
         favorites: String,
         page: String,
+        name: String,
     ) {
         // given
         val request = authenticated(PATH).param("favorites", favorites).param("page", page).param("box", "WRONG")
@@ -266,9 +260,9 @@ class PrivateNoteListHttpTest {
         // then
         result
             .andExpect(status().isBadRequest())
-            .andExpect(header().string("Cache-Control", "no-store"))
+            .andExpect(header().string("Cache-Control", Matchers.containsString("no-store")))
             .andExpect(header().doesNotExist("Set-Cookie"))
-            .andExpect(content().json("{\"message\":\"요청 형식과 로그인 정보를 확인해 주세요.\"}", JsonCompareMode.STRICT))
+            .andExpect(content().json(errorBody(400, "BAD_REQUEST", "요청 값 '$name'의 형식이 올바르지 않습니다."), JsonCompareMode.STRICT))
         noDependencies()
     }
 
@@ -283,9 +277,9 @@ class PrivateNoteListHttpTest {
         // then
         result
             .andExpect(status().isForbidden())
-            .andExpect(header().string("Cache-Control", "no-store"))
+            .andExpect(header().string("Cache-Control", Matchers.containsString("no-store")))
             .andExpect(header().doesNotExist("Set-Cookie"))
-            .andExpect(content().json("{\"message\":\"이용할 수 없는 회원입니다.\"}", JsonCompareMode.STRICT))
+            .andExpect(content().json("{\"code\":403,\"errorCode\":\"MEMBER_INACTIVE\",\"message\":\"이용할 수 없는 회원입니다.\",\"data\":null}", JsonCompareMode.STRICT))
         verify(exactly = 1) { members.get(7) }
         confirmVerified(members)
         confirmVerified(clock, notes, batches, blocks, details, notifications, blockLists, counts)
@@ -293,10 +287,9 @@ class PrivateNoteListHttpTest {
 
     @ParameterizedTest
     @MethodSource("dependencyFailures")
-    fun `회원 시계 건수 목록 일괄 조회 또는 차단 확인이 실패했을 때__목록을 조회하면__원인별 503을 주고 이후 호출을 멈춘다`(
+    fun `회원 시계 건수 목록 일괄 조회 또는 차단 확인이 실패했을 때__목록을 조회하면__공통 500을 주고 이후 호출을 멈춘다`(
         phase: String,
         failure: RuntimeException,
-        message: String,
     ) {
         // given
         if (phase == "CURRENT") {
@@ -332,10 +325,10 @@ class PrivateNoteListHttpTest {
 
         // then
         result
-            .andExpect(status().isServiceUnavailable())
-            .andExpect(header().string("Cache-Control", "no-store"))
+            .andExpect(status().isInternalServerError())
+            .andExpect(header().string("Cache-Control", Matchers.containsString("no-store")))
             .andExpect(header().doesNotExist("Set-Cookie"))
-            .andExpect(content().json(mapper.writeValueAsString(mapOf("message" to message)), JsonCompareMode.STRICT))
+            .andExpect(content().json(UNEXPECTED_ERROR_BODY, JsonCompareMode.STRICT))
         verifySequence {
             members.get(7)
             if (phase != "CURRENT") {
@@ -386,14 +379,14 @@ class PrivateNoteListHttpTest {
             )
         detailResult
             .andExpect(status().isNotFound())
-            .andExpect(header().string("Cache-Control", "no-store"))
+            .andExpect(header().string("Cache-Control", Matchers.containsString("no-store")))
             .andExpect(header().doesNotExist("Set-Cookie"))
-            .andExpect(content().json("{\"message\":\"쪽지를 찾을 수 없습니다.\"}", JsonCompareMode.STRICT))
+            .andExpect(content().json("{\"code\":404,\"errorCode\":\"NOTE_NOT_FOUND\",\"message\":\"쪽지를 찾을 수 없습니다.\",\"data\":null}", JsonCompareMode.STRICT))
         blockResult
             .andExpect(status().isBadRequest())
-            .andExpect(header().string("Cache-Control", "no-store"))
+            .andExpect(header().string("Cache-Control", Matchers.containsString("no-store")))
             .andExpect(header().doesNotExist("Set-Cookie"))
-            .andExpect(content().json("{\"message\":\"페이지 범위를 확인해 주세요.\"}", JsonCompareMode.STRICT))
+            .andExpect(content().json("{\"code\":400,\"errorCode\":\"INVALID_REQUEST\",\"message\":\"페이지 범위를 확인해 주세요.\",\"data\":null}", JsonCompareMode.STRICT))
         verify(exactly = 2) { members.get(7) }
         verify(exactly = 2) { clock.instant() }
         verify(exactly = 1) { notifications.read(7, null, NOW) }
@@ -466,33 +459,28 @@ class PrivateNoteListHttpTest {
 
         @JvmStatic
         fun conversionRejections(): Stream<Arguments> {
-            return Stream.of(Arguments.of("not-a-boolean", "-1"), Arguments.of("false", "not-an-int"))
+            return Stream.of(Arguments.of("not-a-boolean", "-1", "favorites"), Arguments.of("false", "not-an-int", "page"))
         }
 
         @JvmStatic
         fun dependencyFailures(): Stream<Arguments> {
-            val member = "회원 정보를 확인할 수 없습니다. 잠시 후 다시 시도해 주세요."
-            val storage = "쪽지 저장소를 사용할 수 없습니다. 잠시 후 다시 시도해 주세요."
-            val generic = "쪽지를 처리하지 못했습니다. 잠시 후 다시 시도해 주세요."
             return Stream.of(
                 Arguments.of(
                     "CURRENT",
                     ContactMemberUnavailableException(IllegalStateException("synthetic-current")),
-                    member,
                 ),
                 Arguments.of(
                     "BATCH",
                     ContactMemberUnavailableException(TransactionSystemException("synthetic-user-commit")),
-                    member,
                 ),
-                Arguments.of("COUNT", DataAccessResourceFailureException("synthetic-count"), storage),
-                Arguments.of("BLOCK", DataAccessResourceFailureException("synthetic-block"), storage),
-                Arguments.of("BEGIN", CannotCreateTransactionException("synthetic-list-begin"), storage),
-                Arguments.of("COMMIT", TransactionSystemException("synthetic-list-commit"), storage),
-                Arguments.of("TIMEOUT", TransactionTimedOutException("synthetic-list-timeout"), storage),
-                Arguments.of("USAGE", IllegalTransactionStateException("synthetic-list-usage"), generic),
-                Arguments.of("CLOCK", IllegalStateException("synthetic-clock"), generic),
-                Arguments.of("RUNTIME", IllegalStateException("synthetic-list-body"), generic),
+                Arguments.of("COUNT", DataAccessResourceFailureException("synthetic-count")),
+                Arguments.of("BLOCK", DataAccessResourceFailureException("synthetic-block")),
+                Arguments.of("BEGIN", CannotCreateTransactionException("synthetic-list-begin")),
+                Arguments.of("COMMIT", TransactionSystemException("synthetic-list-commit")),
+                Arguments.of("TIMEOUT", TransactionTimedOutException("synthetic-list-timeout")),
+                Arguments.of("USAGE", IllegalTransactionStateException("synthetic-list-usage")),
+                Arguments.of("CLOCK", IllegalStateException("synthetic-clock")),
+                Arguments.of("RUNTIME", IllegalStateException("synthetic-list-body")),
             )
         }
 

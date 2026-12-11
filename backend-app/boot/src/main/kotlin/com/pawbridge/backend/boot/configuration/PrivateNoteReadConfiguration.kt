@@ -5,7 +5,6 @@ import com.pawbridge.backend.community.internal.note.application.PrivateNoteRead
 import com.pawbridge.backend.community.internal.note.application.ReadPrivateNote
 import com.pawbridge.backend.community.internal.note.infrastructure.JdbcPrivateNoteReader
 import com.pawbridge.backend.community.internal.note.web.PrivateNoteReadController
-import com.pawbridge.backend.community.internal.note.web.PrivateNoteReadExceptionHandler
 import com.pawbridge.backend.user.api.ContactMemberQuery
 import java.time.Clock
 import org.springframework.beans.factory.annotation.Qualifier
@@ -39,8 +38,4 @@ class PrivateNoteReadConfiguration {
         return PrivateNoteReadController(notes)
     }
 
-    @Bean
-    fun privateNoteReadExceptionHandler(): PrivateNoteReadExceptionHandler {
-        return PrivateNoteReadExceptionHandler()
-    }
 }

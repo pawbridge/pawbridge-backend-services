@@ -430,7 +430,7 @@ class MemberDeleteContractTest : NoteContractBase() {
         assertThat(pendingAfterFailure).isTrue()
         assertThat(accountKept).`as`("The failed account deletion rolled back").isTrue()
         assertCommunityWithdrawn()
-        assertRejected(reconnect, 403, "이용할 수 없는 회원입니다.")
+        assertStreamRejected(reconnect, 403, "이용할 수 없는 회원입니다.")
         assertSecurity(retried, 200, "회원이 삭제되었습니다.")
         assertThat(retryChanges).containsExactlyInAnyOrder(
             "pawbridge_user.users",

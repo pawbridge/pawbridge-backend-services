@@ -7,7 +7,6 @@ import com.pawbridge.backend.boot.web.CommonExceptionHandler
 import com.pawbridge.backend.community.internal.note.application.NoteBlockReader
 import com.pawbridge.backend.community.internal.note.application.ReadNoteRecipient
 import com.pawbridge.backend.community.internal.note.web.NoteRecipientController
-import com.pawbridge.backend.community.internal.note.web.NoteRecipientExceptionHandler
 import com.pawbridge.backend.community.internal.post.application.ListPosts
 import com.pawbridge.backend.community.internal.post.application.ReadPost
 import com.pawbridge.backend.community.internal.post.web.PostReadController
@@ -21,6 +20,7 @@ import io.mockk.every
 import io.mockk.verify
 import io.mockk.verifySequence
 import org.assertj.core.api.Assertions.assertThat
+import org.hamcrest.Matchers
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.Arguments
@@ -54,7 +54,6 @@ import java.util.stream.Stream
 @ContextConfiguration(
     classes = [
         NoteRecipientController::class,
-        NoteRecipientExceptionHandler::class,
         ReadNoteRecipient::class,
         FavoriteStatusController::class,
         PostReadController::class,
@@ -146,9 +145,9 @@ class NoteRecipientHttpTest {
         // then
         result
             .andExpect(status().isUnauthorized())
-            .andExpect(header().string("Cache-Control", "no-store"))
+            .andExpect(header().string("Cache-Control", Matchers.containsString("no-store")))
             .andExpect(header().doesNotExist("Set-Cookie"))
-            .andExpect(content().json("{\"message\":\"로그인이 필요합니다.\"}", JsonCompareMode.STRICT))
+            .andExpect(content().json("{\"code\":401,\"errorCode\":\"LOGIN_REQUIRED\",\"message\":\"로그인이 필요합니다.\",\"data\":null}", JsonCompareMode.STRICT))
         verifySequence {
             members.get(7)
             blocks.blocked(7, target)
@@ -161,6 +160,7 @@ class NoteRecipientHttpTest {
     fun `자기 자신 차단 비활성 대상이 주어졌을 때__읽으면__원래 메시지의 403을 주고 멈춘다`(
         scenario: String,
         target: Long,
+        errorCode: String,
         message: String,
     ) {
         // given
@@ -177,9 +177,9 @@ class NoteRecipientHttpTest {
         // then
         result
             .andExpect(status().isForbidden())
-            .andExpect(header().string("Cache-Control", "no-store"))
+            .andExpect(header().string("Cache-Control", Matchers.containsString("no-store")))
             .andExpect(header().doesNotExist("Set-Cookie"))
-            .andExpect(content().json(mapper.writeValueAsString(mapOf("message" to message)), JsonCompareMode.STRICT))
+            .andExpect(content().json(errorBody(403, errorCode, message), JsonCompareMode.STRICT))
         verify(exactly = 1) { members.get(7) }
         if (scenario != "self" && scenario != "current-pending") {
             verify(exactly = 1) { blocks.blocked(7, target) }
@@ -192,10 +192,9 @@ class NoteRecipientHttpTest {
 
     @ParameterizedTest
     @MethodSource("dependencyFailures")
-    fun `유효하지 않은 대상 전에 회원이나 차단 조회가 실패했을 때__읽으면__원인별 안전한 503을 유지한다`(
+    fun `유효하지 않은 대상 전에 회원이나 차단 조회가 실패했을 때__읽으면__공통 500을 유지한다`(
         source: String,
         failure: RuntimeException,
-        message: String,
     ) {
         // given
         if (source == "user") {
@@ -210,10 +209,10 @@ class NoteRecipientHttpTest {
 
         // then
         result
-            .andExpect(status().isServiceUnavailable())
-            .andExpect(header().string("Cache-Control", "no-store"))
+            .andExpect(status().isInternalServerError())
+            .andExpect(header().string("Cache-Control", Matchers.containsString("no-store")))
             .andExpect(header().doesNotExist("Set-Cookie"))
-            .andExpect(content().json(mapper.writeValueAsString(mapOf("message" to message)), JsonCompareMode.STRICT))
+            .andExpect(content().json(UNEXPECTED_ERROR_BODY, JsonCompareMode.STRICT))
         verify(exactly = 1) { members.get(7) }
         if (source != "user") {
             verify(exactly = 1) { blocks.blocked(7, 0) }
@@ -239,10 +238,10 @@ class NoteRecipientHttpTest {
         @JvmStatic
         fun rejectedRecipients(): Stream<Arguments> {
             return Stream.of(
-                Arguments.of("self", 7L, "이 상대에게 쪽지를 보낼 수 없습니다."),
-                Arguments.of("blocked", 8L, "이 상대에게 쪽지를 보낼 수 없습니다."),
-                Arguments.of("current-pending", 8L, "이용할 수 없는 회원입니다."),
-                Arguments.of("target-missing", 8L, "이용할 수 없는 회원입니다."),
+                Arguments.of("self", 7L, "NOTE_RECIPIENT_NOT_ALLOWED", "이 상대에게 쪽지를 보낼 수 없습니다."),
+                Arguments.of("blocked", 8L, "NOTE_RECIPIENT_NOT_ALLOWED", "이 상대에게 쪽지를 보낼 수 없습니다."),
+                Arguments.of("current-pending", 8L, "MEMBER_INACTIVE", "이용할 수 없는 회원입니다."),
+                Arguments.of("target-missing", 8L, "MEMBER_INACTIVE", "이용할 수 없는 회원입니다."),
             )
         }
 
@@ -252,37 +251,30 @@ class NoteRecipientHttpTest {
                 Arguments.of(
                     "user",
                     ContactMemberUnavailableException(DataAccessResourceFailureException("synthetic-private-user-query")),
-                    "회원 정보를 확인할 수 없습니다. 잠시 후 다시 시도해 주세요.",
                 ),
                 Arguments.of(
                     "block",
                     DataAccessResourceFailureException("synthetic-private-block-query", SQLException("synthetic-private-password")),
-                    "쪽지 저장소를 사용할 수 없습니다. 잠시 후 다시 시도해 주세요.",
                 ),
                 Arguments.of(
                     "block",
                     IllegalStateException("Bearer synthetic-private-token"),
-                    "쪽지를 처리하지 못했습니다. 잠시 후 다시 시도해 주세요.",
                 ),
                 Arguments.of(
                     "BLOCK_BEGIN",
                     CannotCreateTransactionException("synthetic-private-begin"),
-                    "쪽지 저장소를 사용할 수 없습니다. 잠시 후 다시 시도해 주세요.",
                 ),
                 Arguments.of(
                     "BLOCK_COMMIT",
                     TransactionSystemException("synthetic-private-commit"),
-                    "쪽지 저장소를 사용할 수 없습니다. 잠시 후 다시 시도해 주세요.",
                 ),
                 Arguments.of(
                     "BLOCK_TIMEOUT",
                     TransactionTimedOutException("synthetic-private-timeout"),
-                    "쪽지 저장소를 사용할 수 없습니다. 잠시 후 다시 시도해 주세요.",
                 ),
                 Arguments.of(
                     "USAGE",
                     IllegalTransactionStateException("synthetic-private-usage"),
-                    "쪽지를 처리하지 못했습니다. 잠시 후 다시 시도해 주세요.",
                 ),
             )
         }

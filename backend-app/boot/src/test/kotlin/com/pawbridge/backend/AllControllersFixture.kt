@@ -7,27 +7,17 @@ import com.pawbridge.backend.community.internal.comment.web.CommentDeleteControl
 import com.pawbridge.backend.community.internal.comment.web.CommentReadController
 import com.pawbridge.backend.community.internal.comment.web.CommentUpdateController
 import com.pawbridge.backend.community.internal.note.web.NoteBlockCreateController
-import com.pawbridge.backend.community.internal.note.web.NoteBlockCreateExceptionHandler
 import com.pawbridge.backend.community.internal.note.web.NoteBlockListController
-import com.pawbridge.backend.community.internal.note.web.NoteBlockListExceptionHandler
 import com.pawbridge.backend.community.internal.note.web.NoteBlockRemoveController
-import com.pawbridge.backend.community.internal.note.web.NoteBlockRemoveExceptionHandler
 import com.pawbridge.backend.community.internal.note.web.NoteBlockStatusController
-import com.pawbridge.backend.community.internal.note.web.NoteBlockStatusExceptionHandler
 import com.pawbridge.backend.community.internal.note.web.NoteDeletionController
-import com.pawbridge.backend.community.internal.note.web.NoteDeletionExceptionHandler
 import com.pawbridge.backend.community.internal.note.web.NoteFavoriteController
-import com.pawbridge.backend.community.internal.note.web.NoteFavoriteExceptionHandler
 import com.pawbridge.backend.community.internal.note.web.NoteNotificationsController
-import com.pawbridge.backend.community.internal.note.web.NoteNotificationsExceptionHandler
 import com.pawbridge.backend.community.internal.note.web.NoteReadMutationController
-import com.pawbridge.backend.community.internal.note.web.NoteReadMutationExceptionHandler
 import com.pawbridge.backend.community.internal.note.web.NoteRecipientController
-import com.pawbridge.backend.community.internal.note.web.NoteRecipientExceptionHandler
 import com.pawbridge.backend.community.internal.note.web.NoteStreamController
 import com.pawbridge.backend.community.internal.note.web.NoteStreamExceptionHandler
 import com.pawbridge.backend.community.internal.note.web.PrivateNoteReadController
-import com.pawbridge.backend.community.internal.note.web.PrivateNoteReadExceptionHandler
 import com.pawbridge.backend.community.internal.post.web.AdminPostDeleteController
 import com.pawbridge.backend.community.internal.post.web.AdminPostReadController
 import com.pawbridge.backend.community.internal.post.web.AdminPostUpdateController
@@ -89,11 +79,7 @@ class AllControllers {
         )
 
         val HANDLERS: List<KClass<*>> = listOf(
-            NoteBlockCreateExceptionHandler::class, NoteBlockRemoveExceptionHandler::class, NoteBlockStatusExceptionHandler::class,
-            NoteBlockListExceptionHandler::class, NoteDeletionExceptionHandler::class,
-            NoteFavoriteExceptionHandler::class, NoteReadMutationExceptionHandler::class,
-            NoteStreamExceptionHandler::class, NoteRecipientExceptionHandler::class,
-            NoteNotificationsExceptionHandler::class, PrivateNoteReadExceptionHandler::class,
+            NoteStreamExceptionHandler::class,
             MockOrderPaymentExceptionHandler::class,
             // 운영처럼 모듈 어드바이스보다 뒤에 등록한다.
             CommonExceptionHandler::class,

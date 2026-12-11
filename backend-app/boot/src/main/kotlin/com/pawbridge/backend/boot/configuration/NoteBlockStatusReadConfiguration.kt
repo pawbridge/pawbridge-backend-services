@@ -4,7 +4,6 @@ import com.pawbridge.backend.community.internal.note.application.NoteBlockStatus
 import com.pawbridge.backend.community.internal.note.application.ReadBlockedAuthors
 import com.pawbridge.backend.community.internal.note.infrastructure.JdbcNoteBlockStatusReader
 import com.pawbridge.backend.community.internal.note.web.NoteBlockStatusController
-import com.pawbridge.backend.community.internal.note.web.NoteBlockStatusExceptionHandler
 import com.pawbridge.backend.user.api.ContactMemberQuery
 import org.springframework.beans.factory.annotation.Qualifier
 import org.springframework.context.annotation.Bean
@@ -32,8 +31,4 @@ class NoteBlockStatusReadConfiguration {
         return NoteBlockStatusController(authors)
     }
 
-    @Bean
-    fun noteBlockStatusExceptionHandler(): NoteBlockStatusExceptionHandler {
-        return NoteBlockStatusExceptionHandler()
-    }
 }

@@ -230,12 +230,12 @@ class NoteSendContractTest : NoteContractBase() {
         val conflict = withoutWrites { send(first, sender, RAW_BODY + "changed") }
 
         // then
-        assertRejected(conflict, 409, "같은 전송 키로 다른 내용을 보낼 수 없습니다.")
+        assertError(conflict, 409, "NOTE_SEND_CONFLICT", "같은 전송 키로 다른 내용을 보낼 수 없습니다.")
         incoming.awaitExactly("note", 1)
     }
 
     @Test
-    fun `쪽지 쓰기 권한이 없을 때__보내면__저장소 503이고 아무 행도 알림도 없으며 같은 번호로 복구하면 한 번 보낸다`() {
+    fun `쪽지 쓰기 권한이 없을 때__보내면__공통 500이고 아무 행도 알림도 없으며 같은 번호로 복구하면 한 번 보낸다`() {
         // given
         val sender = token(SENDER)
         val incoming = openStream(token(RECIPIENT))
@@ -250,7 +250,7 @@ class NoteSendContractTest : NoteContractBase() {
         val finished = Instant.now()
 
         // then
-        assertRejected(failed, 503, STORAGE_UNAVAILABLE)
+        assertUnexpected(failed)
         val noteId = noteIdOf(recovered)
         assertCommitted(first, noteId, started, finished)
         incoming.awaitExactly("note", 1)
@@ -276,13 +276,13 @@ class NoteSendContractTest : NoteContractBase() {
         val finished = Instant.now()
 
         // then
-        assertRejected(failed, 503, STORAGE_UNAVAILABLE)
+        assertUnexpected(failed)
         assertCommitted(first, noteIdOf(recovered), started, finished)
         incoming.awaitExactly("note", 1)
     }
 
     @Test
-    fun `회원 별명을 읽을 수 없을 때__보내면__회원 503이고 아무 행도 알림도 없으며 같은 번호로 복구하면 한 번 보낸다`() {
+    fun `회원 별명을 읽을 수 없을 때__보내면__공통 500이고 아무 행도 알림도 없으며 같은 번호로 복구하면 한 번 보낸다`() {
         // given
         val sender = token(SENDER)
         val incoming = openStream(token(RECIPIENT))
@@ -297,7 +297,7 @@ class NoteSendContractTest : NoteContractBase() {
         val finished = Instant.now()
 
         // then
-        assertRejected(failed, 503, MEMBER_UNAVAILABLE)
+        assertUnexpected(failed)
         assertCommitted(second, noteIdOf(recovered), started, finished)
         incoming.awaitExactly("note", 1)
     }
