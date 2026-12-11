@@ -6,11 +6,11 @@ import ch.qos.logback.classic.spi.ILoggingEvent
 import ch.qos.logback.core.read.ListAppender
 import com.ninjasquad.springmockk.MockkBean
 import com.pawbridge.backend.boot.configuration.ReadSecurityConfiguration
+import com.pawbridge.backend.boot.web.CommonExceptionHandler
 import com.pawbridge.backend.community.internal.note.application.MarkPrivateNoteRead
 import com.pawbridge.backend.community.internal.note.application.NoteReadMutation
 import com.pawbridge.backend.community.internal.note.application.RequireActiveNoteStream
 import com.pawbridge.backend.community.internal.note.web.NoteReadMutationController
-import com.pawbridge.backend.community.internal.note.web.NoteReadMutationExceptionHandler
 import com.pawbridge.backend.community.internal.note.web.NoteStreamController
 import com.pawbridge.backend.community.internal.note.web.NoteStreamExceptionHandler
 import com.pawbridge.backend.community.internal.note.web.PrivateNoteStreamRegistry
@@ -73,10 +73,10 @@ import java.util.stream.Stream
         NoteStreamExceptionHandler::class,
         RequireActiveNoteStream::class,
         NoteReadMutationController::class,
-        NoteReadMutationExceptionHandler::class,
         MarkPrivateNoteRead::class,
         ReadSecurityConfiguration::class,
         F3TestInputs.SecurityInputs::class,
+        CommonExceptionHandler::class,
     ],
 )
 class NoteReadStreamHttpTest {
@@ -288,9 +288,10 @@ class NoteReadStreamHttpTest {
 
     @ParameterizedTest
     @MethodSource("readFailures")
-    fun `변경 포트가 실패했을 때__읽음 처리하면__없음 회원 저장소 쓰기 런타임 정책을 유지한다`(
+    fun `변경 포트가 실패했을 때__읽음 처리하면__없음은 404 그 밖은 공통 500으로 응답한다`(
         failure: RuntimeException,
         status: Int,
+        errorCode: String,
         message: String,
     ) {
         // given
@@ -311,9 +312,9 @@ class NoteReadStreamHttpTest {
         // then
         result
             .andExpect(status().`is`(status))
-            .andExpect(header().string("Cache-Control", "no-store"))
+            .andExpect(header().string("Cache-Control", Matchers.containsString("no-store")))
             .andExpect(header().doesNotExist("Set-Cookie"))
-            .andExpect(content().json("{\"message\":\"" + message + "\"}", JsonCompareMode.STRICT))
+            .andExpect(content().json(errorBody(status, errorCode, message), JsonCompareMode.STRICT))
         verify(exactly = 1) { mutation.read(7L, NOTE, any(), any()) }
         verify(exactly = 1) { members.get(7) }
         confirmVerified(mutation, members, streams, clock)
@@ -328,18 +329,20 @@ class NoteReadStreamHttpTest {
         @JvmStatic
         fun readFailures(): Stream<Arguments> {
             return Stream.of(
-                Arguments.of(NoteReadMutation.MissingOwnedNote(), 404, "쪽지를 찾을 수 없습니다."),
+                Arguments.of(NoteReadMutation.MissingOwnedNote(), 404, "NOTE_NOT_FOUND", "쪽지를 찾을 수 없습니다."),
                 Arguments.of(
                     ContactMemberUnavailableException(IllegalStateException("synthetic")),
-                    503,
-                    "회원 정보를 확인할 수 없습니다. 잠시 후 다시 시도해 주세요.",
+                    500,
+                    "INTERNAL_SERVER_ERROR",
+                    "서버 내부 오류가 발생했습니다.",
                 ),
                 Arguments.of(
                     DataAccessResourceFailureException("synthetic"),
-                    503,
-                    "쪽지 저장소를 사용할 수 없습니다. 잠시 후 다시 시도해 주세요.",
+                    500,
+                    "INTERNAL_SERVER_ERROR",
+                    "서버 내부 오류가 발생했습니다.",
                 ),
-                Arguments.of(TransactionSystemException("synthetic"), 503, "쪽지를 처리하지 못했습니다. 잠시 후 다시 시도해 주세요."),
+                Arguments.of(TransactionSystemException("synthetic"), 500, "INTERNAL_SERVER_ERROR", "서버 내부 오류가 발생했습니다."),
             )
         }
 

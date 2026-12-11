@@ -3,7 +3,6 @@ package com.pawbridge.backend.community.internal
 import com.pawbridge.backend.community.internal.chat.application.MemberChat
 import com.pawbridge.backend.community.internal.chat.infrastructure.MemberChatTickets
 import com.pawbridge.backend.community.internal.chat.web.MemberChatController
-import com.pawbridge.backend.community.internal.chat.web.MemberChatExceptionHandler
 import com.pawbridge.backend.community.internal.comment.application.CommentDeletion
 import com.pawbridge.backend.community.internal.comment.application.CreateComment
 import com.pawbridge.backend.community.internal.comment.application.ListComments
@@ -33,7 +32,6 @@ import org.junit.jupiter.params.provider.MethodSource
 import org.springframework.http.HttpMethod
 import org.springframework.http.MediaType
 import org.springframework.test.web.servlet.MockMvc
-import org.springframework.test.web.servlet.MvcResult
 import org.springframework.test.web.servlet.RequestBuilder
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
@@ -42,7 +40,6 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put
 import org.springframework.test.web.servlet.setup.MockMvcBuilders
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException
-import java.nio.charset.StandardCharsets
 import java.util.stream.Stream
 
 /**
@@ -108,7 +105,6 @@ class CommunityPathVariableRegressionTest {
             .build()
         chatMvc = MockMvcBuilders
             .standaloneSetup(MemberChatController(chats, tickets))
-            .setControllerAdvice(MemberChatExceptionHandler())
             .build()
     }
 
@@ -122,7 +118,7 @@ class CommunityPathVariableRegressionTest {
         val result = mvc(route).perform(route.request(segment)).andReturn()
 
         // then
-        assertBadRequest(route, result)
+        assertThat(result.resolvedException).isInstanceOf(MethodArgumentTypeMismatchException::class.java)
         confirmVerified(
             readPost, listPosts, readAdminPosts, deletePost, updatePost,
             createComment, updateComment, commentDeletion, listComments, chats, tickets,
@@ -151,9 +147,6 @@ class CommunityPathVariableRegressionTest {
         private const val NON_NUMERIC = "abc"
         private const val COMMENT_BODY = "{\"content\":\"x\"}"
 
-        private const val BAD_REQUEST_BODY =
-            "{\"code\":400,\"message\":\"요청 경로의 식별자 형식이 올바르지 않습니다.\",\"data\":null}"
-
         private val ROUTES = listOf(
             Route("postRead", "게시글 조회") { get("/api/v1/posts/read/{postId}", it) },
             Route("adminPostRead", "관리자 게시글 조회") { get("/api/v1/admin/posts/{postId}", it) },
@@ -175,16 +168,6 @@ class CommunityPathVariableRegressionTest {
         @JvmStatic
         fun routes(): Stream<Arguments> = ROUTES.stream().flatMap { route ->
             Stream.of(BLANK_SEGMENT, NON_NUMERIC).map { Arguments.of(route, it) }
-        }
-
-        /** 게시글과 댓글은 형식 오류로 멈춘다. 채팅은 아직 자기 어드바이스의 400 봉투로 응답한다. */
-        private fun assertBadRequest(route: Route, result: MvcResult) {
-            if (route.controller != "chat") {
-                assertThat(result.resolvedException).isInstanceOf(MethodArgumentTypeMismatchException::class.java)
-                return
-            }
-            assertThat(result.response.status).isEqualTo(400)
-            assertThat(result.response.getContentAsString(StandardCharsets.UTF_8)).isEqualTo(BAD_REQUEST_BODY)
         }
     }
 }

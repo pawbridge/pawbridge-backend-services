@@ -144,7 +144,7 @@ class NoteInboxReadContractTest : NoteContractBase() {
     }
 
     @Test
-    fun `만료 시각을 읽을 수 없을 때__알림을 조회하면__저장소 503이고 복구하면 다시 읽는다`() {
+    fun `만료 시각을 읽을 수 없을 때__알림을 조회하면__공통 500이고 복구하면 다시 읽는다`() {
         // given
         seedFeed()
         val caller = token(FEED_CALLER)
@@ -156,12 +156,12 @@ class NoteInboxReadContractTest : NoteContractBase() {
         val recovered = withoutWrites { get(FEED, caller) }
 
         // then
-        assertRejected(failed, 503, STORAGE_UNAVAILABLE)
+        assertUnexpected(failed)
         assertOk(recovered, expectedFeed((23 downTo 4).toList(), feed[3]))
     }
 
     @Test
-    fun `회원 별명을 읽을 수 없을 때__알림을 조회하면__회원 503이고 복구하면 다시 읽는다`() {
+    fun `회원 별명을 읽을 수 없을 때__알림을 조회하면__공통 500이고 복구하면 다시 읽는다`() {
         // given
         seedFeed()
         val caller = token(FEED_CALLER)
@@ -173,7 +173,7 @@ class NoteInboxReadContractTest : NoteContractBase() {
         val recovered = withoutWrites { get(FEED, caller) }
 
         // then
-        assertRejected(failed, 503, MEMBER_UNAVAILABLE)
+        assertUnexpected(failed)
         assertOk(recovered, expectedFeed((23 downTo 4).toList(), feed[3]))
     }
 
@@ -282,11 +282,11 @@ class NoteInboxReadContractTest : NoteContractBase() {
         val reply = withoutWrites { get("$NOTES/$detailForeign", caller) }
 
         // then
-        assertRejected(reply, 404, "쪽지를 찾을 수 없습니다.")
+        assertError(reply, 404, "NOTE_NOT_FOUND", "쪽지를 찾을 수 없습니다.")
     }
 
     @Test
-    fun `본문을 읽을 수 없을 때__단건을 조회하면__저장소 503이고 복구하면 다시 읽으며 읽음 상태는 그대로다`() {
+    fun `본문을 읽을 수 없을 때__단건을 조회하면__공통 500이고 복구하면 다시 읽으며 읽음 상태는 그대로다`() {
         // given
         seedDetail()
         val caller = token(DETAIL_CALLER)
@@ -298,7 +298,7 @@ class NoteInboxReadContractTest : NoteContractBase() {
         val recovered = withoutWrites { get("$NOTES/$detailInbox", caller) }
 
         // then
-        assertRejected(failed, 503, STORAGE_UNAVAILABLE)
+        assertUnexpected(failed)
         assertOk(recovered, inboxView())
         assertThat(readAt(DETAIL_CALLER, detailInbox)).isNull()
     }
@@ -409,11 +409,11 @@ class NoteInboxReadContractTest : NoteContractBase() {
         val reply = withoutWrites { get("$NOTES?page=-1&box=invalid", caller) }
 
         // then
-        assertRejected(reply, 400, "페이지 범위를 확인해 주세요.")
+        assertError(reply, 400, "INVALID_REQUEST", "페이지 범위를 확인해 주세요.")
     }
 
     @Test
-    fun `쪽지함 시각을 읽을 수 없을 때__쪽지함을 조회하면__저장소 503이고 복구하면 다시 읽는다`() {
+    fun `쪽지함 시각을 읽을 수 없을 때__쪽지함을 조회하면__공통 500이고 복구하면 다시 읽는다`() {
         // given
         seedBox()
         val caller = token(BOX_CALLER)
@@ -425,7 +425,7 @@ class NoteInboxReadContractTest : NoteContractBase() {
         val recovered = withoutWrites { get(NOTES, caller) }
 
         // then
-        assertRejected(failed, 503, STORAGE_UNAVAILABLE)
+        assertUnexpected(failed)
         assertOk(recovered, boxPage(boxInbox.reversed(), 0))
     }
 

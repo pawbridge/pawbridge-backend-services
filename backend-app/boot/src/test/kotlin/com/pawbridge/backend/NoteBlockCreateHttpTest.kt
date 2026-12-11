@@ -1,6 +1,5 @@
 package com.pawbridge.backend
 
-import com.fasterxml.jackson.databind.ObjectMapper
 import com.ninjasquad.springmockk.MockkBean
 import com.pawbridge.backend.boot.configuration.ReadSecurityConfiguration
 import com.pawbridge.backend.boot.web.CommonExceptionHandler
@@ -9,9 +8,7 @@ import com.pawbridge.backend.community.internal.note.application.NoteBlockCreati
 import com.pawbridge.backend.community.internal.note.application.NoteBlockStatusReader
 import com.pawbridge.backend.community.internal.note.application.ReadBlockedAuthors
 import com.pawbridge.backend.community.internal.note.web.NoteBlockCreateController
-import com.pawbridge.backend.community.internal.note.web.NoteBlockCreateExceptionHandler
 import com.pawbridge.backend.community.internal.note.web.NoteBlockStatusController
-import com.pawbridge.backend.community.internal.note.web.NoteBlockStatusExceptionHandler
 import com.pawbridge.backend.user.api.ContactMember
 import com.pawbridge.backend.user.api.ContactMemberQuery
 import com.pawbridge.backend.user.api.ContactMemberUnavailableException
@@ -22,6 +19,7 @@ import io.mockk.every
 import io.mockk.verify
 import io.mockk.verifySequence
 import org.assertj.core.api.Assertions.assertThat
+import org.hamcrest.Matchers
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.Arguments
@@ -59,10 +57,8 @@ import java.util.stream.Stream
 @ContextConfiguration(
     classes = [
         NoteBlockCreateController::class,
-        NoteBlockCreateExceptionHandler::class,
         CreateNoteBlock::class,
         NoteBlockStatusController::class,
-        NoteBlockStatusExceptionHandler::class,
         ReadBlockedAuthors::class,
         TotalUserCountController::class,
         ReadSecurityConfiguration::class,
@@ -73,9 +69,6 @@ import java.util.stream.Stream
 class NoteBlockCreateHttpTest {
     @Autowired
     lateinit var mvc: MockMvc
-
-    @Autowired
-    lateinit var mapper: ObjectMapper
 
     @MockkBean
     lateinit var members: ContactMemberQuery
@@ -146,9 +139,9 @@ class NoteBlockCreateHttpTest {
         // then
         result
             .andExpect(status().isUnauthorized())
-            .andExpect(header().string("Cache-Control", "no-store"))
+            .andExpect(header().string("Cache-Control", Matchers.containsString("no-store")))
             .andExpect(header().doesNotExist("Set-Cookie"))
-            .andExpect(content().json("{\"message\":\"로그인이 필요합니다.\"}", JsonCompareMode.STRICT))
+            .andExpect(content().json("{\"code\":401,\"errorCode\":\"LOGIN_REQUIRED\",\"message\":\"로그인이 필요합니다.\",\"data\":null}", JsonCompareMode.STRICT))
         noDependencies()
     }
 
@@ -163,9 +156,9 @@ class NoteBlockCreateHttpTest {
         // then
         result
             .andExpect(status().isBadRequest())
-            .andExpect(header().string("Cache-Control", "no-store"))
+            .andExpect(header().string("Cache-Control", Matchers.containsString("no-store")))
             .andExpect(header().doesNotExist("Set-Cookie"))
-            .andExpect(content().json("{\"message\":\"자신을 차단할 수 없습니다.\"}", JsonCompareMode.STRICT))
+            .andExpect(content().json("{\"code\":400,\"errorCode\":\"NOTE_BLOCK_SELF\",\"message\":\"자신을 차단할 수 없습니다.\",\"data\":null}", JsonCompareMode.STRICT))
         noDependencies()
     }
 
@@ -190,9 +183,9 @@ class NoteBlockCreateHttpTest {
         // then
         result
             .andExpect(status().isForbidden())
-            .andExpect(header().string("Cache-Control", "no-store"))
+            .andExpect(header().string("Cache-Control", Matchers.containsString("no-store")))
             .andExpect(header().doesNotExist("Set-Cookie"))
-            .andExpect(content().json("{\"message\":\"이용할 수 없는 회원입니다.\"}", JsonCompareMode.STRICT))
+            .andExpect(content().json("{\"code\":403,\"errorCode\":\"MEMBER_INACTIVE\",\"message\":\"이용할 수 없는 회원입니다.\",\"data\":null}", JsonCompareMode.STRICT))
         verifySequence {
             creation.create(7L, 8L, any())
             members.get(7)
@@ -206,7 +199,7 @@ class NoteBlockCreateHttpTest {
 
     @ParameterizedTest
     @ValueSource(strings = ["CURRENT", "TARGET"])
-    fun `회원 조회가 타입 있는 오류로 실패했을 때__차단하면__회원 503을 주고 시계를 건너뛴다`(
+    fun `회원 조회가 타입 있는 오류로 실패했을 때__차단하면__공통 500을 주고 시계를 건너뛴다`(
         phase: String,
     ) {
         // given
@@ -227,10 +220,10 @@ class NoteBlockCreateHttpTest {
 
         // then
         result
-            .andExpect(status().isServiceUnavailable())
-            .andExpect(header().string("Cache-Control", "no-store"))
+            .andExpect(status().isInternalServerError())
+            .andExpect(header().string("Cache-Control", Matchers.containsString("no-store")))
             .andExpect(header().doesNotExist("Set-Cookie"))
-            .andExpect(content().json(mapper.writeValueAsString(mapOf("message" to MEMBER)), JsonCompareMode.STRICT))
+            .andExpect(content().json(UNEXPECTED_ERROR_BODY, JsonCompareMode.STRICT))
         verifySequence {
             creation.create(7L, 8L, any())
             members.get(7)
@@ -244,10 +237,9 @@ class NoteBlockCreateHttpTest {
 
     @ParameterizedTest
     @MethodSource("dependencyFailures")
-    fun `저장소나 트랜잭션 오류가 났을 때__차단하면__실제 오류 유형대로 503을 주고 컨텍스트를 비운다`(
+    fun `저장소나 트랜잭션 오류가 났을 때__차단하면__공통 500을 주고 컨텍스트를 비운다`(
         phase: String,
         failure: RuntimeException,
-        message: String,
     ) {
         // given
         val beforeSupplier = listOf("BEGIN", "TIMEOUT", "USAGE").contains(phase)
@@ -272,10 +264,10 @@ class NoteBlockCreateHttpTest {
 
         // then
         result
-            .andExpect(status().isServiceUnavailable())
-            .andExpect(header().string("Cache-Control", "no-store"))
+            .andExpect(status().isInternalServerError())
+            .andExpect(header().string("Cache-Control", Matchers.containsString("no-store")))
             .andExpect(header().doesNotExist("Set-Cookie"))
-            .andExpect(content().json(mapper.writeValueAsString(mapOf("message" to message)), JsonCompareMode.STRICT))
+            .andExpect(content().json(UNEXPECTED_ERROR_BODY, JsonCompareMode.STRICT))
         verify(exactly = 1) { creation.create(7L, 8L, any()) }
         if (!beforeSupplier) {
             verifySequence {
@@ -299,20 +291,17 @@ class NoteBlockCreateHttpTest {
 
     companion object {
         private const val PATH = "/api/v1/notes/blocks/"
-        private const val MEMBER = "회원 정보를 확인할 수 없습니다. 잠시 후 다시 시도해 주세요."
-        private const val STORAGE = "쪽지 저장소를 사용할 수 없습니다. 잠시 후 다시 시도해 주세요."
-        private const val GENERIC = "쪽지를 처리하지 못했습니다. 잠시 후 다시 시도해 주세요."
         private val NOW: Instant = Instant.parse("2031-01-01T00:00:00.123456Z")
 
         @JvmStatic
         fun dependencyFailures(): Stream<Arguments> {
             return Stream.of(
-                Arguments.of("DAO", DataAccessResourceFailureException("synthetic-private-insert"), STORAGE),
-                Arguments.of("BEGIN", CannotCreateTransactionException("synthetic-private-begin"), GENERIC),
-                Arguments.of("COMMIT", TransactionSystemException("synthetic-private-commit"), GENERIC),
-                Arguments.of("TIMEOUT", TransactionTimedOutException("synthetic-private-timeout"), GENERIC),
-                Arguments.of("USAGE", IllegalTransactionStateException("synthetic-private-usage"), GENERIC),
-                Arguments.of("RUNTIME", IllegalStateException("synthetic-private-runtime"), GENERIC),
+                Arguments.of("DAO", DataAccessResourceFailureException("synthetic-private-insert")),
+                Arguments.of("BEGIN", CannotCreateTransactionException("synthetic-private-begin")),
+                Arguments.of("COMMIT", TransactionSystemException("synthetic-private-commit")),
+                Arguments.of("TIMEOUT", TransactionTimedOutException("synthetic-private-timeout")),
+                Arguments.of("USAGE", IllegalTransactionStateException("synthetic-private-usage")),
+                Arguments.of("RUNTIME", IllegalStateException("synthetic-private-runtime")),
             )
         }
 

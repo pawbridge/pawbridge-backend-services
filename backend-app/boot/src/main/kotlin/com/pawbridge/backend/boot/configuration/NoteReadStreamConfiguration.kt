@@ -5,7 +5,6 @@ import com.pawbridge.backend.community.internal.note.application.NoteReadMutatio
 import com.pawbridge.backend.community.internal.note.application.RequireActiveNoteStream
 import com.pawbridge.backend.community.internal.note.infrastructure.JdbcNoteReadMutation
 import com.pawbridge.backend.community.internal.note.web.NoteReadMutationController
-import com.pawbridge.backend.community.internal.note.web.NoteReadMutationExceptionHandler
 import com.pawbridge.backend.community.internal.note.web.NoteStreamController
 import com.pawbridge.backend.community.internal.note.web.NoteStreamExceptionHandler
 import com.pawbridge.backend.community.internal.note.web.PrivateNoteStreamRegistry
@@ -55,10 +54,6 @@ class NoteReadStreamConfiguration {
         return NoteReadMutationController(read)
     }
 
-    @Bean
-    fun noteReadMutationExceptionHandler(): NoteReadMutationExceptionHandler {
-        return NoteReadMutationExceptionHandler()
-    }
 
     @Bean
     fun noteStreamController(

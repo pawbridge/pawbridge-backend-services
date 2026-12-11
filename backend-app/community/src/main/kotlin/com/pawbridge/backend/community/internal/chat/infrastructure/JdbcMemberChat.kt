@@ -15,7 +15,6 @@ import com.pawbridge.backend.community.internal.chat.application.MemberChatRejec
 import com.pawbridge.backend.community.internal.note.application.NoteSendStore
 import com.pawbridge.backend.user.api.ContactMember
 import com.pawbridge.backend.user.api.ContactMemberQuery
-import com.pawbridge.backend.user.api.ContactMemberUnavailableException
 import java.nio.charset.StandardCharsets
 import java.security.MessageDigest
 import java.security.NoSuchAlgorithmException
@@ -53,25 +52,25 @@ class JdbcMemberChat(
             val previous = repository.request(sender, request.requestId!!, now)
             if (previous.isPresent) {
                 if (hash != previous.get().hash) {
-                    throw error(HttpStatus.CONFLICT, "전송 키의 내용이 다릅니다.")
+                    throw error(HttpStatus.CONFLICT, "CHAT_SEND_CONFLICT", "전송 키의 내용이 다릅니다.")
                 }
                 if (!previous.get().retained) {
-                    throw error(HttpStatus.GONE, "보관 기간이 지난 전송입니다.")
+                    throw error(HttpStatus.GONE, "CHAT_SEND_EXPIRED", "보관 기간이 지난 전송입니다.")
                 }
                 return@execute previous.get().receipt
             }
             if (contact.blocked(sender, recipientId)) {
-                throw error(HttpStatus.FORBIDDEN, "차단된 상대에게 메시지를 보낼 수 없습니다.")
+                throw error(HttpStatus.FORBIDDEN, "CHAT_BLOCKED", "차단된 상대에게 메시지를 보낼 수 없습니다.")
             }
             if (repository.rate(sender, now.minusSeconds(60)) >= 60 ||
                 repository.rate(sender, now.atZone(SEOUL).toLocalDate().atStartOfDay(SEOUL).toInstant()) >= 1000
             ) {
-                throw error(HttpStatus.TOO_MANY_REQUESTS, "메시지 전송 한도에 도달했습니다. 잠시 후 다시 이용하세요.")
+                throw error(HttpStatus.TOO_MANY_REQUESTS, "CHAT_RATE_LIMITED", "메시지 전송 한도에 도달했습니다. 잠시 후 다시 이용하세요.")
             }
             if (request.contextType != null &&
                 !contact.contextAuthor(request.contextType, request.contextId!!, recipientId)
             ) {
-                throw error(HttpStatus.BAD_REQUEST, "관련 글의 작성자를 확인해 주세요.")
+                throw error(HttpStatus.BAD_REQUEST, "INVALID_REQUEST", "관련 글의 작성자를 확인해 주세요.")
             }
             val room = repository.roomForSend(sender, recipientId)
             val receipt = repository.insert(
@@ -95,7 +94,7 @@ class JdbcMemberChat(
     override fun existingRoom(owner: Long, counterpartId: Long): ExistingRoom {
         active(owner)
         if (counterpartId <= 0 || counterpartId == owner) {
-            throw error(HttpStatus.BAD_REQUEST, "대화 상대를 확인해 주세요.")
+            throw error(HttpStatus.BAD_REQUEST, "INVALID_REQUEST", "대화 상대를 확인해 주세요.")
         }
         // Looking up a peer never creates a room or changes its hidden/read state.
         return ExistingRoom(repository.existingRoom(owner, counterpartId).orElse(null))
@@ -172,7 +171,7 @@ class JdbcMemberChat(
             (after != null && after < 0) ||
             (before != null && after != null)
         ) {
-            throw error(HttpStatus.BAD_REQUEST, "메시지 조회 범위를 확인해 주세요.")
+            throw error(HttpStatus.BAD_REQUEST, "INVALID_REQUEST", "메시지 조회 범위를 확인해 주세요.")
         }
         val membership = membership(owner, room)
         val found = repository.messages(room, before, after, clock.instant())
@@ -194,7 +193,7 @@ class JdbcMemberChat(
             active(owner)
             val member = membership(owner, room)
             if (through < 0 || through > member.latestSequence) {
-                throw error(HttpStatus.BAD_REQUEST, "확인한 메시지 범위를 확인해 주세요.")
+                throw error(HttpStatus.BAD_REQUEST, "INVALID_REQUEST", "확인한 메시지 범위를 확인해 주세요.")
             }
             repository.read(owner, room, through)
             afterCommit(
@@ -220,11 +219,11 @@ class JdbcMemberChat(
 
     override fun active(memberId: Long): ContactMember {
         if (memberId <= 0) {
-            throw error(HttpStatus.UNAUTHORIZED, "로그인이 필요합니다.")
+            throw error(HttpStatus.UNAUTHORIZED, "LOGIN_REQUIRED", "로그인이 필요합니다.")
         }
         val member = lookup(memberId)
         if (!member.active) {
-            throw error(HttpStatus.FORBIDDEN, "이용할 수 없는 회원입니다.")
+            throw error(HttpStatus.FORBIDDEN, "MEMBER_INACTIVE", "이용할 수 없는 회원입니다.")
         }
         return member
     }
@@ -239,15 +238,13 @@ class JdbcMemberChat(
     }
 
     private fun lookup(id: Long): ContactMember {
-        try {
-            return users.get(id)
-        } catch (unavailable: ContactMemberUnavailableException) {
-            throw error(HttpStatus.SERVICE_UNAVAILABLE, "회원 정보를 확인할 수 없습니다.")
-        }
+        // 회원 조회 실패(ContactMemberUnavailableException)는 잡지 않는다. 예상 못 한 오류로 올라가
+        // HTTP는 공통 500, 소켓 전송은 재시도 안내 프레임으로 응답한다.
+        return users.get(id)
     }
 
     private fun membership(owner: Long, room: UUID?): JdbcMemberChatRepository.Membership =
-        repository.membership(owner, room).orElseThrow { error(HttpStatus.NOT_FOUND, "대화를 찾을 수 없습니다.") }
+        repository.membership(owner, room).orElseThrow { error(HttpStatus.NOT_FOUND, "CHAT_ROOM_NOT_FOUND", "대화를 찾을 수 없습니다.") }
 
     override fun expire() {
         if (repository.installed()) {
@@ -278,7 +275,7 @@ class JdbcMemberChat(
                 input.requestId == null ||
                 input.body == null
             ) {
-                throw error(HttpStatus.BAD_REQUEST, "받는 사람과 메시지를 확인해 주세요.")
+                throw error(HttpStatus.BAD_REQUEST, "INVALID_REQUEST", "받는 사람과 메시지를 확인해 주세요.")
             }
             // Java String.strip uses Character.isWhitespace; Kotlin's trim() would also strip NBSP.
             val body = input.body.trim { character -> Character.isWhitespace(character) }
@@ -287,7 +284,7 @@ class JdbcMemberChat(
                 body.indexOf('\u0000') >= 0 ||
                 containsSurrogateCodePoint(body)
             ) {
-                throw error(HttpStatus.BAD_REQUEST, "메시지는 1~2,000자로 입력해 주세요.")
+                throw error(HttpStatus.BAD_REQUEST, "INVALID_REQUEST", "메시지는 1~2,000자로 입력해 주세요.")
             }
             if ((input.contextType == null) != (input.contextId == null) ||
                 (
@@ -295,7 +292,7 @@ class JdbcMemberChat(
                         (!listOf("POST", "REPORT").contains(input.contextType) || input.contextId!! <= 0)
                     )
             ) {
-                throw error(HttpStatus.BAD_REQUEST, "관련 글 정보를 확인해 주세요.")
+                throw error(HttpStatus.BAD_REQUEST, "INVALID_REQUEST", "관련 글 정보를 확인해 주세요.")
             }
             return Send(input.recipientId, input.requestId, body, input.contextType, input.contextId)
         }
@@ -326,7 +323,7 @@ class JdbcMemberChat(
         }
 
         @JvmStatic
-        fun error(status: HttpStatus, reason: String): MemberChatRejectedException =
-            MemberChatRejectedException(status.value(), reason)
+        fun error(status: HttpStatus, errorCode: String, reason: String): MemberChatRejectedException =
+            MemberChatRejectedException(status.value(), errorCode, reason)
     }
 }

@@ -4,7 +4,6 @@ import com.pawbridge.backend.community.internal.note.application.ListNoteBlocks
 import com.pawbridge.backend.community.internal.note.application.NoteBlockListReader
 import com.pawbridge.backend.community.internal.note.infrastructure.JdbcNoteBlockListReader
 import com.pawbridge.backend.community.internal.note.web.NoteBlockListController
-import com.pawbridge.backend.community.internal.note.web.NoteBlockListExceptionHandler
 import com.pawbridge.backend.user.api.ContactMemberQuery
 import com.pawbridge.backend.user.api.ContactMembersQuery
 import com.pawbridge.backend.user.internal.contact.infrastructure.JdbcContactMembersQuery
@@ -46,8 +45,4 @@ class NoteBlockListReadConfiguration {
         return NoteBlockListController(blocks)
     }
 
-    @Bean
-    fun noteBlockListExceptionHandler(): NoteBlockListExceptionHandler {
-        return NoteBlockListExceptionHandler()
-    }
 }

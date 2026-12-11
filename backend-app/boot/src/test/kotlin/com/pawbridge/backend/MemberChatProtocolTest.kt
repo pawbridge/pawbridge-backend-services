@@ -52,7 +52,7 @@ class MemberChatProtocolTest {
         // given
         every { sessionProvider.getObject() } returns sessions
         every { chatProvider.getObject() } returns chat
-        every { sessions.requireCurrent(any()) } throws MemberChatRejectedException(401, "expired")
+        every { sessions.requireCurrent(any()) } throws MemberChatRejectedException(401, "LOGIN_REQUIRED", "expired")
         justRun { sessions.close(any()) }
 
         val destination = if (command == "SEND") "/app/chat/send" else "/user/queue/chat"

@@ -100,7 +100,7 @@ class NoteBlockWriteContractTest : NoteContractBase() {
     }
 
     @Test
-    fun `삭제 권한이 없을 때__해제하면__저장소 503이고 아무 행도 바꾸지 않으며 복구하면 지운다`() {
+    fun `삭제 권한이 없을 때__해제하면__공통 500이고 아무 행도 바꾸지 않으며 복구하면 지운다`() {
         // given
         seedUnblock()
         val caller = token(UNBLOCK_CALLER)
@@ -113,14 +113,14 @@ class NoteBlockWriteContractTest : NoteContractBase() {
         val recovered = call("DELETE", "$BLOCKS/$UNBLOCK_OTHER", caller)
 
         // then
-        assertRejected(failed, 503, STORAGE_UNAVAILABLE)
+        assertUnexpected(failed)
         assertThat(blocksAfterFailure).containsExactly(UNBLOCK_CALLER to UNBLOCK_OTHER, UNBLOCK_OTHER to UNBLOCK_CALLER)
         assertEmptyOk(recovered)
         assertThat(blocks()).containsExactly(UNBLOCK_OTHER to UNBLOCK_CALLER)
     }
 
     @Test
-    fun `멤버 잠금 권한이 없을 때__아직 멤버가 아닌 대상을 해제하면__저장소 503이고 멤버를 만들지 않는다`() {
+    fun `멤버 잠금 권한이 없을 때__아직 멤버가 아닌 대상을 해제하면__공통 500이고 멤버를 만들지 않는다`() {
         // given
         seedUnblock()
         val caller = token(UNBLOCK_CALLER)
@@ -131,12 +131,12 @@ class NoteBlockWriteContractTest : NoteContractBase() {
         }
 
         // then
-        assertRejected(failed, 503, STORAGE_UNAVAILABLE)
+        assertUnexpected(failed)
         assertThat(hasMember(UNBLOCK_MISSING)).isFalse()
     }
 
     @Test
-    fun `회원 별명을 읽을 수 없을 때__해제하면__회원 503이고 아무 행도 바꾸지 않으며 복구하면 지운다`() {
+    fun `회원 별명을 읽을 수 없을 때__해제하면__공통 500이고 아무 행도 바꾸지 않으며 복구하면 지운다`() {
         // given
         seedUnblock()
         val caller = token(UNBLOCK_CALLER)
@@ -148,7 +148,7 @@ class NoteBlockWriteContractTest : NoteContractBase() {
         val recovered = call("DELETE", "$BLOCKS/$UNBLOCK_OTHER", caller)
 
         // then
-        assertRejected(failed, 503, MEMBER_UNAVAILABLE)
+        assertUnexpected(failed)
         assertEmptyOk(recovered)
         assertThat(blocks()).containsExactly(UNBLOCK_OTHER to UNBLOCK_CALLER)
     }
@@ -232,7 +232,7 @@ class NoteBlockWriteContractTest : NoteContractBase() {
         assertThat(item.get("createdAt").asText()).endsWith("Z")
         assertThat(page.json.get("data").get("totalElements").asInt()).isEqualTo(1)
         assertOk(status, mapOf("memberIds" to listOf(BLOCK_OTHER)))
-        assertRejected(recipient, 403, "이 상대에게 쪽지를 보낼 수 없습니다.")
+        assertError(recipient, 403, "NOTE_RECIPIENT_NOT_ALLOWED", "이 상대에게 쪽지를 보낼 수 없습니다.")
         assertOk(statusAfter, mapOf("memberIds" to emptyList<Long>()))
         assertOk(
             recipientAfter,
@@ -263,7 +263,7 @@ class NoteBlockWriteContractTest : NoteContractBase() {
     }
 
     @Test
-    fun `차단 쓰기 권한이 없을 때__차단하면__저장소 503이고 멤버 행도 남기지 않으며 복구하면 차단한다`() {
+    fun `차단 쓰기 권한이 없을 때__차단하면__공통 500이고 멤버 행도 남기지 않으며 복구하면 차단한다`() {
         // given
         seedBlocker()
         val caller = token(BLOCK_CALLER)
@@ -279,7 +279,7 @@ class NoteBlockWriteContractTest : NoteContractBase() {
         val recovered = call("PUT", "$BLOCKS/$BLOCK_OTHER", caller)
 
         // then
-        assertRejected(failed, 503, STORAGE_UNAVAILABLE)
+        assertUnexpected(failed)
         assertThat(afterFailure.first).isEmpty()
         assertThat(afterFailure.second).isEmpty()
         assertEmptyOk(recovered)
@@ -287,7 +287,7 @@ class NoteBlockWriteContractTest : NoteContractBase() {
     }
 
     @Test
-    fun `회원 별명을 읽을 수 없을 때__차단하면__회원 503이고 아무 행도 바꾸지 않으며 복구하면 차단한다`() {
+    fun `회원 별명을 읽을 수 없을 때__차단하면__공통 500이고 아무 행도 바꾸지 않으며 복구하면 차단한다`() {
         // given
         seedBlocker()
         val caller = token(BLOCK_CALLER)
@@ -299,7 +299,7 @@ class NoteBlockWriteContractTest : NoteContractBase() {
         val recovered = call("PUT", "$BLOCKS/$BLOCK_OTHER", caller)
 
         // then
-        assertRejected(failed, 503, MEMBER_UNAVAILABLE)
+        assertUnexpected(failed)
         assertEmptyOk(recovered)
         assertThat(blocks()).containsExactly(BLOCK_CALLER to BLOCK_OTHER)
     }

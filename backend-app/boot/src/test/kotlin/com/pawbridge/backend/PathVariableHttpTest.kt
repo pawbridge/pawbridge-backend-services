@@ -106,8 +106,6 @@ class PathVariableHttpTest {
     }
 
     companion object {
-        private const val NOTE_400 = "{\"message\":\"요청 형식과 로그인 정보를 확인해 주세요.\"}"
-        private const val NO_STORE = "no-store"
         private const val OVERFLOW = "9223372036854775808"
 
         @JvmStatic
@@ -127,11 +125,6 @@ class PathVariableHttpTest {
                     add(Row(method, template.replace("{x}", value), role, 400, body, json = json, multipart = multipart))
                 }
             }
-            fun note(method: String, template: String, values: List<String>, json: String? = null) {
-                values.forEach { value ->
-                    add(Row(method, template.replace("{x}", value), "ROLE_USER", 400, NOTE_400, NO_STORE, json))
-                }
-            }
 
             val longs = listOf("abc", OVERFLOW)
             // community: posts and comments
@@ -146,13 +139,13 @@ class PathVariableHttpTest {
             common("DELETE", "/api/v1/comments/{x}", "commentId", longs, "ROLE_USER")
             common("GET", "/api/v1/comments/posts/read/{x}", "postId", longs, null)
             // community: notes
-            note("PUT", "/api/v1/notes/blocks/{x}", listOf("not-a-long", OVERFLOW, "status"))
-            note("DELETE", "/api/v1/notes/blocks/{x}", listOf("not-a-long", OVERFLOW, "status"))
-            note("DELETE", "/api/v1/notes/{x}", listOf("not-a-uuid", "blocks", "notifications"))
-            note("PUT", "/api/v1/notes/{x}/favorite", listOf("not-a-uuid"), json = "{\"favorite\":true}")
-            note("PUT", "/api/v1/notes/{x}/read", listOf("not-a-uuid"))
-            note("GET", "/api/v1/notes/recipients/{x}", longs)
-            note("GET", "/api/v1/notes/{x}", listOf("not-a-uuid"))
+            common("PUT", "/api/v1/notes/blocks/{x}", "member", listOf("not-a-long", OVERFLOW, "status"), "ROLE_USER")
+            common("DELETE", "/api/v1/notes/blocks/{x}", "member", listOf("not-a-long", OVERFLOW, "status"), "ROLE_USER")
+            common("DELETE", "/api/v1/notes/{x}", "id", listOf("not-a-uuid", "blocks", "notifications"), "ROLE_USER")
+            common("PUT", "/api/v1/notes/{x}/favorite", "id", listOf("not-a-uuid"), "ROLE_USER", json = "{\"favorite\":true}")
+            common("PUT", "/api/v1/notes/{x}/read", "id", listOf("not-a-uuid"), "ROLE_USER")
+            common("GET", "/api/v1/notes/recipients/{x}", "member", longs, "ROLE_USER")
+            common("GET", "/api/v1/notes/{x}", "id", listOf("not-a-uuid"), "ROLE_USER")
             // user
             common("DELETE", "/api/v1/admin/users/{x}", "userId", listOf("not-a-number"), "ROLE_ADMIN")
             common("GET", "/api/v1/admin/users/{x}", "userId", listOf("not-a-number"), "ROLE_ADMIN")

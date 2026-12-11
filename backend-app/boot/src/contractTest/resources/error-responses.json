@@ -112,6 +112,7 @@
     "status" : 404,
     "body" : {
       "code" : 404,
+      "errorCode" : "CHAT_ROOM_NOT_FOUND",
       "message" : "대화를 찾을 수 없습니다.",
       "data" : null
     }
@@ -160,7 +161,10 @@
     "request" : "DELETE /api/v1/notes/blocks/abc",
     "status" : 400,
     "body" : {
-      "message" : "요청 형식과 로그인 정보를 확인해 주세요."
+      "code" : 400,
+      "errorCode" : "BAD_REQUEST",
+      "message" : "요청 값 'member'의 형식이 올바르지 않습니다.",
+      "data" : null
     }
   },
   "DELETE /api/v1/notes/blocks/{member} | 기본" : {
@@ -171,14 +175,20 @@
     "request" : "DELETE /api/v1/notes/abc",
     "status" : 400,
     "body" : {
-      "message" : "요청 형식과 로그인 정보를 확인해 주세요."
+      "code" : 400,
+      "errorCode" : "BAD_REQUEST",
+      "message" : "요청 값 'id'의 형식이 올바르지 않습니다.",
+      "data" : null
     }
   },
   "DELETE /api/v1/notes/{id} | 기본" : {
     "request" : "DELETE /api/v1/notes/00000000-0000-0000-0000-000000000000",
     "status" : 404,
     "body" : {
-      "message" : "쪽지를 찾을 수 없습니다."
+      "code" : 404,
+      "errorCode" : "NOTE_NOT_FOUND",
+      "message" : "쪽지를 찾을 수 없습니다.",
+      "data" : null
     }
   },
   "DELETE /api/v1/option-groups/values/{valueId} | 경로 값 형식 오류" : {
@@ -721,7 +731,8 @@
     "status" : 400,
     "body" : {
       "code" : 400,
-      "message" : "요청 경로의 식별자 형식이 올바르지 않습니다.",
+      "errorCode" : "BAD_REQUEST",
+      "message" : "요청 값 'cursor'의 형식이 올바르지 않습니다.",
       "data" : null
     }
   },
@@ -734,7 +745,8 @@
     "status" : 400,
     "body" : {
       "code" : 400,
-      "message" : "요청 경로의 식별자 형식이 올바르지 않습니다.",
+      "errorCode" : "BAD_REQUEST",
+      "message" : "요청 값 'cursor'의 형식이 올바르지 않습니다.",
       "data" : null
     }
   },
@@ -743,7 +755,8 @@
     "status" : 400,
     "body" : {
       "code" : 400,
-      "message" : "요청 경로의 식별자 형식이 올바르지 않습니다.",
+      "errorCode" : "BAD_REQUEST",
+      "message" : "요청 값 'member'의 형식이 올바르지 않습니다.",
       "data" : null
     }
   },
@@ -765,6 +778,7 @@
     "status" : 404,
     "body" : {
       "code" : 404,
+      "errorCode" : "CHAT_ROOM_NOT_FOUND",
       "message" : "대화를 찾을 수 없습니다.",
       "data" : null
     }
@@ -783,6 +797,7 @@
     "status" : 404,
     "body" : {
       "code" : 404,
+      "errorCode" : "CHAT_ROOM_NOT_FOUND",
       "message" : "대화를 찾을 수 없습니다.",
       "data" : null
     }
@@ -792,7 +807,8 @@
     "status" : 400,
     "body" : {
       "code" : 400,
-      "message" : "요청 경로의 식별자 형식이 올바르지 않습니다.",
+      "errorCode" : "BAD_REQUEST",
+      "message" : "요청 값 'before'의 형식이 올바르지 않습니다.",
       "data" : null
     }
   },
@@ -836,7 +852,10 @@
     "request" : "GET /api/v1/notes?favorites=abc&page=abc",
     "status" : 400,
     "body" : {
-      "message" : "요청 형식과 로그인 정보를 확인해 주세요."
+      "code" : 400,
+      "errorCode" : "BAD_REQUEST",
+      "message" : "요청 값 'favorites'의 형식이 올바르지 않습니다.",
+      "data" : null
     }
   },
   "GET /api/v1/notes/blocks | 기본" : {
@@ -847,7 +866,10 @@
     "request" : "GET /api/v1/notes/blocks?page=abc",
     "status" : 400,
     "body" : {
-      "message" : "요청 형식과 로그인 정보를 확인해 주세요."
+      "code" : 400,
+      "errorCode" : "BAD_REQUEST",
+      "message" : "요청 값 'page'의 형식이 올바르지 않습니다.",
+      "data" : null
     }
   },
   "GET /api/v1/notes/blocks/status | 기본" : {
@@ -855,6 +877,7 @@
     "status" : 400,
     "body" : {
       "code" : 400,
+      "errorCode" : "BAD_REQUEST",
       "message" : "필수 요청 파라미터 'memberIds'(이)가 누락되었습니다.",
       "data" : null
     }
@@ -863,7 +886,10 @@
     "request" : "GET /api/v1/notes/blocks/status?memberIds=abc",
     "status" : 400,
     "body" : {
-      "message" : "요청 형식과 로그인 정보를 확인해 주세요."
+      "code" : 400,
+      "errorCode" : "BAD_REQUEST",
+      "message" : "요청 값 'memberIds'의 형식이 올바르지 않습니다.",
+      "data" : null
     }
   },
   "GET /api/v1/notes/notifications | 기본" : {
@@ -874,35 +900,50 @@
     "request" : "GET /api/v1/notes/notifications?cursor=abc",
     "status" : 400,
     "body" : {
-      "message" : "요청 형식과 로그인 정보를 확인해 주세요."
+      "code" : 400,
+      "errorCode" : "BAD_REQUEST",
+      "message" : "요청 값 'cursor'의 형식이 올바르지 않습니다.",
+      "data" : null
     }
   },
   "GET /api/v1/notes/recipients/{member} | 경로 값 형식 오류" : {
     "request" : "GET /api/v1/notes/recipients/abc",
     "status" : 400,
     "body" : {
-      "message" : "요청 형식과 로그인 정보를 확인해 주세요."
+      "code" : 400,
+      "errorCode" : "BAD_REQUEST",
+      "message" : "요청 값 'member'의 형식이 올바르지 않습니다.",
+      "data" : null
     }
   },
   "GET /api/v1/notes/recipients/{member} | 기본" : {
     "request" : "GET /api/v1/notes/recipients/999999999",
     "status" : 403,
     "body" : {
-      "message" : "이용할 수 없는 회원입니다."
+      "code" : 403,
+      "errorCode" : "MEMBER_INACTIVE",
+      "message" : "이용할 수 없는 회원입니다.",
+      "data" : null
     }
   },
   "GET /api/v1/notes/{id} | 경로 값 형식 오류" : {
     "request" : "GET /api/v1/notes/abc",
     "status" : 400,
     "body" : {
-      "message" : "요청 형식과 로그인 정보를 확인해 주세요."
+      "code" : 400,
+      "errorCode" : "BAD_REQUEST",
+      "message" : "요청 값 'id'의 형식이 올바르지 않습니다.",
+      "data" : null
     }
   },
   "GET /api/v1/notes/{id} | 기본" : {
     "request" : "GET /api/v1/notes/00000000-0000-0000-0000-000000000000",
     "status" : 404,
     "body" : {
-      "message" : "쪽지를 찾을 수 없습니다."
+      "code" : 404,
+      "errorCode" : "NOTE_NOT_FOUND",
+      "message" : "쪽지를 찾을 수 없습니다.",
+      "data" : null
     }
   },
   "GET /api/v1/option-groups | 기본" : {
@@ -1735,14 +1776,20 @@
     "request" : "POST /api/v1/notes",
     "status" : 400,
     "body" : {
-      "message" : "요청 형식과 로그인 정보를 확인해 주세요."
+      "code" : 400,
+      "errorCode" : "BAD_REQUEST",
+      "message" : "요청 본문 형식이 올바르지 않습니다.",
+      "data" : null
     }
   },
   "POST /api/v1/notes | 본문 깨짐" : {
     "request" : "POST /api/v1/notes body={",
     "status" : 400,
     "body" : {
-      "message" : "요청 형식과 로그인 정보를 확인해 주세요."
+      "code" : 400,
+      "errorCode" : "BAD_REQUEST",
+      "message" : "요청 본문 형식이 올바르지 않습니다.",
+      "data" : null
     }
   },
   "POST /api/v1/option-groups | 기본" : {
@@ -2183,6 +2230,7 @@
     "status" : 400,
     "body" : {
       "code" : 400,
+      "errorCode" : "BAD_REQUEST",
       "message" : "요청 본문 형식이 올바르지 않습니다.",
       "data" : null
     }
@@ -2192,6 +2240,7 @@
     "status" : 400,
     "body" : {
       "code" : 400,
+      "errorCode" : "BAD_REQUEST",
       "message" : "요청 본문 형식이 올바르지 않습니다.",
       "data" : null
     }
@@ -2230,49 +2279,70 @@
     "request" : "PUT /api/v1/notes/blocks/abc",
     "status" : 400,
     "body" : {
-      "message" : "요청 형식과 로그인 정보를 확인해 주세요."
+      "code" : 400,
+      "errorCode" : "BAD_REQUEST",
+      "message" : "요청 값 'member'의 형식이 올바르지 않습니다.",
+      "data" : null
     }
   },
   "PUT /api/v1/notes/blocks/{member} | 기본" : {
     "request" : "PUT /api/v1/notes/blocks/999999999",
     "status" : 403,
     "body" : {
-      "message" : "이용할 수 없는 회원입니다."
+      "code" : 403,
+      "errorCode" : "MEMBER_INACTIVE",
+      "message" : "이용할 수 없는 회원입니다.",
+      "data" : null
     }
   },
   "PUT /api/v1/notes/{id}/favorite | 경로 값 형식 오류" : {
     "request" : "PUT /api/v1/notes/abc/favorite",
     "status" : 400,
     "body" : {
-      "message" : "요청 형식과 로그인 정보를 확인해 주세요."
+      "code" : 400,
+      "errorCode" : "BAD_REQUEST",
+      "message" : "요청 값 'id'의 형식이 올바르지 않습니다.",
+      "data" : null
     }
   },
   "PUT /api/v1/notes/{id}/favorite | 기본" : {
     "request" : "PUT /api/v1/notes/00000000-0000-0000-0000-000000000000/favorite",
     "status" : 400,
     "body" : {
-      "message" : "요청 형식과 로그인 정보를 확인해 주세요."
+      "code" : 400,
+      "errorCode" : "BAD_REQUEST",
+      "message" : "요청 본문 형식이 올바르지 않습니다.",
+      "data" : null
     }
   },
   "PUT /api/v1/notes/{id}/favorite | 본문 깨짐" : {
     "request" : "PUT /api/v1/notes/00000000-0000-0000-0000-000000000000/favorite body={",
     "status" : 400,
     "body" : {
-      "message" : "요청 형식과 로그인 정보를 확인해 주세요."
+      "code" : 400,
+      "errorCode" : "BAD_REQUEST",
+      "message" : "요청 본문 형식이 올바르지 않습니다.",
+      "data" : null
     }
   },
   "PUT /api/v1/notes/{id}/read | 경로 값 형식 오류" : {
     "request" : "PUT /api/v1/notes/abc/read",
     "status" : 400,
     "body" : {
-      "message" : "요청 형식과 로그인 정보를 확인해 주세요."
+      "code" : 400,
+      "errorCode" : "BAD_REQUEST",
+      "message" : "요청 값 'id'의 형식이 올바르지 않습니다.",
+      "data" : null
     }
   },
   "PUT /api/v1/notes/{id}/read | 기본" : {
     "request" : "PUT /api/v1/notes/00000000-0000-0000-0000-000000000000/read",
     "status" : 404,
     "body" : {
-      "message" : "쪽지를 찾을 수 없습니다."
+      "code" : 404,
+      "errorCode" : "NOTE_NOT_FOUND",
+      "message" : "쪽지를 찾을 수 없습니다.",
+      "data" : null
     }
   },
   "PUT /api/v1/option-groups/values/{valueId} | 경로 값 형식 오류" : {

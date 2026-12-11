@@ -7,7 +7,6 @@ import com.pawbridge.backend.community.internal.chat.application.MemberChatStrea
 import com.pawbridge.backend.community.internal.chat.infrastructure.MemberChatSignals
 import com.pawbridge.backend.community.internal.chat.infrastructure.MemberChatTickets
 import com.pawbridge.backend.community.internal.chat.web.MemberChatController
-import com.pawbridge.backend.community.internal.chat.web.MemberChatExceptionHandler
 import com.pawbridge.backend.community.internal.chat.web.MemberChatSessions
 import com.pawbridge.backend.community.internal.chat.web.MemberChatSocketController
 import com.pawbridge.backend.community.internal.note.web.PrivateNoteStreamRegistry
@@ -122,8 +121,4 @@ class MemberChatTransportConfiguration {
         return MemberChatSocketController(chat, messaging, clock)
     }
 
-    @Bean
-    fun memberChatExceptionHandler(): MemberChatExceptionHandler {
-        return MemberChatExceptionHandler()
-    }
 }
