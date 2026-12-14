@@ -86,7 +86,7 @@ class PostgresqlPetTravel internal constructor(
         }
         return PetTravelResponse.Places(
             areaCode,
-            data.map { row -> place(row.common) },
+            data.map { row -> place(row.common, row.pet) },
             true,
             region.completedAt,
             availability,
@@ -137,7 +137,7 @@ class PostgresqlPetTravel internal constructor(
             }
             .filter { image -> image.originalUrl != null }
         return PetTravelResponse.Detail(
-            place(row),
+            place(row, conditions),
             value(row, "overview"),
             PetTravelResponse.Conditions(
                 value(conditions, "acmpyTypeCd"),
@@ -160,8 +160,32 @@ class PostgresqlPetTravel internal constructor(
         )
     }
 
-    private fun place(row: Map<String, String>): PetTravelResponse.Place {
-        return PetTravelResponse.Place(required(row, "contentid"), required(row, "title"), value(row, "addr1"), imageUrl(row))
+    private fun place(row: Map<String, String>, pet: Map<String, String>): PetTravelResponse.Place {
+        return PetTravelResponse.Place(
+            required(row, "contentid"),
+            required(row, "title"),
+            value(row, "addr1"),
+            imageUrl(row),
+            companionArea(value(pet, "acmpyTypeCd")),
+            breedRule(value(pet, "acmpyPsblCpam")),
+        )
+    }
+
+    // The provider writes free text such as "전구역 동반가능" or "일부구역 동반가능"; spacing varies.
+    // Anything else stays unknown so the card asks visitors to check the conditions.
+    private fun companionArea(areas: String?): String? {
+        val compact = areas?.filterNot { Character.isWhitespace(it) } ?: return null
+        return when {
+            compact.startsWith("전구역") -> "ALL"
+            compact.startsWith("일부구역") -> "PARTIAL"
+            else -> null
+        }
+    }
+
+    // Only the exact "전 견종 동반 가능" sentence (spacing aside) means every breed; any other text is a condition.
+    private fun breedRule(allowedAnimals: String?): String? {
+        val compact = allowedAnimals?.filterNot { Character.isWhitespace(it) } ?: return null
+        return if (compact == "전견종동반가능") "ALL_BREEDS" else "CONDITIONAL"
     }
 
     // Java String.isBlank(): empty or only Character.isWhitespace characters (Kotlin isBlank also accepts NBSP).
