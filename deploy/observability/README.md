@@ -49,6 +49,7 @@ Mac mini 운영 호스트에서 `pawbridge-prod-*` 앱 스택과 **별도 compos
    printf '%s' 'https://hooks.slack.com/services/...' > ~/.pawbridge-obs/secrets/slack-webhook
    chmod 644 ~/.pawbridge-obs/secrets/*   # 컨테이너 비루트(prometheus=nobody, grafana=472)가 읽어야 한다. 디렉터리 700 이 보호한다.
    ```
+   Phoenix 를 쓰려면 `phoenix.env` 도 같은 폴더에 둔다 (9절). 이 파일이 없으면 `up` 이 실패한다.
    시크릿 경로가 `~/Documents` 아래이면 macOS 권한(TCC) 때문에 Docker Desktop 이 바인드 마운트를 못 읽을 수 있다 — 그 경우 Docker 에 폴더 접근을 허용하거나 경로를 옮긴다. 파일 권한 때문에 컨테이너에서 permission denied 가 나면 6절 문제 해결 참고.
 5. `cp .env.example .env && chmod 600 .env` 후 `OBS_SECRETS`(절대 경로), `DOCKER_SOCK` 수정.
    - Docker Desktop 소켓: `ls -l /var/run/docker.sock ~/.docker/run/docker.sock` 로 확인. 기본 `/var/run/docker.sock` 이 없으면 `~/.docker/run/docker.sock` 의 **절대 경로**를 쓴다.
@@ -149,3 +150,67 @@ Prometheus/Loki/Alloy 는 호스트로 포트를 열지 않았으므로 컨테�
 - Prometheus 가 죽거나 Grafana 가 죽으면 알림도 못 간다 (감시자 감시 없음).
 - 호스트(맥미니) 디스크/CPU/메모리, Docker VM 상태는 보지 않는다.
 - Loki 의 로그 기반 알림(ruler)은 쓰지 않았다. ERROR 알림은 `logback_events_total` 로 대체했다.
+
+## 9. Phoenix (챗봇 추적 기록)
+
+챗봇(`pawbridge-prod-python-api`)이 질문 하나를 처리한 과정을 기록으로 받아 보여 준다. 화면과 수집이 같은 포트(6006)다.
+
+```
+챗봇 ──OTLP/HTTP (pawbridge-obs-phoenix:6006/v1/traces, 키 필요)──▶ Phoenix ──▶ 운영 PostgreSQL 의 phoenix 데이터베이스
+                                                                      ▲
+                                                  이 Mac 의 브라우저 http://127.0.0.1:6006 (로그인 필요)
+```
+
+- 기록 하나 = 질문 하나. `chatbot.request` 아래에 처음 해설 찾기(`find_health_evidence`), 에이전트 루프(`LangGraph`: 모델 호출, 도구), 답 검사(`check_answer`), 고정 흐름으로 넘어갔으면 그 모델 호출(`anthropic.generate_answer` 등)이 달린다. 보내는 쪽 코드는 `python/app/chatbot/tracing.py` 다.
+- **기록에는 질문, 답, 프롬프트(공고·보호소 정보, 최근 대화) 내용이 들어간다.** Phoenix 는 스스로 밖으로 나가는 요청을 모두 끈 채로 돈다(`PHOENIX_ALLOW_EXTERNAL_RESOURCES=false`). 판을 올릴 때 새 외부 통신 기능이 생겼는지 릴리스 노트에서 확인한다.
+- 로그인을 켰다(`PHOENIX_ENABLE_AUTH=true`). 켜면 화면뿐 아니라 수집도 키를 요구한다. Phoenix 가 monolith, cloudflared 와 같은 망에 있어서, 그 컨테이너들이 기록을 읽거나 지우지 못하게 하려는 것이다.
+- 저장은 운영 PostgreSQL 서버의 `phoenix` 데이터베이스다. 전용 계정 `phoenix` 는 `pg_hba.conf` 의 `host phoenix phoenix all scram-sha-256` 줄로 그 데이터베이스에만 붙는다(서비스 자료가 있는 `pawbridge` 에는 붙지 못한다. 2026-12-15 운영과 같은 이미지의 일회용 DB 에서 확인).
+- 챗봇의 로그 줄(`Chatbot agent: … trace=<번호>`, `Health RAG answer: trace=<번호> …`)에 같은 기록 번호가 남는다. Loki 에서 본 줄의 번호를 Phoenix 검색창에 넣으면 그 질문의 기록이 나온다.
+- Phoenix 가 죽거나 키가 틀려도 챗봇 답은 그대로 나간다. 이때 챗봇 로그에 `Failed to export spans batch` 경고가 남고 그동안의 기록은 버려진다(알림은 걸려 있지 않다).
+
+### 처음 띄울 때 (한 번)
+
+1. 비밀값 파일을 만든다. 값은 저장소에 두지 않는다.
+
+   ```bash
+   umask 077
+   {
+     printf 'PHOENIX_SECRET=%s\n' "$(openssl rand -hex 32)"
+     printf 'PHOENIX_DEFAULT_ADMIN_INITIAL_PASSWORD=%s\n' "$(openssl rand -hex 16)"
+     printf 'PHOENIX_POSTGRES_PASSWORD=%s\n' "$(openssl rand -hex 24)"
+   } > ~/.pawbridge-obs/secrets/phoenix.env
+   ```
+
+2. 운영 DB 에 관리자(`postgres`)로 들어가 계정과 데이터베이스를 만든다. 비밀번호는 `phoenix.env` 의 `PHOENIX_POSTGRES_PASSWORD` 값을 `\password` 물음에 붙여 넣는다(명령줄에 적지 않는다).
+
+   ```sql
+   CREATE ROLE phoenix LOGIN CONNECTION LIMIT 20;
+   \password phoenix
+   CREATE DATABASE phoenix OWNER phoenix;
+   REVOKE CONNECT ON DATABASE phoenix FROM PUBLIC;
+   ```
+
+   `CONNECTION LIMIT 20` 은 Phoenix 가 운영 DB 의 연결(상한 80)을 다 가져가지 못하게 하는 상한이다. 로컬 확인에서 Phoenix 는 평소 5개를 썼다.
+3. 새 `deploy/config/pg_hba.conf`(phoenix 줄 포함)를 운영 설정 폴더에 반영하고 `SELECT pg_reload_conf();` 로 다시 읽힌다(재시작 불필요).
+4. Phoenix 를 띄운다: `docker compose -p pawbridge-obs --env-file .env up -d phoenix`. 첫 기동에서 Phoenix 가 자기 테이블을 만든다(로컬 확인에서 healthy 까지 약 7초, 메모리 약 450MiB, DB 약 14MB).
+5. `http://127.0.0.1:6006` 에 `admin@localhost` 와 `PHOENIX_DEFAULT_ADMIN_INITIAL_PASSWORD` 값으로 로그인한다. 처음에 비밀번호를 바꾸라고 할 수 있다.
+6. **보관 일수를 확인한다.** Settings > Data Retention 의 Default 정책이 358일인지 본다. `PHOENIX_DEFAULT_RETENTION_POLICY_DAYS` 는 정책을 처음 만들 때만 읽히므로, 이후에 바꿀 때는 이 화면에서 바꾼다. 정리는 주 1회(일요일 0시 UTC)라 기록은 최장 365일 남는다.
+7. Settings > API Keys 에서 시스템 키를 하나 만들어 챗봇의 비공개 환경 파일(`PYTHON_API_ENV_FILE`)에 `CHATBOT_TRACE_API_KEY=<키>` 로 넣고 python-ai-service 만 다시 만든다. 챗봇 기동 로그에 `Chatbot tracing: enabled endpoint=pawbridge-obs-phoenix:6006/v1/traces` 가 나오면 켜진 것이다.
+
+### 끄기와 걷어내기
+
+- 추적만 끄기: 운영 compose 의 `CHATBOT_TRACE_ENDPOINT` 를 빈 값으로 두고 python-ai-service 만 다시 만든다. 챗봇은 계측 라이브러리를 불러오지도 않는다.
+- Phoenix 걷어내기: `docker compose -p pawbridge-obs rm -sf phoenix`, 운영 DB 에서 `DROP DATABASE phoenix; DROP ROLE phoenix;`, `pg_hba.conf` 의 phoenix 줄 삭제 후 다시 읽히기.
+
+### 기록 삭제 요청이 오면
+
+대화 번호를 기록에 넣지 않으므로 시각과 질문 글자로 찾는다. 앞 질문과 답이 뒤 질문의 프롬프트(최근 대화)에 다시 들어가 있으므로, **그 대화의 이후 기록까지** 함께 지운다.
+
+### 알아 둘 것
+
+- **백업 대상이 아니다.** R2 백업은 `pawbridge` 데이터베이스만 내보낸다. 운영 DB 를 복원하면 `phoenix` 계정은 돌아오지만(계정은 서버 전체를 내보낸다) `phoenix` 데이터베이스는 없으므로 위 2번의 `CREATE DATABASE` 를 다시 한다. 기록은 비어서 시작한다.
+- **복원 연습(`deploy/backup/drill.py`)에 `phoenix` 비밀번호 파일이 필요해진다.** 백업은 서버의 로그인 계정을 모두 적어 두고, 복원 연습은 그 계정마다 비밀번호 파일을 요구한다(`deploy/backup/README.md`).
+- 마감 시각에 끊긴 모델 호출은 그 호출의 LLM 기록이 남지 않는다(계측기가 닫지 못한다). 그 위의 `model`, `LangGraph`, `chatbot.request` 는 남아서 어디서 얼마나 걸려 멈췄는지는 보인다.
+- 여러 질문이 한 대화로 묶여 보이지 않는다(백엔드가 챗봇에 대화 번호를 넘기지 않는다).
+- 자료가 불어나는지 본다: `SELECT pg_size_pretty(pg_database_size('phoenix'));`. 보관 정책으로 지워도 공간이 회수되지 않았다는 사례가 Phoenix 커뮤니티에 있다.
+- 로컬 확인(2026-12-15)은 가짜 모델로 했다. 운영 검증은 실제 질문 하나를 보낸 뒤 화면에서 기록을 확인하는 것으로 한다.

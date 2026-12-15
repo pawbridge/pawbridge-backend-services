@@ -45,6 +45,8 @@
    ```
 
 - `--app-password-directory`에는 백업에 기록된 로그인 역할마다 역할 이름과 같은 비밀번호 파일을 둔다
+  Phoenix를 운영 DB에 붙인 뒤의 백업에는 `phoenix` 역할도 기록되므로 `phoenix` 파일도 둔다
+  (값은 관측 비밀 폴더 `phoenix.env`의 `PHOENIX_POSTGRES_PASSWORD`. `deploy/observability/README.md` 9절).
   하나라도 없으면 복원 전에 거부한다. 복원 뒤에는 각 역할로 로그인해 원본에서 읽을 수 있던 테이블을 다시 조회한다.
 - 복원 폴더나 보고서가 이미 있으면 거부한다. 실패하면 새 대상으로 다시 시도한다.
 - 복원은 운영으로 자동 전환하지 않는다. 최종 판단은 `drill.py` 보고서로 한다.
