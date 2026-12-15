@@ -33,7 +33,7 @@ class ModuleAnimalShelterReadsTest {
         justRun { manager.commit(any()) }
         every { source.findByCareRegNo(any()) } returns ShelterReads.Details(
             9L, "등록 번호", "보호소", null, null,
-            null, null, null, null, null, null, null, null, null,
+            null, null, null, null, null, null, null, null, null, null,
         )
 
         // when
@@ -114,7 +114,7 @@ class ModuleAnimalShelterReadsTest {
         justRun { connection.close() }
         every { source.findByCareRegNo(any()) } returns ShelterReads.Details(
             9L, "r", "보호소", null, null,
-            null, null, null, null, null, null, null, null, null,
+            null, null, null, null, null, null, null, null, null, null,
         )
 
         // when
