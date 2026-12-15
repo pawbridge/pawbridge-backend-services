@@ -144,7 +144,7 @@ class StoreOrderJpaContractTest : JpaContractBase() {
             .isEqualTo(Triple("구매 당시 이름", "OLD-CODE", 900L))
         assertThat(paid.content.map { it.orderId }).isEqualTo(listOf(7_200_003L, 7_200_001L))
         assertThat(orders.list(OTHER, null, page()).content.map { it.orderId }).isEqualTo(listOf(7_200_004L))
-        assertThatThrownBy { orders.list(ME, "NOT_A_STATUS", page()) }.isInstanceOf(StoreInvalidRequestException::class.java)
+        assertThatThrownBy { orders.list(ME, "NOT_A_STATUS", page()) }.isInstanceOf(IllegalArgumentException::class.java)
         assertThatThrownBy { orders.list(ME, null, Request(0, 10, listOf(Order("password", true, false)))) }
             .isInstanceOf(StoreInvalidRequestException::class.java)
     }

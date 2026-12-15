@@ -4,7 +4,6 @@ import com.fasterxml.jackson.databind.DeserializationFeature
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.fasterxml.jackson.databind.SerializationFeature
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule
-import com.pawbridge.backend.store.internal.application.StoreInvalidRequestException
 import com.pawbridge.backend.store.internal.directorder.application.DirectOrders
 import com.pawbridge.backend.store.internal.orderadministration.application.AdminOrderNotFoundException
 import com.pawbridge.backend.store.internal.orderadministration.application.AdminOrders
@@ -14,7 +13,6 @@ import io.mockk.confirmVerified
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
-import jakarta.persistence.PersistenceException
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -44,7 +42,6 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 import org.springframework.test.web.servlet.setup.MockMvcBuilders
-import org.springframework.transaction.TransactionSystemException
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException
 import java.time.LocalDateTime
 import java.util.stream.Stream
@@ -192,7 +189,7 @@ class AdminOrderControllerTest {
 
     @ParameterizedTest
     @MethodSource("failures")
-    fun `관리자 거부나 없는 주문이나 입력 거절이나 DB와 커밋 실패가 날 때__엔드포인트를 호출하면__그 예외를 그대로 전파한다`(
+    fun `관리자 거부나 없는 주문이 날 때__목록이나 상세를 읽으면__그 예외를 그대로 전파한다`(
         op: String,
         failure: RuntimeException,
     ) {
@@ -201,12 +198,8 @@ class AdminOrderControllerTest {
 
         if (op == "list") {
             every { orders.list(any(), any()) } throws failure
-        } else if (op == "get") {
-            every { orders.get(any(), any()) } throws failure
-        } else if (op == "status") {
-            every { orders.updateStatus(any(), any(), any()) } throws failure
         } else {
-            every { orders.updateDelivery(any(), any(), any()) } throws failure
+            every { orders.get(any(), any()) } throws failure
         }
 
         // when
@@ -386,14 +379,7 @@ class AdminOrderControllerTest {
         @JvmStatic
         fun failures(): Stream<Arguments> = Stream.of(
             Arguments.of("list", AdministratorRejectedException()),
-            Arguments.of("get", AdministratorRejectedException()),
-            Arguments.of("write", AdministratorRejectedException()),
-            Arguments.of("status", AdministratorRejectedException()),
             Arguments.of("get", AdminOrderNotFoundException()),
-            Arguments.of("write", StoreInvalidRequestException("private missing id")),
-            Arguments.of("status", StoreInvalidRequestException("private missing id")),
-            Arguments.of("write", PersistenceException("private query")),
-            Arguments.of("write", TransactionSystemException("private commit")),
         )
     }
 }

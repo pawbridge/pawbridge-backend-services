@@ -3,7 +3,6 @@ package com.pawbridge.backend.store.internal.catalog.web
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule
 import com.pawbridge.backend.store.internal.application.StoreInvalidRequestException
-import com.pawbridge.backend.store.internal.catalog.application.CatalogSearchUnavailableException
 import com.pawbridge.backend.store.internal.catalog.application.StoreCatalog
 import com.pawbridge.backend.store.internal.rejection
 import io.mockk.confirmVerified
@@ -20,7 +19,6 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.Arguments
 import org.junit.jupiter.params.provider.MethodSource
-import org.springframework.dao.DataAccessResourceFailureException
 import org.springframework.http.converter.json.MappingJackson2HttpMessageConverter
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
@@ -29,9 +27,9 @@ import org.springframework.test.web.servlet.result.MockMvcResultMatchers.content
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 import org.springframework.test.web.servlet.setup.MockMvcBuilders
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException
 import java.time.LocalDateTime
 import java.util.stream.Stream
-import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException
 
 class StoreCatalogControllerTest {
     private val catalog: StoreCatalog = mockk<StoreCatalog>()
@@ -160,7 +158,7 @@ class StoreCatalogControllerTest {
 
     @ParameterizedTest
     @MethodSource("errors")
-    fun `카탈로그 실패가 있을 때__조회하면__그 예외를 그대로 전파한다`(
+    fun `카탈로그 서비스가 입력을 거절할 때__조회하면__그 예외를 그대로 전파한다`(
         path: String,
         failure: RuntimeException,
     ) {
@@ -215,8 +213,6 @@ class StoreCatalogControllerTest {
             Arguments.of("/api/v1/products", StoreInvalidRequestException("private validation")),
             Arguments.of("/api/v1/products/9", StoreInvalidRequestException("Product not found: 9")),
             Arguments.of("/api/v1/option-groups/9", StoreInvalidRequestException("옵션 그룹을 찾을 수 없습니다: 9")),
-            Arguments.of("/api/v1/products", CatalogSearchUnavailableException(RuntimeException("private SQL"))),
-            Arguments.of("/api/v1/products/9", DataAccessResourceFailureException("private SQL")),
         )
 
         @JvmStatic

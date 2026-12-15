@@ -132,6 +132,8 @@ class PathVariableHttpTest {
             common("GET", "/api/v1/favorites/{x}/check", "animalId", listOf("abc", "1.5", OVERFLOW, "-9223372036854775809"), "ROLE_USER")
             // store: 모의 결제(상점의 나머지 경로는 계약 시험 기록이 실제 앱으로 본다)
             common("POST", "/api/v1/orders/{x}/payment", "orderId", longs, "ROLE_USER")
+            // 공백 경로 값은 null로 변환된 뒤 필수 값 누락이 되지만, 형식 오류와 같은 문구를 준다.
+            common("POST", "/api/v1/orders/{x}/payment", "orderId", listOf(" "), "ROLE_USER")
         }
     }
 }

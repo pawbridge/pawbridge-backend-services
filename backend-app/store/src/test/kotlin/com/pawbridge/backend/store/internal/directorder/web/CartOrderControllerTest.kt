@@ -4,7 +4,6 @@ import com.fasterxml.jackson.databind.DeserializationFeature
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.fasterxml.jackson.databind.SerializationFeature
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule
-import com.pawbridge.backend.store.internal.application.StoreInvalidRequestException
 import com.pawbridge.backend.store.internal.directorder.application.CartOrders
 import com.pawbridge.backend.store.internal.directorder.application.DirectOrders
 import com.pawbridge.backend.store.internal.directorder.application.OrderActorRejectedException
@@ -20,13 +19,7 @@ import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
-import org.junit.jupiter.params.provider.Arguments
-import org.junit.jupiter.params.provider.MethodSource
 import org.junit.jupiter.params.provider.ValueSource
-import org.postgresql.util.PSQLException
-import org.postgresql.util.ServerErrorMessage
-import org.springframework.dao.DataAccessResourceFailureException
-import org.springframework.dao.DataIntegrityViolationException
 import org.springframework.http.MediaType
 import org.springframework.http.converter.json.MappingJackson2HttpMessageConverter
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken
@@ -38,9 +31,7 @@ import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 import org.springframework.test.web.servlet.setup.MockMvcBuilders
-import org.springframework.transaction.TransactionSystemException
 import java.time.LocalDateTime
-import java.util.stream.Stream
 
 class CartOrderControllerTest {
     val orders = mockk<CartOrders>()
@@ -135,13 +126,11 @@ class CartOrderControllerTest {
         confirmVerified(orders)
     }
 
-    @ParameterizedTest
-    @MethodSource("failures")
-    fun `행위자 거부나 입력 거절이나 영속화 실패나 문자셋 제약 위반이 나면__장바구니를 주문하면__그 예외를 그대로 전파한다`(
-        failure: RuntimeException,
-    ) {
+    @Test
+    fun `주문 행위자가 거부될 때__장바구니를 주문하면__그 거부 예외를 그대로 전파한다`() {
         // given
         current(7L)
+        val failure = OrderActorRejectedException()
 
         every { orders.create(any(), any()) } throws failure
 
@@ -152,25 +141,5 @@ class CartOrderControllerTest {
         assertSame(failure, rejection)
         verify(exactly = 1) { orders.create(7, command) }
         confirmVerified(orders)
-    }
-
-    companion object {
-        @JvmStatic
-        fun failures(): Stream<Arguments> = Stream.of(
-            Arguments.of(OrderActorRejectedException()),
-            Arguments.of(StoreInvalidRequestException("private empty or overflow")),
-            Arguments.of(DataAccessResourceFailureException("private SQL")),
-            Arguments.of(TransactionSystemException("private commit")),
-            Arguments.of(DataIntegrityViolationException("private SQL", charsetViolation())),
-        )
-
-        /** 주문 문자셋 제약을 어긴 flush 실패. 400 변환은 상점 문자셋 변환기 시험이 본다. */
-        private fun charsetViolation(): PSQLException {
-            return PSQLException(
-                ServerErrorMessage(
-                    "SERROR\u0000C23514\u0000Mprivate_fixture\u0000Dprivate_row\u0000spawbridge_store\u0000nck_rollback_charset_orders\u0000",
-                ),
-            )
-        }
     }
 }

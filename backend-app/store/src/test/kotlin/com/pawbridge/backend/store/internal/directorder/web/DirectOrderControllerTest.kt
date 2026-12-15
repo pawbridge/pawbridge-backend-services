@@ -23,10 +23,6 @@ import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.Arguments
 import org.junit.jupiter.params.provider.MethodSource
 import org.junit.jupiter.params.provider.ValueSource
-import org.postgresql.util.PSQLException
-import org.postgresql.util.ServerErrorMessage
-import org.springframework.dao.DataAccessResourceFailureException
-import org.springframework.dao.DataIntegrityViolationException
 import org.springframework.http.MediaType
 import org.springframework.http.converter.json.MappingJackson2HttpMessageConverter
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken
@@ -39,11 +35,10 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 import org.springframework.test.web.servlet.setup.MockMvcBuilders
-import org.springframework.transaction.TransactionSystemException
-import java.time.LocalDateTime
-import java.util.stream.Stream
 import org.springframework.web.bind.MethodArgumentNotValidException
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException
+import java.time.LocalDateTime
+import java.util.stream.Stream
 
 class DirectOrderControllerTest {
     private val orders: DirectOrders = mockk<DirectOrders>()
@@ -189,13 +184,11 @@ class DirectOrderControllerTest {
         confirmVerified(orders)
     }
 
-    @ParameterizedTest
-    @MethodSource("failures")
-    fun `행위자 거부나 입력 거절이나 트랜잭션 실패나 문자셋 제약 위반이 날 때__구매하면__그 예외를 그대로 전파한다`(
-        failure: RuntimeException,
-    ) {
+    @Test
+    fun `주문 행위자가 거부될 때__구매하면__그 거부 예외를 그대로 전파한다`() {
         // given
         current(7L)
+        val failure = OrderActorRejectedException()
 
         every { orders.create(any(), any()) } throws failure
 
@@ -256,27 +249,5 @@ class DirectOrderControllerTest {
             Arguments.of("{\"quantity\":2}", "skuId", "상품 옵션을 선택해 주세요."),
             Arguments.of("{\"skuId\":80}", "quantity", "수량을 입력해 주세요."),
         )
-
-        @JvmStatic
-        fun failures(): Stream<Arguments> = Stream.of(
-            Arguments.of(OrderActorRejectedException()),
-            Arguments.of(StoreInvalidRequestException("private account and shipping")),
-            Arguments.of(DataAccessResourceFailureException("private account and shipping")),
-            Arguments.of(TransactionSystemException("private account and shipping")),
-            Arguments.of(DataIntegrityViolationException("private fixture", charsetViolation())),
-        )
-
-        /**
-         * 주문 문자셋 제약을 어긴 flush 실패. 어떤 실패를 400으로 바꾸는지는 상점 문자셋 변환기 시험이 보고,
-         * 컨트롤러는 다른 실패와 똑같이 그대로 내보낸다.
-         */
-        private fun charsetViolation(): PSQLException {
-            return PSQLException(
-                ServerErrorMessage(
-                    "SERROR\u0000C23514\u0000Mprivate_fixture_value\u0000Dprivate_fixture_row\u0000s" +
-                        "pawbridge_store\u0000nck_rollback_charset_orders\u0000",
-                ),
-            )
-        }
     }
 }

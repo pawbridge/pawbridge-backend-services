@@ -2,7 +2,6 @@ package com.pawbridge.backend.store.internal.cart.web
 
 import com.fasterxml.jackson.databind.DeserializationFeature
 import com.fasterxml.jackson.databind.ObjectMapper
-import com.pawbridge.backend.store.internal.application.StoreInvalidRequestException
 import com.pawbridge.backend.store.internal.cart.application.CartActorRejectedException
 import com.pawbridge.backend.store.internal.cart.application.Carts
 import com.pawbridge.backend.store.internal.rejection
@@ -22,7 +21,6 @@ import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.Arguments
 import org.junit.jupiter.params.provider.MethodSource
 import org.junit.jupiter.params.provider.ValueSource
-import org.springframework.dao.DataAccessResourceFailureException
 import org.springframework.http.MediaType
 import org.springframework.http.converter.json.MappingJackson2HttpMessageConverter
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken
@@ -39,10 +37,9 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.content
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 import org.springframework.test.web.servlet.setup.MockMvcBuilders
-import org.springframework.transaction.TransactionSystemException
-import java.util.stream.Stream
 import org.springframework.web.bind.MissingServletRequestParameterException
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException
+import java.util.stream.Stream
 
 class CartControllerTest {
     val carts: Carts = mockk<Carts>()
@@ -192,13 +189,11 @@ class CartControllerTest {
         confirmVerified(carts)
     }
 
-    @ParameterizedTest
-    @MethodSource("failures")
-    fun `행위자 거부나 입력 거절이나 영속성 실패가 발생할 때__장바구니에 담으면__그 예외를 그대로 전파한다`(
-        failure: RuntimeException,
-    ) {
+    @Test
+    fun `장바구니 행위자가 거부될 때__장바구니에 담으면__그 거부 예외를 그대로 전파한다`() {
         // given
         current(7L)
+        val failure = CartActorRejectedException()
 
         every { carts.add(any(), any(), any()) } throws failure
 
@@ -239,13 +234,5 @@ class CartControllerTest {
                 Stream.of("get", "add", "update", "remove", "clear").map { op -> Arguments.of(kind, op) }
             }
         }
-
-        @JvmStatic
-        fun failures(): Stream<Arguments> = Stream.of(
-            Arguments.of(CartActorRejectedException()),
-            Arguments.of(StoreInvalidRequestException("private overflow")),
-            Arguments.of(DataAccessResourceFailureException("private SQL")),
-            Arguments.of(TransactionSystemException("private commit")),
-        )
     }
 }

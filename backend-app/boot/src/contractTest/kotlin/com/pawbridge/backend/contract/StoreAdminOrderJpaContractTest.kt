@@ -104,7 +104,7 @@ class StoreAdminOrderJpaContractTest : JpaContractBase() {
         assertThat(omitting(afterStatus, "status", "updated_at")).isEqualTo(omitting(afterDelivery, "status", "updated_at"))
         assertThat(orderField(ORDER_A, "status")).`as`("Another order is untouched").isEqualTo("PAID")
         assertThatThrownBy { admin.updateStatus(ADMIN, 99_999_999L, "PAID") }.isInstanceOf(StoreInvalidRequestException::class.java)
-        assertThatThrownBy { admin.updateStatus(ADMIN, ORDER_B, "NOT_A_STATUS") }.isInstanceOf(StoreInvalidRequestException::class.java)
+        assertThatThrownBy { admin.updateStatus(ADMIN, ORDER_B, "NOT_A_STATUS") }.isInstanceOf(IllegalArgumentException::class.java)
         val unchanged = row("pawbridge_store.orders", "id", ORDER_B)
         assertThatThrownBy { admin.updateStatus(ADMIN, ORDER_B, null) }.isInstanceOf(IllegalStateException::class.java)
         assertThatThrownBy { admin.updateDelivery(ADMIN, ORDER_B, null) }.isInstanceOf(IllegalStateException::class.java)

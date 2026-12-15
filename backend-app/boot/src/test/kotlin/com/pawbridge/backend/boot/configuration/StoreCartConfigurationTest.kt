@@ -296,7 +296,7 @@ class StoreCartConfigurationTest {
 
 /**
  * 보안 필터 없이 빈과 처리기 연결만 보는 시험이라, 인증 거절을 401로 바꾸는 시험용 처리기만 둔다.
- * 운영에서는 공통 어드바이스가 인증 예외를 다시 던지고 Spring Security가 401로 답한다.
+ * 운영에서는 공통 어드바이스가 인증 예외를 다시 던지고 보안 설정의 진입점이 403으로 답한다.
  */
 @RestControllerAdvice
 internal class UnauthorizedForTest {

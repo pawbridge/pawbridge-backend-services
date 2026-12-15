@@ -5,7 +5,6 @@ import com.pawbridge.backend.store.internal.application.StoreInvalidRequestExcep
 import com.pawbridge.backend.store.internal.directorder.application.DirectOrders
 import com.pawbridge.backend.store.internal.directorder.infrastructure.jpa.projection.OrderResponse
 import com.pawbridge.backend.store.internal.directorder.infrastructure.jpa.repository.OrderRepository
-import com.pawbridge.backend.store.internal.infrastructure.requestedEnum
 import com.pawbridge.backend.store.internal.memberread.infrastructure.jpa.model.DeliveryStatus
 import com.pawbridge.backend.store.internal.memberread.infrastructure.jpa.model.Order
 import com.pawbridge.backend.store.internal.memberread.infrastructure.jpa.model.OrderStatus
@@ -49,8 +48,8 @@ class JpaAdminOrders internal constructor(
         if (query.page < 0 || query.size < 1 || query.size > 100 || sortBy == null || !SORTS.contains(sortBy)) {
             throw StoreInvalidRequestException("Admin order query is not supported")
         }
-        val status = if (query.status == null) null else requestedEnum<OrderStatus>(query.status)
-        val delivery = if (query.deliveryStatus == null) null else requestedEnum<DeliveryStatus>(query.deliveryStatus)
+        val status = if (query.status == null) null else OrderStatus.valueOf(query.status)
+        val delivery = if (query.deliveryStatus == null) null else DeliveryStatus.valueOf(query.deliveryStatus)
         val ascending = "asc".equals(query.sortOrder, ignoreCase = true)
         val pageable = PageRequest.of(
             query.page,
@@ -116,7 +115,7 @@ class JpaAdminOrders internal constructor(
         orderId: Long,
         deliveryStatus: String?,
     ): DirectOrders.OrderDetails {
-        val delivery = if (deliveryStatus == null) null else requestedEnum<DeliveryStatus>(deliveryStatus)
+        val delivery = if (deliveryStatus == null) null else DeliveryStatus.valueOf(deliveryStatus)
         return writes.execute {
             transaction(false)
             actor(verifiedAdministratorId, administrators.currentForWrite(verifiedAdministratorId))
@@ -138,7 +137,7 @@ class JpaAdminOrders internal constructor(
         orderId: Long,
         status: String?,
     ): DirectOrders.OrderDetails {
-        val value = if (status == null) null else requestedEnum<OrderStatus>(status)
+        val value = if (status == null) null else OrderStatus.valueOf(status)
         return writes.execute {
             transaction(false)
             actor(verifiedAdministratorId, administrators.currentForWrite(verifiedAdministratorId))

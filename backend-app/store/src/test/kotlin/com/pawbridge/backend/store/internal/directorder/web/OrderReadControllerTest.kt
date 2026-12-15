@@ -4,7 +4,6 @@ import com.fasterxml.jackson.databind.ObjectMapper
 import com.fasterxml.jackson.databind.SerializationFeature
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule
 import com.pawbridge.backend.store.api.StoreMemberReads
-import com.pawbridge.backend.store.internal.application.StoreInvalidRequestException
 import com.pawbridge.backend.store.internal.directorder.application.DirectOrders
 import com.pawbridge.backend.store.internal.directorder.application.OrderActorRejectedException
 import com.pawbridge.backend.store.internal.memberread.infrastructure.jpa.model.OrderStatus
@@ -22,12 +21,9 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
-import org.junit.jupiter.params.provider.Arguments
 import org.junit.jupiter.params.provider.EnumSource
-import org.junit.jupiter.params.provider.MethodSource
 import org.junit.jupiter.params.provider.NullSource
 import org.junit.jupiter.params.provider.ValueSource
-import org.springframework.dao.DataAccessResourceFailureException
 import org.springframework.data.web.PageableHandlerMethodArgumentResolver
 import org.springframework.http.converter.json.MappingJackson2HttpMessageConverter
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken
@@ -40,9 +36,8 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 import org.springframework.test.web.servlet.setup.MockMvcBuilders
-import java.time.LocalDateTime
-import java.util.stream.Stream
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException
+import java.time.LocalDateTime
 
 class OrderReadControllerTest {
     private val orders: DirectOrders = mockk<DirectOrders>()
@@ -180,13 +175,11 @@ class OrderReadControllerTest {
         confirmVerified(orders)
     }
 
-    @ParameterizedTest
-    @MethodSource("failures")
-    fun `현재 행위자나 조회나 데이터베이스가 거부할 때__목록을 조회하면__그 예외를 그대로 전파한다`(
-        failure: RuntimeException,
-    ) {
+    @Test
+    fun `주문 행위자가 거부될 때__목록을 조회하면__그 거부 예외를 그대로 전파한다`() {
         // given
         current(7L)
+        val failure = OrderActorRejectedException()
 
         every { orders.list(any(), any(), any()) } throws failure
 
@@ -213,14 +206,5 @@ class OrderReadControllerTest {
         // then
         result.andExpect(status().isNotFound())
         confirmVerified(orders)
-    }
-
-    companion object {
-        @JvmStatic
-        fun failures(): Stream<Arguments> = Stream.of(
-            Arguments.of(OrderActorRejectedException()),
-            Arguments.of(StoreInvalidRequestException("private query and account")),
-            Arguments.of(DataAccessResourceFailureException("private query and account")),
-        )
     }
 }

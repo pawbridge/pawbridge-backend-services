@@ -10,7 +10,6 @@ import com.pawbridge.backend.store.internal.directorder.infrastructure.jpa.proje
 import com.pawbridge.backend.store.internal.directorder.infrastructure.jpa.repository.OrderRepository
 import com.pawbridge.backend.store.internal.directorder.infrastructure.jpa.repository.ProductRepository
 import com.pawbridge.backend.store.internal.directorder.infrastructure.jpa.repository.ProductSKURepository
-import com.pawbridge.backend.store.internal.infrastructure.requestedEnum
 import com.pawbridge.backend.store.internal.memberread.infrastructure.jpa.model.Order
 import com.pawbridge.backend.store.internal.memberread.infrastructure.jpa.model.OrderItem
 import com.pawbridge.backend.store.internal.memberread.infrastructure.jpa.model.OrderStatus
@@ -152,7 +151,7 @@ class JpaDirectOrders internal constructor(
         ) {
             throw StoreInvalidRequestException("Order history page or sort is not supported")
         }
-        val selected = if (status == null) null else requestedEnum<OrderStatus>(status)
+        val selected = if (status == null) null else OrderStatus.valueOf(status)
         val sort = Sort.by(
             requestedSort.map { order ->
                 Sort.Order(

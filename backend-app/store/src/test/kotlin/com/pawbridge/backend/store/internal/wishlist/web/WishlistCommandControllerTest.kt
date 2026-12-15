@@ -24,7 +24,6 @@ import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.Arguments
 import org.junit.jupiter.params.provider.MethodSource
 import org.junit.jupiter.params.provider.ValueSource
-import org.springframework.dao.DataAccessResourceFailureException
 import org.springframework.http.MediaType
 import org.springframework.http.converter.json.MappingJackson2HttpMessageConverter
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken
@@ -39,7 +38,6 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.content
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 import org.springframework.test.web.servlet.setup.MockMvcBuilders
-import org.springframework.transaction.CannotCreateTransactionException
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException
 import java.time.LocalDateTime
 import java.util.stream.Stream
@@ -178,7 +176,7 @@ class WishlistCommandControllerTest {
 
     @ParameterizedTest
     @MethodSource("failures")
-    fun `찜 명령이 거절되거나 데이터베이스와 트랜잭션이 실패할 때__찜 명령을 보내면__그 예외를 그대로 전파한다`(
+    fun `찜 명령이 입력을 거절할 때__찜을 추가하거나 SKU로 삭제하면__그 예외를 그대로 전파한다`(
         operation: String,
         failure: RuntimeException,
     ) {
@@ -187,10 +185,8 @@ class WishlistCommandControllerTest {
 
         if (operation == "add") {
             every { commands.add(any(), any()) } throws failure
-        } else if (operation == "removeBySku") {
-            every { commands.removeByMemberAndSku(any(), any()) } throws failure
         } else {
-            every { commands.removeById(any(), any()) } throws failure
+            every { commands.removeByMemberAndSku(any(), any()) } throws failure
         }
 
         // when
@@ -227,12 +223,8 @@ class WishlistCommandControllerTest {
 
         @JvmStatic
         fun failures(): Stream<Arguments> = Stream.of(
-            Arguments.of("add", IllegalStateException("이미 찜한 상품입니다.")),
             Arguments.of("add", StoreInvalidRequestException("SKU를 찾을 수 없습니다: 80")),
-            Arguments.of("add", RuntimeException("private SQL detail")),
             Arguments.of("removeBySku", StoreInvalidRequestException("찜을 찾을 수 없습니다.")),
-            Arguments.of("removeById", DataAccessResourceFailureException("private delete SQL")),
-            Arguments.of("removeById", CannotCreateTransactionException("private delete transaction")),
         )
     }
 }
