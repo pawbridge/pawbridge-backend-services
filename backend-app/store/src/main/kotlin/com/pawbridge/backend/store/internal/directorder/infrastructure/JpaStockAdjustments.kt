@@ -1,5 +1,6 @@
 package com.pawbridge.backend.store.internal.directorder.infrastructure
 
+import com.pawbridge.backend.store.internal.application.StoreInvalidRequestException
 import com.pawbridge.backend.store.internal.directorder.infrastructure.jpa.repository.ProductRepository
 import com.pawbridge.backend.store.internal.directorder.infrastructure.jpa.repository.ProductSKURepository
 import com.pawbridge.backend.store.internal.memberread.infrastructure.jpa.model.ProductSKU
@@ -27,12 +28,12 @@ class JpaStockAdjustments(
         }
         for ((id, quantity) in quantities) {
             if (id == null || quantity == null || quantity <= 0) {
-                throw IllegalArgumentException("SKU ID and quantity must be positive")
+                throw StoreInvalidRequestException("SKU ID and quantity must be positive")
             }
         }
         val references = skus.findProductIdsBySkuIdIn(quantities.keys)
         if (references.size != quantities.size) {
-            throw IllegalArgumentException("A requested SKU does not exist")
+            throw StoreInvalidRequestException("A requested SKU does not exist")
         }
         val byProduct = HashMap<Long?, MutableList<Long?>>()
         for (reference in references) {

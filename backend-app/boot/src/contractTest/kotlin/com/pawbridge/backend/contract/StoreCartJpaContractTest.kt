@@ -1,5 +1,6 @@
 package com.pawbridge.backend.contract
 
+import com.pawbridge.backend.store.internal.application.StoreInvalidRequestException
 import com.pawbridge.backend.store.internal.cart.application.CartActorRejectedException
 import com.pawbridge.backend.store.internal.cart.application.Carts
 import com.pawbridge.backend.store.internal.directorder.application.CartOrders
@@ -62,14 +63,14 @@ class StoreCartJpaContractTest : JpaContractBase() {
         // given
         // when
         // then
-        assertThatThrownBy { carts.add(ME, SKU_A, 6) }.isInstanceOf(IllegalArgumentException::class.java).hasMessage("Not enough stock")
-        assertThatThrownBy { carts.add(ME, 99_999_999L, 1) }.isInstanceOf(IllegalArgumentException::class.java).hasMessage("SKU not found")
-        assertThatThrownBy { carts.add(ME, SKU_A, 0) }.isInstanceOf(IllegalArgumentException::class.java)
+        assertThatThrownBy { carts.add(ME, SKU_A, 6) }.isInstanceOf(StoreInvalidRequestException::class.java).hasFieldOrPropertyWithValue("reason", "Not enough stock")
+        assertThatThrownBy { carts.add(ME, 99_999_999L, 1) }.isInstanceOf(StoreInvalidRequestException::class.java).hasFieldOrPropertyWithValue("reason", "SKU not found")
+        assertThatThrownBy { carts.add(ME, SKU_A, 0) }.isInstanceOf(StoreInvalidRequestException::class.java)
         assertThat(cartCount(ME)).isZero()
 
         carts.add(ME, SKU_A, 1)
         execute("UPDATE pawbridge_store.cart_items SET quantity = ?", Int.MAX_VALUE)
-        assertThatThrownBy { carts.add(ME, SKU_A, 1) }.isInstanceOf(IllegalArgumentException::class.java).hasMessage("Cart quantity is out of range")
+        assertThatThrownBy { carts.add(ME, SKU_A, 1) }.isInstanceOf(StoreInvalidRequestException::class.java).hasFieldOrPropertyWithValue("reason", "Cart quantity is out of range")
         assertThat(cartItems(ME)).isEqualTo(mapOf(SKU_A to Int.MAX_VALUE))
     }
 
@@ -114,7 +115,7 @@ class StoreCartJpaContractTest : JpaContractBase() {
         assertThat(cartItems(ME)).isEmpty()
         assertThat(cartCount(ME)).`as`("The cart row stays").isEqualTo(1)
         assertThat(cartItems(OTHER)).isEqualTo(mapOf(SKU_A to 4))
-        assertThatThrownBy { carts.update(ME, SKU_B, 1) }.isInstanceOf(IllegalArgumentException::class.java).hasMessage("Item not in cart")
+        assertThatThrownBy { carts.update(ME, SKU_B, 1) }.isInstanceOf(StoreInvalidRequestException::class.java).hasFieldOrPropertyWithValue("reason", "Item not in cart")
         carts.remove(NO_CART, SKU_A)
         assertThat(cartCount(NO_CART)).`as`("Removing from a missing cart creates none").isZero()
     }
@@ -165,8 +166,8 @@ class StoreCartJpaContractTest : JpaContractBase() {
 
         // when
         // then
-        assertThatThrownBy { checkout.create(ME, command()) }.isInstanceOf(IllegalArgumentException::class.java).hasMessage("Cart is empty")
-        assertThatThrownBy { checkout.create(OTHER, command()) }.isInstanceOf(IllegalArgumentException::class.java).hasMessage("Cart is empty")
+        assertThatThrownBy { checkout.create(ME, command()) }.isInstanceOf(StoreInvalidRequestException::class.java).hasFieldOrPropertyWithValue("reason", "Cart is empty")
+        assertThatThrownBy { checkout.create(OTHER, command()) }.isInstanceOf(StoreInvalidRequestException::class.java).hasFieldOrPropertyWithValue("reason", "Cart is empty")
         assertThat(count("SELECT count(*) FROM pawbridge_store.orders")).isZero()
     }
 

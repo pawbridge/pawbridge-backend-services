@@ -7,7 +7,6 @@ import com.pawbridge.backend.store.internal.catalogwrite.infrastructure.JpaCatal
 import com.pawbridge.backend.store.internal.catalogwrite.infrastructure.JpaCatalogOptions
 import com.pawbridge.backend.store.internal.catalogwrite.infrastructure.JpaCatalogProducts
 import com.pawbridge.backend.store.internal.catalogwrite.infrastructure.S3ProductImages
-import com.pawbridge.backend.store.internal.catalogwrite.web.CatalogManagementExceptionHandler
 import com.pawbridge.backend.store.internal.catalogwrite.web.CategoryManagementController
 import com.pawbridge.backend.store.internal.catalogwrite.web.OptionManagementController
 import com.pawbridge.backend.store.internal.catalogwrite.web.ProductImageController
@@ -67,7 +66,6 @@ class StoreCatalogManagementConfigurationTest {
                 .doesNotHaveBean(ProductWriteController::class.java)
                 .doesNotHaveBean(OptionManagementController::class.java)
                 .doesNotHaveBean(ProductImageController::class.java)
-                .doesNotHaveBean(CatalogManagementExceptionHandler::class.java)
                 .doesNotHaveBean(JpaCatalogCategories::class.java)
                 .doesNotHaveBean(CategoryManagementController::class.java)
                 .doesNotHaveBean(KoreanSearchTerms::class.java)
@@ -124,7 +122,6 @@ class StoreCatalogManagementConfigurationTest {
                     .hasSingleBean(ProductWriteController::class.java)
                     .hasSingleBean(OptionManagementController::class.java)
                     .hasSingleBean(ProductImageController::class.java)
-                    .hasSingleBean(CatalogManagementExceptionHandler::class.java)
                     .hasSingleBean(S3Client::class.java)
                     .hasSingleBean(JpaCatalogCategories::class.java)
                     .hasSingleBean(CategoryManagementController::class.java)

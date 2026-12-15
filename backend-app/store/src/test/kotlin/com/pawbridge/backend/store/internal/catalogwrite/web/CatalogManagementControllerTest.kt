@@ -1,9 +1,11 @@
 package com.pawbridge.backend.store.internal.catalogwrite.web
 
+import com.pawbridge.backend.store.internal.application.StoreInvalidRequestException
 import com.pawbridge.backend.store.internal.catalogwrite.infrastructure.JpaCatalogCategories
 import com.pawbridge.backend.store.internal.catalogwrite.infrastructure.JpaCatalogOptions
 import com.pawbridge.backend.store.internal.catalogwrite.infrastructure.JpaCatalogProducts
 import com.pawbridge.backend.store.internal.catalogwrite.infrastructure.S3ProductImages
+import com.pawbridge.backend.store.internal.rejection
 import org.assertj.core.api.Assertions.assertThat
 import io.mockk.confirmVerified
 import io.mockk.every
@@ -25,6 +27,7 @@ import org.springframework.test.web.servlet.result.MockMvcResultMatchers.content
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 import org.springframework.test.web.servlet.setup.MockMvcBuilders
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException
 import org.springframework.web.multipart.MultipartFile
 
 /** HTTP body/status/dispatch only; Root must verify the real JWT/current-admin security boundary. */
@@ -42,7 +45,7 @@ class CatalogManagementControllerTest {
             OptionManagementController(options),
             ProductImageController(images),
             CategoryManagementController(categories),
-        ).setControllerAdvice(CatalogManagementExceptionHandler()).build()
+        ).build()
     }
 
     @Test
@@ -232,48 +235,45 @@ class CatalogManagementControllerTest {
     }
 
     @Test
-    fun `카테고리 업무 실패가 있을 때__매핑하면__원래의 400 입력 오류와 500 상태 오류 코드를 유지한다`() {
+    fun `카테고리와 상품 서비스가 입력 거절이나 상태 거절을 던질 때__요청하면__그 예외를 그대로 전파한다`() {
         // given
-        every { categories.updateCategory(any(), any()) } throws IllegalArgumentException("synthetic self parent")
-        every { categories.deleteCategory(any()) } throws IllegalStateException("synthetic child refusal")
+        val categoryInvalid = StoreInvalidRequestException("synthetic self parent")
+        val categoryRefusal = IllegalStateException("synthetic child refusal")
+        val productInvalid = StoreInvalidRequestException("synthetic invalid input")
+        val productRefusal = IllegalStateException("synthetic cart refusal")
+
+        every { categories.updateCategory(any(), any()) } throws categoryInvalid
+        every { categories.deleteCategory(any()) } throws categoryRefusal
+        every { products.createProduct(any()) } throws productInvalid
+        every { products.deleteProduct(any()) } throws productRefusal
 
         // when
-        val updated = mvc.perform(
+        val categoryUpdated = mvc.rejection(
             put("/api/v1/categories/1").contentType(MediaType.APPLICATION_JSON).content("{\"parentId\":1}"),
         )
-        val deleted = mvc.perform(delete("/api/v1/categories/1"))
-        val mistyped = mvc.perform(delete("/api/v1/categories/abc"))
+        val categoryDeleted = mvc.rejection(delete("/api/v1/categories/1"))
+        val productCreated = mvc.rejection(
+            post("/api/v1/products").contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"food\"}"),
+        )
+        val productDeleted = mvc.rejection(delete("/api/v1/products/10"))
 
         // then
-        updated.andExpect(status().isBadRequest())
-            .andExpect(jsonPath("\$.code").value("C001"))
-            .andExpect(jsonPath("\$.errors").isEmpty())
-        deleted.andExpect(status().isInternalServerError())
-            .andExpect(jsonPath("\$.code").value("C004"))
-        mistyped.andExpect(status().isBadRequest())
-            .andExpect(jsonPath("\$.code").value("C005"))
-            .andExpect(jsonPath("\$.message").value("요청 값의 형식이 올바르지 않습니다."))
+        assertThat(categoryUpdated).isSameAs(categoryInvalid)
+        assertThat(categoryDeleted).isSameAs(categoryRefusal)
+        assertThat(productCreated).isSameAs(productInvalid)
+        assertThat(productDeleted).isSameAs(productRefusal)
     }
 
     @Test
-    fun `상품 업무 실패가 있을 때__매핑하면__원래의 400 입력 오류와 500 상태 오류 코드를 유지한다`() {
+    fun `카테고리 ID가 숫자가 아닐 때__삭제하면__서비스 호출 전에 categoryId 형식 오류로 멈춘다`() {
         // given
-        every { products.createProduct(any()) } throws IllegalArgumentException("synthetic invalid input")
-        every { products.deleteProduct(any()) } throws IllegalStateException("synthetic cart refusal")
 
         // when
-        val created = mvc.perform(
-            post("/api/v1/products").contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"food\"}"),
-        )
-        val deleted = mvc.perform(delete("/api/v1/products/10"))
+        val rejection = mvc.rejection(delete("/api/v1/categories/abc"))
 
         // then
-        created.andExpect(status().isBadRequest())
-            .andExpect(jsonPath("\$.code").value("C001"))
-            .andExpect(jsonPath("\$.message").value("입력값이 올바르지 않습니다."))
-            .andExpect(jsonPath("\$.errors").isEmpty())
-        deleted.andExpect(status().isInternalServerError())
-            .andExpect(jsonPath("\$.code").value("C004"))
-            .andExpect(jsonPath("\$.message").value("서버 오류가 발생했습니다. 잠시 후 다시 시도해 주세요."))
+        assertThat(rejection).isInstanceOf(MethodArgumentTypeMismatchException::class.java)
+        assertThat((rejection as MethodArgumentTypeMismatchException).name).isEqualTo("categoryId")
+        confirmVerified(categories)
     }
 }

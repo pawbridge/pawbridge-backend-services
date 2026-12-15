@@ -9,7 +9,6 @@ import com.pawbridge.backend.store.internal.directorder.application.CartOrders
 import com.pawbridge.backend.store.internal.directorder.application.DirectOrders
 import com.pawbridge.backend.store.internal.directorder.web.CartOrderController
 import com.pawbridge.backend.store.internal.directorder.web.DirectOrderController
-import com.pawbridge.backend.store.internal.directorder.web.DirectOrderExceptionHandler
 import com.pawbridge.backend.store.internal.directorder.web.OrderReadController
 import io.mockk.confirmVerified
 import io.mockk.excludeRecords
@@ -22,9 +21,11 @@ import org.springframework.boot.autoconfigure.AutoConfigurations
 import org.springframework.boot.autoconfigure.context.PropertyPlaceholderAutoConfiguration
 import org.springframework.boot.test.context.runner.ApplicationContextRunner
 import org.springframework.data.auditing.AuditingHandler
+import org.springframework.http.ResponseEntity
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.orm.jpa.JpaTransactionManager
 import org.springframework.orm.jpa.LocalContainerEntityManagerFactoryBean
+import org.springframework.security.core.AuthenticationException
 import org.springframework.security.core.context.SecurityContextHolder
 import org.springframework.security.web.method.annotation.AuthenticationPrincipalArgumentResolver
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
@@ -33,7 +34,9 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders
 import org.springframework.transaction.PlatformTransactionManager
 import org.springframework.transaction.TransactionDefinition
 import org.springframework.transaction.support.TransactionTemplate
+import org.springframework.web.bind.annotation.ExceptionHandler
 import org.springframework.web.bind.annotation.RestController
+import org.springframework.web.bind.annotation.RestControllerAdvice
 import org.springframework.web.method.HandlerMethod
 import java.util.concurrent.atomic.AtomicReference
 import java.util.function.Supplier
@@ -66,13 +69,11 @@ class StoreCartConfigurationTest {
                 .doesNotHaveBean(StoreOrderSupportConfiguration::class.java)
                 .doesNotHaveBean(OrderReadController::class.java)
                 .doesNotHaveBean(DirectOrderController::class.java)
-                .doesNotHaveBean(DirectOrderExceptionHandler::class.java)
                 .doesNotHaveBean(CartOrders::class.java)
                 .doesNotHaveBean(CartOrderController::class.java)
                 .doesNotHaveBean(KoreanSearchTerms::class.java)
                 .doesNotHaveBean("storeCarts")
                 .doesNotHaveBean("cartController")
-                .doesNotHaveBean("cartExceptionHandler")
                 .doesNotHaveBean(StoreMemberReads::class.java)
                 .doesNotHaveBean(StoreCatalog::class.java)
         }
@@ -116,7 +117,6 @@ class StoreCartConfigurationTest {
                     .hasSingleBean(JpaTransactionManager::class.java)
                     .hasSingleBean(StoreOrderSupportConfiguration::class.java)
                     .hasSingleBean(OrderReadController::class.java)
-                    .hasSingleBean(DirectOrderExceptionHandler::class.java)
                     .hasSingleBean(JpaAuditingConfiguration::class.java)
                     .hasSingleBean(AuditingHandler::class.java)
                     .hasSingleBean(StoreOrderActors::class.java)
@@ -168,7 +168,6 @@ class StoreCartConfigurationTest {
                 assertThat(reads.isReadOnly).isTrue()
                 assertThat(context.containsBean("storeCarts")).isEqualTo(carts)
                 assertThat(context.containsBean("cartController")).isEqualTo(carts)
-                assertThat(context.containsBean("cartExceptionHandler")).isEqualTo(carts)
                 assertThat(context.getBeansOfType(DirectOrders::class.java)).hasSize(1)
                 assertThat(context.getBeansOfType(CartOrders::class.java)).hasSize(if (carts) 1 else 0)
                 assertThat(context.getBeansOfType(CartOrderController::class.java)).hasSize(if (carts) 1 else 0)
@@ -241,13 +240,12 @@ class StoreCartConfigurationTest {
                 // then
                 assertThat(context).hasNotFailed().hasSingleBean(OrderReadController::class.java)
                 val controllers = context.getBeansWithAnnotation(RestController::class.java).values.toTypedArray()
-                val advice = context.getBeansOfType(DirectOrderExceptionHandler::class.java).values.toTypedArray()
                 SecurityContextHolder.clearContext()
                 try {
                     // No SecurityFilterChain is installed: this protects bean-to-handler exposure only.
                     // Missing principals/invalid bodies stop before any business SQL.
                     val mvc = MockMvcBuilders.standaloneSetup(*controllers)
-                        .setControllerAdvice(*advice)
+                        .setControllerAdvice(UnauthorizedForTest())
                         .setCustomArgumentResolvers(AuthenticationPrincipalArgumentResolver())
                         .build()
                     val read = mvc.perform(get("/api/v1/orders/7")).andReturn()
@@ -294,4 +292,14 @@ class StoreCartConfigurationTest {
                 StoreCatalogConfiguration::class.java,
             )
     }
+}
+
+/**
+ * 보안 필터 없이 빈과 처리기 연결만 보는 시험이라, 인증 거절을 401로 바꾸는 시험용 처리기만 둔다.
+ * 운영에서는 공통 어드바이스가 인증 예외를 다시 던지고 Spring Security가 401로 답한다.
+ */
+@RestControllerAdvice
+internal class UnauthorizedForTest {
+    @ExceptionHandler(AuthenticationException::class)
+    fun unauthorized(failure: AuthenticationException): ResponseEntity<Void> = ResponseEntity.status(401).build()
 }

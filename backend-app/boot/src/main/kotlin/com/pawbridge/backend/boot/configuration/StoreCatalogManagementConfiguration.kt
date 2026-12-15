@@ -5,7 +5,6 @@ import com.pawbridge.backend.store.internal.catalogwrite.infrastructure.JpaCatal
 import com.pawbridge.backend.store.internal.catalogwrite.infrastructure.JpaCatalogOptions
 import com.pawbridge.backend.store.internal.catalogwrite.infrastructure.JpaCatalogProducts
 import com.pawbridge.backend.store.internal.catalogwrite.infrastructure.S3ProductImages
-import com.pawbridge.backend.store.internal.catalogwrite.web.CatalogManagementExceptionHandler
 import com.pawbridge.backend.store.internal.catalogwrite.web.CategoryManagementController
 import com.pawbridge.backend.store.internal.catalogwrite.web.OptionManagementController
 import com.pawbridge.backend.store.internal.catalogwrite.web.ProductImageController
@@ -92,10 +91,5 @@ class StoreCatalogManagementConfiguration {
     @Bean
     fun categoryManagementController(categories: JpaCatalogCategories): CategoryManagementController {
         return CategoryManagementController(categories)
-    }
-
-    @Bean
-    fun catalogManagementExceptionHandler(): CatalogManagementExceptionHandler {
-        return CatalogManagementExceptionHandler()
     }
 }

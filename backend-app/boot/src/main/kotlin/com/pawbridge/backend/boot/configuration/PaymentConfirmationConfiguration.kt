@@ -8,7 +8,6 @@ import com.pawbridge.backend.payment.internal.confirmation.infrastructure.jpa.re
 import com.pawbridge.backend.payment.internal.confirmation.infrastructure.toss.HttpTossPaymentsClient
 import com.pawbridge.backend.payment.internal.confirmation.infrastructure.toss.TossPaymentsClient
 import com.pawbridge.backend.payment.internal.confirmation.web.PaymentController
-import com.pawbridge.backend.payment.internal.confirmation.web.PaymentInputExceptionHandler
 import com.pawbridge.backend.store.api.StorePaymentEvents
 import com.pawbridge.backend.store.api.StorePaymentOrders
 import com.pawbridge.backend.store.internal.payment.infrastructure.JdbcStorePaymentOrders
@@ -117,11 +116,6 @@ class PaymentConfirmationConfiguration(
     @Bean
     fun paymentController(payments: Payments): PaymentController {
         return PaymentController(payments)
-    }
-
-    @Bean
-    fun paymentInputExceptionHandler(): PaymentInputExceptionHandler {
-        return PaymentInputExceptionHandler()
     }
 
     private companion object {

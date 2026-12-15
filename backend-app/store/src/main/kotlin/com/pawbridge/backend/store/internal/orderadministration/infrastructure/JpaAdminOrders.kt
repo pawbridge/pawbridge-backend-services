@@ -1,9 +1,11 @@
 package com.pawbridge.backend.store.internal.orderadministration.infrastructure
 
 import com.pawbridge.backend.store.api.StoreOrderAdministrators
+import com.pawbridge.backend.store.internal.application.StoreInvalidRequestException
 import com.pawbridge.backend.store.internal.directorder.application.DirectOrders
 import com.pawbridge.backend.store.internal.directorder.infrastructure.jpa.projection.OrderResponse
 import com.pawbridge.backend.store.internal.directorder.infrastructure.jpa.repository.OrderRepository
+import com.pawbridge.backend.store.internal.infrastructure.requestedEnum
 import com.pawbridge.backend.store.internal.memberread.infrastructure.jpa.model.DeliveryStatus
 import com.pawbridge.backend.store.internal.memberread.infrastructure.jpa.model.Order
 import com.pawbridge.backend.store.internal.memberread.infrastructure.jpa.model.OrderStatus
@@ -45,10 +47,10 @@ class JpaAdminOrders internal constructor(
     override fun list(verifiedAdministratorId: Long, query: AdminOrders.Query): AdminOrders.Page {
         val sortBy = query.sortBy
         if (query.page < 0 || query.size < 1 || query.size > 100 || sortBy == null || !SORTS.contains(sortBy)) {
-            throw IllegalArgumentException("Admin order query is not supported")
+            throw StoreInvalidRequestException("Admin order query is not supported")
         }
-        val status = if (query.status == null) null else OrderStatus.valueOf(query.status)
-        val delivery = if (query.deliveryStatus == null) null else DeliveryStatus.valueOf(query.deliveryStatus)
+        val status = if (query.status == null) null else requestedEnum<OrderStatus>(query.status)
+        val delivery = if (query.deliveryStatus == null) null else requestedEnum<DeliveryStatus>(query.deliveryStatus)
         val ascending = "asc".equals(query.sortOrder, ignoreCase = true)
         val pageable = PageRequest.of(
             query.page,
@@ -114,13 +116,13 @@ class JpaAdminOrders internal constructor(
         orderId: Long,
         deliveryStatus: String?,
     ): DirectOrders.OrderDetails {
-        val delivery = if (deliveryStatus == null) null else DeliveryStatus.valueOf(deliveryStatus)
+        val delivery = if (deliveryStatus == null) null else requestedEnum<DeliveryStatus>(deliveryStatus)
         return writes.execute {
             transaction(false)
             actor(verifiedAdministratorId, administrators.currentForWrite(verifiedAdministratorId))
             val order = em.find(Order::class.java, orderId, LockModeType.PESSIMISTIC_WRITE)
             if (order == null) {
-                throw IllegalArgumentException("Order not found")
+                throw StoreInvalidRequestException("Order not found")
             }
             if (delivery == null) {
                 throw IllegalStateException("Delivery status cannot be stored")
@@ -136,13 +138,13 @@ class JpaAdminOrders internal constructor(
         orderId: Long,
         status: String?,
     ): DirectOrders.OrderDetails {
-        val value = if (status == null) null else OrderStatus.valueOf(status)
+        val value = if (status == null) null else requestedEnum<OrderStatus>(status)
         return writes.execute {
             transaction(false)
             actor(verifiedAdministratorId, administrators.currentForWrite(verifiedAdministratorId))
             val order = em.find(Order::class.java, orderId, LockModeType.PESSIMISTIC_WRITE)
             if (order == null) {
-                throw IllegalArgumentException("Order not found")
+                throw StoreInvalidRequestException("Order not found")
             }
             if (value == null) {
                 throw IllegalStateException("Order status cannot be stored")

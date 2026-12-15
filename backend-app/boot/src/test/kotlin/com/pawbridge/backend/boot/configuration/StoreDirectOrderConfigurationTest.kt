@@ -8,7 +8,6 @@ import com.pawbridge.backend.store.internal.catalog.application.StoreCatalog
 import com.pawbridge.backend.store.internal.catalog.infrastructure.KoreanSearchTerms
 import com.pawbridge.backend.store.internal.directorder.application.DirectOrders
 import com.pawbridge.backend.store.internal.directorder.web.DirectOrderController
-import com.pawbridge.backend.store.internal.directorder.web.DirectOrderExceptionHandler
 import com.pawbridge.backend.store.internal.directorder.web.OrderReadController
 import io.mockk.confirmVerified
 import io.mockk.excludeRecords
@@ -55,7 +54,6 @@ class StoreDirectOrderConfigurationTest {
                 .doesNotHaveBean(StoreOrderActors::class.java)
                 .doesNotHaveBean(DirectOrderController::class.java)
                 .doesNotHaveBean(OrderReadController::class.java)
-                .doesNotHaveBean(DirectOrderExceptionHandler::class.java)
                 .doesNotHaveBean(KoreanSearchTerms::class.java)
                 .doesNotHaveBean(AuditingHandler::class.java)
                 .doesNotHaveBean(StoreMemberReads::class.java)
@@ -147,7 +145,6 @@ class StoreDirectOrderConfigurationTest {
                     .hasSingleBean(DirectOrderController::class.java)
                     .hasSingleBean(OrderReadController::class.java)
                     .hasSingleBean(StoreOrderSupportConfiguration::class.java)
-                    .hasSingleBean(DirectOrderExceptionHandler::class.java)
             }
             if (mode == "store") {
                 assertThat(context).doesNotHaveBean(AnimalCommandService::class.java)

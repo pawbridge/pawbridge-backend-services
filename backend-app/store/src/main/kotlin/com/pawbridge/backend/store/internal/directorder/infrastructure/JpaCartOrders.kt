@@ -1,6 +1,7 @@
 package com.pawbridge.backend.store.internal.directorder.infrastructure
 
 import com.pawbridge.backend.store.api.StoreOrderActors
+import com.pawbridge.backend.store.internal.application.StoreInvalidRequestException
 import com.pawbridge.backend.store.internal.cart.infrastructure.jpa.repository.CartRepository
 import com.pawbridge.backend.store.internal.catalog.infrastructure.KoreanSearchTerms
 import com.pawbridge.backend.store.internal.directorder.application.CartOrders
@@ -84,9 +85,9 @@ class JpaCartOrders internal constructor(
                 throw OrderActorRejectedException()
             }
             val cart = carts.findByUserId(verifiedUserId)
-                .orElseThrow { IllegalArgumentException("Cart is empty") }
+                .orElseThrow { StoreInvalidRequestException("Cart is empty") }
             if (cart.items.isEmpty()) {
-                throw IllegalArgumentException("Cart is empty")
+                throw StoreInvalidRequestException("Cart is empty")
             }
             val quantities = LinkedHashMap<Long?, Int?>()
             for (item in cart.items) {
@@ -101,7 +102,7 @@ class JpaCartOrders internal constructor(
                 .toSet()
             quantities.keys.retainAll(existing)
             if (quantities.isEmpty()) {
-                throw IllegalArgumentException("Cart is empty")
+                throw StoreInvalidRequestException("Cart is empty")
             }
             stocks.decreaseStocks(quantities)
             val purchased = skus.findAllById(quantities.keys)
@@ -117,7 +118,7 @@ class JpaCartOrders internal constructor(
                     )
                 }
             } catch (overflow: ArithmeticException) {
-                throw IllegalArgumentException("Order amount is out of range", overflow)
+                throw StoreInvalidRequestException("Order amount is out of range", overflow)
             }
             val order = Order.builder()
                 .userId(verifiedUserId)

@@ -2,8 +2,10 @@ package com.pawbridge.backend.store.internal.cart.web
 
 import com.fasterxml.jackson.databind.DeserializationFeature
 import com.fasterxml.jackson.databind.ObjectMapper
+import com.pawbridge.backend.store.internal.application.StoreInvalidRequestException
 import com.pawbridge.backend.store.internal.cart.application.CartActorRejectedException
 import com.pawbridge.backend.store.internal.cart.application.Carts
+import com.pawbridge.backend.store.internal.rejection
 import io.mockk.confirmVerified
 import io.mockk.every
 import io.mockk.justRun
@@ -11,7 +13,8 @@ import io.mockk.mockk
 import io.mockk.verify
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertInstanceOf
+import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -23,6 +26,7 @@ import org.springframework.dao.DataAccessResourceFailureException
 import org.springframework.http.MediaType
 import org.springframework.http.converter.json.MappingJackson2HttpMessageConverter
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken
+import org.springframework.security.core.AuthenticationException
 import org.springframework.security.core.GrantedAuthority
 import org.springframework.security.core.context.SecurityContextHolder
 import org.springframework.security.web.method.annotation.AuthenticationPrincipalArgumentResolver
@@ -33,11 +37,12 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.content
-import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 import org.springframework.test.web.servlet.setup.MockMvcBuilders
 import org.springframework.transaction.TransactionSystemException
 import java.util.stream.Stream
+import org.springframework.web.bind.MissingServletRequestParameterException
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException
 
 class CartControllerTest {
     val carts: Carts = mockk<Carts>()
@@ -47,7 +52,7 @@ class CartControllerTest {
     @BeforeEach
     fun setup() {
         SecurityContextHolder.clearContext()
-        mvc = MockMvcBuilders.standaloneSetup(CartController(carts)).setControllerAdvice(CartExceptionHandler())
+        mvc = MockMvcBuilders.standaloneSetup(CartController(carts))
             .setCustomArgumentResolvers(AuthenticationPrincipalArgumentResolver())
             .setMessageConverters(MappingJackson2HttpMessageConverter(json)).build()
     }
@@ -135,7 +140,7 @@ class CartControllerTest {
 
     @ParameterizedTest
     @MethodSource("invalidPrincipals")
-    fun `인증 주체가 없거나 Long이 아닐 때__장바구니 엔드포인트에 접근하면__애플리케이션 호출 전에 401을 돌려준다`(
+    fun `인증 주체가 없거나 Long이 아닐 때__장바구니 엔드포인트에 접근하면__애플리케이션 호출 전에 인증 예외로 멈춘다`(
         kind: String,
         operation: String,
     ) {
@@ -145,16 +150,16 @@ class CartControllerTest {
         }
 
         // when
-        mvc.perform(request(operation).header("X-User-Id", "99").param("userId", "99"))
-            .andExpect(status().isUnauthorized()).andExpect(content().string(""))
+        val rejection = mvc.rejection(request(operation).header("X-User-Id", "99").param("userId", "99"))
 
         // then
+        assertInstanceOf(AuthenticationException::class.java, rejection)
         confirmVerified(carts)
     }
 
     @ParameterizedTest
     @ValueSource(strings = ["quantity", "skuId"])
-    fun `정수가 아닌 인자가 올 때__수량을 패치하면__애플리케이션 호출 없이 원래의 타입 오류를 돌려준다`(field: String) {
+    fun `정수가 아닌 인자가 올 때__수량을 패치하면__애플리케이션 호출 없이 그 인자의 형식 오류로 멈춘다`(field: String) {
         // given
         current(7L)
 
@@ -165,35 +170,32 @@ class CartControllerTest {
         }
 
         // when
-        mvc.perform(call).andExpect(status().isBadRequest())
-            .andExpect(jsonPath("\$.code").value("C005"))
-            .andExpect(jsonPath("\$.errors[0].field").value(field))
-            .andExpect(jsonPath("\$.errors[0].reason").value("typeMismatch"))
+        val rejection = mvc.rejection(call)
 
         // then
+        val mismatch = assertInstanceOf(MethodArgumentTypeMismatchException::class.java, rejection)
+        assertEquals(field, mismatch.name)
         confirmVerified(carts)
     }
 
     @Test
-    fun `수량이 없을 때__패치하면__애플리케이션 호출 전에 잘못된 입력 오류를 돌려준다`() {
+    fun `수량이 없을 때__패치하면__애플리케이션 호출 전에 수량 파라미터 누락으로 멈춘다`() {
         // given
         current(7L)
 
         // when
-        mvc.perform(patch("/api/v1/carts/items/80")).andExpect(status().isBadRequest())
-            .andExpect(jsonPath("\$.code").value("C001"))
+        val rejection = mvc.rejection(patch("/api/v1/carts/items/80"))
 
         // then
+        val missing = assertInstanceOf(MissingServletRequestParameterException::class.java, rejection)
+        assertEquals("quantity", missing.parameterName)
         confirmVerified(carts)
     }
 
     @ParameterizedTest
     @MethodSource("failures")
-    fun `행위자 거부나 검증 실패나 영속성 실패가 발생할 때__장바구니에 담으면__내부 정보를 가린 오류를 돌려주고 성공으로 보이지 않는다`(
+    fun `행위자 거부나 입력 거절이나 영속성 실패가 발생할 때__장바구니에 담으면__그 예외를 그대로 전파한다`(
         failure: RuntimeException,
-        statusCode: Int,
-        code: String,
-        message: String,
     ) {
         // given
         current(7L)
@@ -201,13 +203,10 @@ class CartControllerTest {
         every { carts.add(any(), any(), any()) } throws failure
 
         // when
-        val body = mvc.perform(request("add")).andExpect(status().`is`(statusCode))
-            .andExpect(jsonPath("\$.code").value(code))
-            .andExpect(jsonPath("\$.message").value(message))
-            .andExpect(jsonPath("\$.errors").isEmpty()).andReturn().response.contentAsString
+        val rejection = mvc.rejection(request("add"))
 
         // then
-        assertFalse(body.contains("private"))
+        assertSame(failure, rejection)
     }
 
     @Test
@@ -243,10 +242,10 @@ class CartControllerTest {
 
         @JvmStatic
         fun failures(): Stream<Arguments> = Stream.of(
-            Arguments.of(CartActorRejectedException(), 403, "C006", "접근 권한이 없습니다."),
-            Arguments.of(IllegalArgumentException("private overflow"), 400, "C001", "입력값이 올바르지 않습니다."),
-            Arguments.of(DataAccessResourceFailureException("private SQL"), 500, "C004", "서버 오류가 발생했습니다. 잠시 후 다시 시도해 주세요."),
-            Arguments.of(TransactionSystemException("private commit"), 500, "C004", "서버 오류가 발생했습니다. 잠시 후 다시 시도해 주세요."),
+            Arguments.of(CartActorRejectedException()),
+            Arguments.of(StoreInvalidRequestException("private overflow")),
+            Arguments.of(DataAccessResourceFailureException("private SQL")),
+            Arguments.of(TransactionSystemException("private commit")),
         )
     }
 }
