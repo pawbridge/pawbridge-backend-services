@@ -1,8 +1,8 @@
 package com.pawbridge.backend.contract
 
-import com.pawbridge.backend.animal.internal.chatbot.infrastructure.dto.ShelterPublicHours
+import com.pawbridge.backend.animal.internal.shelter.domain.ShelterPublicHours
 import com.pawbridge.backend.animal.internal.command.infrastructure.repository.ShelterPublicInformationRepository
-import com.pawbridge.backend.animal.internal.command.infrastructure.repository.ShelterRegistration
+import com.pawbridge.backend.animal.internal.shelter.domain.ShelterRegistration
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test

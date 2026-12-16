@@ -18,6 +18,7 @@ import com.pawbridge.backend.animal.internal.shelter.application.ShelterReads.Pr
 import com.pawbridge.backend.animal.internal.shelter.application.ShelterReads.PublicInformation
 import com.pawbridge.backend.animal.internal.shelter.application.ShelterReads.Search
 import com.pawbridge.backend.animal.internal.shelter.application.ShelterReads.Summary
+import com.pawbridge.backend.animal.internal.shelter.domain.ShelterHours
 import io.mockk.confirmVerified
 import io.mockk.every
 import io.mockk.mockk
@@ -114,7 +115,7 @@ class ShelterReadControllerTest {
     }
 
     @Test
-    fun `상세와 등록번호로 조회할 때__읽으면__14개 필드와 원래의 공개 정보를 모두 돌려준다`() {
+    fun `상세와 등록번호로 조회할 때__읽으면__14개 필드와 원래의 공개 정보와 모아 정한 운영시간을 모두 돌려준다`() {
         // given
         val created = LocalDateTime.of(2026, 9, 29, 13, 4, 5)
         val updated = created.plusDays(1)
@@ -123,7 +124,7 @@ class ShelterReadControllerTest {
         )
         val detail = Details(
             4L, "reg-4", "센터", "02", "서울", "대표", "시청", "sample@example.test", "소개", "절차", "09-18",
-            created, updated, publicInformation,
+            created, updated, publicInformation, ShelterHours("10:00", "17:00", null, null, listOf("일요일", "공휴일"), false),
         )
         val expected: JsonNode = mapper.readTree(
             """
@@ -132,7 +133,8 @@ class ShelterReadControllerTest {
             "createdAt":"2026-09-29T13:04:05","updatedAt":"2026-09-30T13:04:05",
             "publicInformation":{"source":"APMS_SHELTER_INFO","phone":"02-public","latitude":37.5,"longitude":127.1,
             "weekdayOpen":"09","weekdayClose":"18","weekendOpen":"10","weekendClose":"16","closedDays":"월",
-            "sourceUpdatedDate":"2026-09-29","collectedAt":"2026-09-30T13:04:05"}}
+            "sourceUpdatedDate":"2026-09-29","collectedAt":"2026-09-30T13:04:05"},
+            "publicHours":{"weekdayOpen":"10:00","weekdayClose":"17:00","closedDays":["일요일","공휴일"],"yearRound":false}}
             """.trimIndent(),
         )
 
@@ -154,7 +156,7 @@ class ShelterReadControllerTest {
     fun `상세의 선택 필드가 null이고 건수만 읽을 때__읽으면__null을 생략하고 봉투 없이 Long을 돌려준다`() {
         // given
         every { shelters.findById(any()) } returns
-            Details(4L, "reg-4", "센터", null, null, null, null, null, null, null, null, null, null, null)
+            Details(4L, "reg-4", "센터", null, null, null, null, null, null, null, null, null, null, null, null)
 
         // when
         val detail = response("/api/v1/shelters/4")

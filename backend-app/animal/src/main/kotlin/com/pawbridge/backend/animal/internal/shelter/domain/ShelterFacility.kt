@@ -1,6 +1,5 @@
-package com.pawbridge.backend.animal.internal.chatbot.infrastructure.dto
+package com.pawbridge.backend.animal.internal.shelter.domain
 
-import com.pawbridge.backend.animal.internal.command.infrastructure.repository.ShelterRegistration
 
 /**
  * 공공데이터에는 한 시설이 계약한 시마다 따로 등록돼 있다(2026-12-10 운영 366건 가운데 115건이 25개 시설에 몰려 있다).

@@ -7,6 +7,7 @@ import com.pawbridge.backend.animal.internal.shelter.application.ShelterReads
 import com.pawbridge.backend.animal.internal.shelter.application.ShelterReads.Order
 import com.pawbridge.backend.animal.internal.shelter.application.ShelterReads.PageRequest
 import com.pawbridge.backend.animal.internal.shelter.application.ShelterReads.Search
+import com.pawbridge.backend.animal.internal.shelter.domain.ShelterHours
 import com.pawbridge.backend.animal.internal.shelter.infrastructure.JdbcShelterObservationRecorder
 import com.pawbridge.backend.animal.internal.shelter.infrastructure.JdbcShelterReads
 import java.time.LocalDate
@@ -115,6 +116,35 @@ class ShelterRepositoryContractTest : AnimalRepositoryContractBase() {
         assertThat(shelters.count()).isEqualTo(3)
         assertThatThrownBy { shelters.findById(999) }.isInstanceOf(ShelterNotFoundException::class.java)
         assertThatThrownBy { shelters.findByCareRegNo("none") }.isInstanceOf(ShelterNotFoundException::class.java)
+    }
+
+    @Test
+    fun `같은 시설이 여러 번 등록된 보호소일 때__상세를 읽으면__같은 시설 등록 건의 공공정보를 모아 정한 운영시간을 붙인다`() {
+        // given
+        // 1과 4, 5는 전화와 도로명 주소가 같아 한 시설이다. 6은 전화만 같아 다른 시설이다.
+        seedShelter(4, name = "행복 보호소 안양", address = "서울특별시 강남구 테헤란로 1 2층", careRegNo = "CR-4")
+        seedShelter(5, name = "행복 보호소 과천", address = "서울특별시 강남구 테헤란로 1", careRegNo = "CR-5")
+        seedShelter(6, name = "다른 병원", address = "대구광역시 중구 중앙로 9", careRegNo = "CR-6")
+        execute("UPDATE pawbridge_animal.shelters SET address = '서울특별시 강남구 테헤란로 1 (역삼동)' WHERE id = 1")
+        execute(
+            "INSERT INTO pawbridge_animal.shelter_public_information(shelter_id, details, collected_at) VALUES " +
+                "(1, '{\"weekdayOpen\":\"00:00\",\"weekdayClose\":\"24:00\",\"closedDays\":\"일요일+공휴일\"}'::jsonb, '2026-03-02 03:04:05'), " +
+                "(4, '{\"weekdayOpen\":\"10:00\",\"weekdayClose\":\"17:00\",\"closedDays\":\"일요일\"}'::jsonb, '2026-03-02 03:04:05'), " +
+                "(5, '{\"weekdayOpen\":\"09:00\",\"weekdayClose\":\"18:00\",\"weekendOpen\":\"09:00\",\"weekendClose\":\"13:00\"}'::jsonb, '2026-03-02 03:04:05'), " +
+                "(6, '{\"weekdayOpen\":\"11:00\",\"weekdayClose\":\"12:00\"}'::jsonb, '2026-03-02 03:04:05')",
+        )
+
+        // when
+        val grouped = shelters.findById(1)
+        val byNumber = shelters.findByCareRegNo("CR-5")
+        val alone = shelters.findById(2)
+
+        // then
+        assertThat(grouped.publicInformation!!.weekdayOpen).`as`("원문은 그 등록 건 것 그대로").isEqualTo("00:00")
+        // 평일은 00:00~24:00을 빼면 과반이 없어 겹치는 구간, 휴무는 값을 적은 2건 중 절반 이상(공휴일 1건도 절반).
+        assertThat(grouped.publicHours).isEqualTo(ShelterHours("10:00", "17:00", "09:00", "13:00", listOf("일요일", "공휴일"), false))
+        assertThat(byNumber!!.publicHours).isEqualTo(grouped.publicHours)
+        assertThat(alone.publicHours).isNull()
     }
 
     @Test

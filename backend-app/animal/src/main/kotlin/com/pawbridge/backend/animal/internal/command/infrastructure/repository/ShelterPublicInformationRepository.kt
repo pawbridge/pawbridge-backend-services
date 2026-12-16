@@ -1,6 +1,7 @@
 package com.pawbridge.backend.animal.internal.command.infrastructure.repository
 
 import com.pawbridge.backend.animal.internal.command.infrastructure.entity.ShelterPublicInformation
+import com.pawbridge.backend.animal.internal.shelter.domain.ShelterRegistration
 import org.springframework.data.jpa.repository.Query
 import org.springframework.data.repository.Repository
 
@@ -14,7 +15,7 @@ interface ShelterPublicInformationRepository : Repository<ShelterPublicInformati
 
     /** 모든 보호소 등록 건의 이름, 전화, 주소(엔티티가 아닌 값으로 읽는다). 같은 시설을 가리는 데만 쓴다. */
     @Query(
-        "select new com.pawbridge.backend.animal.internal.command.infrastructure.repository.ShelterRegistration(" +
+        "select new com.pawbridge.backend.animal.internal.shelter.domain.ShelterRegistration(" +
             "s.id, s.name, s.phone, s.address) from Shelter s",
     )
     fun findShelterRegistrations(): List<ShelterRegistration>

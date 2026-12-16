@@ -1,5 +1,6 @@
 package com.pawbridge.backend.animal.internal.shelter.infrastructure
 
+import com.fasterxml.jackson.core.type.TypeReference
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.fasterxml.jackson.databind.node.ObjectNode
 import com.pawbridge.backend.animal.internal.application.AnimalInvalidRequestException
@@ -16,6 +17,10 @@ import com.pawbridge.backend.animal.internal.shelter.application.ShelterReads.Pr
 import com.pawbridge.backend.animal.internal.shelter.application.ShelterReads.PublicInformation
 import com.pawbridge.backend.animal.internal.shelter.application.ShelterReads.Search
 import com.pawbridge.backend.animal.internal.shelter.application.ShelterReads.Summary
+import com.pawbridge.backend.animal.internal.shelter.domain.ShelterFacility
+import com.pawbridge.backend.animal.internal.shelter.domain.ShelterHours
+import com.pawbridge.backend.animal.internal.shelter.domain.ShelterPublicHours
+import com.pawbridge.backend.animal.internal.shelter.domain.ShelterRegistration
 import org.springframework.dao.InvalidDataAccessApiUsageException
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.jdbc.core.RowCallbackHandler
@@ -142,8 +147,26 @@ class JdbcShelterReads : ShelterReads {
                 shelter.createdAt,
                 shelter.updatedAt,
                 information,
+                facilityHours(shelter.id!!),
             )
         }!!
+    }
+
+    // 한 시설이 계약한 시마다 따로 등록돼 등록 건마다 운영시간이 다르므로, 같은 시설의 등록 건 공공정보를 모아 정한다.
+    // 챗봇(ChatbotService.operatingHours)과 같은 규칙이다. 보호소 표 전체(운영 366행)의 네 칸을 한 번 더 읽는다.
+    private fun facilityHours(shelterId: Long): ShelterHours? {
+        val registrations = jdbc.query(
+            "SELECT id,name,phone,address FROM pawbridge_animal.shelters",
+            MapSqlParameterSource(),
+            RowMapper { row, _ -> ShelterRegistration(row.getLong("id"), row.getString("name"), row.getString("phone"), row.getString("address")) },
+        )
+        val facility = ShelterFacility.sameFacility(shelterId, registrations)
+        val hours = jdbc.query(
+            "SELECT details FROM pawbridge_animal.shelter_public_information WHERE shelter_id IN (:ids)",
+            MapSqlParameterSource("ids", facility),
+            RowMapper { row, _ -> ShelterPublicHours.fromDetails(mapper.readValue(row.getString("details"), DETAILS_MAP)) },
+        ).filterNotNull()
+        return ShelterPublicHours.assemble(hours)
     }
 
     private fun publicInformation(row: ResultSet): PublicInformation {
@@ -299,6 +322,8 @@ class JdbcShelterReads : ShelterReads {
 
     private companion object {
         private const val SUMMARY = "s.id,s.care_reg_no,s.name,s.phone,s.address,s.organization_name,s.created_at"
+        private val DETAILS_MAP = object : TypeReference<Map<String, Any?>>() {}
+
         private const val DETAILS = SUMMARY +
             ",s.owner_name,s.email,s.introduction,s.adoption_procedure,s.operating_hours,s.updated_at"
         private const val FROM = " FROM pawbridge_animal.shelters s "
@@ -528,6 +553,7 @@ class JdbcShelterReads : ShelterReads {
                 row.getString("operating_hours"),
                 s.createdAt,
                 row.getObject("updated_at", LocalDateTime::class.java),
+                null,
                 null,
             )
         }
