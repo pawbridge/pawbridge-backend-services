@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.DeserializationFeature
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.fasterxml.jackson.databind.SerializationFeature
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule
+import com.pawbridge.backend.store.internal.application.StoreInvalidRequestException
 import com.pawbridge.backend.store.internal.directorder.application.DirectOrders
 import com.pawbridge.backend.store.internal.orderadministration.application.AdminOrderNotFoundException
 import com.pawbridge.backend.store.internal.orderadministration.application.AdminOrders
@@ -250,10 +251,10 @@ class AdminOrderControllerTest {
 
     @ParameterizedTest
     @ValueSource(strings = ["{}", "{\"deliveryStatus\":null}"])
-    fun `배송 상태 값이 null일 때__배송 상태를 변경하면__null을 그대로 넘기고 서비스의 상태 예외를 전파한다`(body: String) {
+    fun `배송 상태 값이 null일 때__배송 상태를 변경하면__null을 그대로 넘기고 서비스의 입력 예외를 전파한다`(body: String) {
         // given
         current(7L)
-        val failure = IllegalStateException("Delivery status cannot be stored")
+        val failure = StoreInvalidRequestException("Delivery status cannot be stored")
 
         every { orders.updateDelivery(any(), any(), any()) } throws failure
 
@@ -323,10 +324,10 @@ class AdminOrderControllerTest {
 
     @ParameterizedTest
     @ValueSource(strings = ["{}", "{\"status\":null}"])
-    fun `주문 상태 값이 null일 때__주문 상태를 변경하면__null을 그대로 넘기고 서비스의 상태 예외를 전파한다`(body: String) {
+    fun `주문 상태 값이 null일 때__주문 상태를 변경하면__null을 그대로 넘기고 서비스의 입력 예외를 전파한다`(body: String) {
         // given
         current(7L)
-        val failure = IllegalStateException("Order status cannot be stored")
+        val failure = StoreInvalidRequestException("Order status cannot be stored")
 
         every { orders.updateStatus(any(), any(), any()) } throws failure
 

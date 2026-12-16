@@ -1,5 +1,6 @@
 package com.pawbridge.backend.store.internal.catalogwrite.web
 
+import com.pawbridge.backend.store.internal.application.StoreConflictException
 import com.pawbridge.backend.store.internal.application.StoreInvalidRequestException
 import com.pawbridge.backend.store.internal.catalogwrite.infrastructure.JpaCatalogCategories
 import com.pawbridge.backend.store.internal.catalogwrite.infrastructure.JpaCatalogOptions
@@ -235,12 +236,12 @@ class CatalogManagementControllerTest {
     }
 
     @Test
-    fun `카테고리와 상품 서비스가 입력 거절이나 상태 거절을 던질 때__요청하면__그 예외를 그대로 전파한다`() {
+    fun `카테고리와 상품 서비스가 입력 거절이나 상태 충돌을 던질 때__요청하면__그 예외를 그대로 전파한다`() {
         // given
         val categoryInvalid = StoreInvalidRequestException("synthetic self parent")
-        val categoryRefusal = IllegalStateException("synthetic child refusal")
+        val categoryRefusal = StoreConflictException(StoreConflictException.Conflict.CATEGORY_HAS_CHILDREN)
         val productInvalid = StoreInvalidRequestException("synthetic invalid input")
-        val productRefusal = IllegalStateException("synthetic cart refusal")
+        val productRefusal = StoreConflictException(StoreConflictException.Conflict.PRODUCT_IN_CART)
 
         every { categories.updateCategory(any(), any()) } throws categoryInvalid
         every { categories.deleteCategory(any()) } throws categoryRefusal
