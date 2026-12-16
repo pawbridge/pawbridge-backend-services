@@ -2,15 +2,15 @@ package com.pawbridge.backend
 
 import com.ninjasquad.springmockk.MockkBean
 import com.pawbridge.backend.boot.configuration.ReadSecurityConfiguration
+import com.pawbridge.backend.boot.web.CommonExceptionHandler
+import com.pawbridge.backend.store.internal.application.StoreInvalidRequestException
 import com.pawbridge.backend.store.internal.catalog.application.CatalogSearchUnavailableException
 import com.pawbridge.backend.store.internal.catalog.application.StoreCatalog
 import com.pawbridge.backend.store.internal.catalog.web.StoreCatalogController
-import com.pawbridge.backend.store.internal.catalog.web.StoreCatalogExceptionHandler
 import com.pawbridge.backend.store.internal.catalogwrite.infrastructure.JpaCatalogCategories
 import com.pawbridge.backend.store.internal.catalogwrite.infrastructure.JpaCatalogOptions
 import com.pawbridge.backend.store.internal.catalogwrite.infrastructure.JpaCatalogProducts
 import com.pawbridge.backend.store.internal.catalogwrite.infrastructure.S3ProductImages
-import com.pawbridge.backend.store.internal.catalogwrite.web.CatalogManagementExceptionHandler
 import com.pawbridge.backend.store.internal.catalogwrite.web.CategoryCreateRequest
 import com.pawbridge.backend.store.internal.catalogwrite.web.CategoryManagementController
 import com.pawbridge.backend.store.internal.catalogwrite.web.CategoryResponse
@@ -54,7 +54,7 @@ import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPat
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 import java.util.stream.Stream
 
-/** Actual ReadSecurity/JWT filter and scoped advice; only Store business collaborators are mocked. */
+/** Actual ReadSecurity/JWT filter and the common advice; only Store business collaborators are mocked. */
 @WebMvcTest(
     properties = ["pawbridge.store-catalog-management.enabled=true", "pawbridge.store-catalog.enabled=false"],
     excludeAutoConfiguration = [UserDetailsServiceAutoConfiguration::class],
@@ -65,9 +65,8 @@ import java.util.stream.Stream
         OptionManagementController::class,
         ProductImageController::class,
         CategoryManagementController::class,
-        CatalogManagementExceptionHandler::class,
         StoreCatalogController::class,
-        StoreCatalogExceptionHandler::class,
+        CommonExceptionHandler::class,
         ReadSecurityConfiguration::class,
         F3TestInputs.SecurityInputs::class,
     ],
@@ -220,11 +219,11 @@ class StoreCatalogManagementHttpTest {
     }
 
     @Test
-    fun `승인된 비즈니스 거절이 있을 때__조언이 처리하면__인증 밖에서 기존 스토어 오류를 보존한다`() {
+    fun `승인된 비즈니스 거절이 있을 때__공통 어드바이스가 처리하면__입력 거절은 400이고 나머지는 500이다`() {
         // given
         val adminToken = "Bearer " + F3TestInputs.token(7, "ROLE_ADMIN")
 
-        every { products.createProduct(any()) } throws IllegalArgumentException("synthetic input refusal")
+        every { products.createProduct(any()) } throws StoreInvalidRequestException("synthetic input refusal")
         every { products.deleteProduct(any()) } throws IllegalStateException("synthetic cart refusal")
         every { categories.deleteCategory(any()) } throws IllegalStateException("synthetic child refusal")
 
@@ -236,13 +235,14 @@ class StoreCatalogManagementHttpTest {
         // then
         created
             .andExpect(status().isBadRequest())
-            .andExpect(jsonPath("$.code").value("C001"))
+            .andExpect(jsonPath("$.errorCode").value("INVALID_REQUEST"))
+            .andExpect(jsonPath("$.message").value("입력값이 올바르지 않습니다."))
         deleted
             .andExpect(status().isInternalServerError())
-            .andExpect(jsonPath("$.code").value("C004"))
+            .andExpect(jsonPath("$.errorCode").value("INTERNAL_SERVER_ERROR"))
         categoryDeleted
             .andExpect(status().isInternalServerError())
-            .andExpect(jsonPath("$.code").value("C004"))
+            .andExpect(jsonPath("$.errorCode").value("INTERNAL_SERVER_ERROR"))
         verify(exactly = 1) { products.createProduct(any()) }
         verify(exactly = 1) { products.deleteProduct(8L) }
         verify(exactly = 1) { categories.deleteCategory(4L) }
@@ -307,9 +307,8 @@ class StoreCatalogManagementHttpTest {
         OptionManagementController::class,
         ProductImageController::class,
         CategoryManagementController::class,
-        CatalogManagementExceptionHandler::class,
         StoreCatalogController::class,
-        StoreCatalogExceptionHandler::class,
+        CommonExceptionHandler::class,
         ReadSecurityConfiguration::class,
         F3TestInputs.SecurityInputs::class,
     ],
@@ -335,7 +334,7 @@ class StoreCatalogManagementReadOnlyHttpTest {
 
     @ParameterizedTest
     @MethodSource("com.pawbridge.backend.StoreCatalogManagementHttpTest#reads")
-    fun `관리 없이 공개 카탈로그만 켜졌을 때__무관한 잘못된 베어러로 읽으면__공개 GET과 기존 읽기 조언을 유지한다`(
+    fun `관리 없이 공개 카탈로그만 켜졌을 때__무관한 잘못된 베어러로 읽으면__공개 GET을 유지한다`(
         path: String,
     ) {
         // given
@@ -373,7 +372,7 @@ class StoreCatalogManagementReadOnlyHttpTest {
     }
 
     @Test
-    fun `카탈로그 검색을 쓸 수 없을 때__공개 GET이 실패하면__관리 오류 캡처 없이 읽기 조언을 쓴다`() {
+    fun `카탈로그 검색을 쓸 수 없을 때__공개 GET이 실패하면__검색 준비 중 503을 준다`() {
         // given
         every { catalog.search(any()) } throws CatalogSearchUnavailableException()
 
@@ -383,7 +382,8 @@ class StoreCatalogManagementReadOnlyHttpTest {
         // then
         result
             .andExpect(status().isServiceUnavailable())
-            .andExpect(jsonPath("$.code").value("P006"))
+            .andExpect(jsonPath("$.errorCode").value("CATALOG_SEARCH_UNAVAILABLE"))
+            .andExpect(jsonPath("$.message").value("검색 서비스를 준비 중입니다. 잠시 후 다시 시도해 주세요."))
         verify(exactly = 1) { catalog.search(any()) }
         confirmVerified(catalog)
         confirmVerified(products, options, images, categories)

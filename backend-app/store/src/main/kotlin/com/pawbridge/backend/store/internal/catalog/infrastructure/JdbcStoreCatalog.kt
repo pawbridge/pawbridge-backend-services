@@ -1,5 +1,6 @@
 package com.pawbridge.backend.store.internal.catalog.infrastructure
 
+import com.pawbridge.backend.store.internal.application.StoreInvalidRequestException
 import com.pawbridge.backend.store.internal.catalog.application.CatalogSearchUnavailableException
 import com.pawbridge.backend.store.internal.catalog.application.StoreCatalog
 import org.springframework.dao.DataAccessException
@@ -24,24 +25,24 @@ class JdbcStoreCatalog(
         val page = request.page ?: 0
         val size = request.size ?: 20
         if (page < 0 || size < 1 || size > 100 || page.toLong() * size > 100_000L) {
-            throw IllegalArgumentException("검색 페이지 범위를 확인해 주세요.")
+            throw StoreInvalidRequestException("검색 페이지 범위를 확인해 주세요.")
         }
         val minPrice = request.minPrice
         val maxPrice = request.maxPrice
         if (minPrice != null && minPrice < 0 || maxPrice != null && maxPrice < 0 ||
             minPrice != null && maxPrice != null && minPrice > maxPrice
         ) {
-            throw IllegalArgumentException("가격 범위를 확인해 주세요.")
+            throw StoreInvalidRequestException("가격 범위를 확인해 주세요.")
         }
         val order = when (request.sortBy ?: "skuId") {
             "skuId" -> "sku_id"
             "price", "minPrice" -> "price"
             "createdAt" -> "created_at"
-            else -> throw IllegalArgumentException("지원하지 않는 정렬입니다.")
+            else -> throw StoreInvalidRequestException("지원하지 않는 정렬입니다.")
         }
         val direction = request.sortOrder ?: "desc"
         if (!direction.equals("asc", ignoreCase = true) && !direction.equals("desc", ignoreCase = true)) {
-            throw IllegalArgumentException("지원하지 않는 정렬 방향입니다.")
+            throw StoreInvalidRequestException("지원하지 않는 정렬 방향입니다.")
         }
         val keyword = request.keyword
         val query = terms.query(keyword)
@@ -156,7 +157,7 @@ class JdbcStoreCatalog(
                 },
             )
             if (products.isEmpty()) {
-                throw IllegalArgumentException("Product not found: $productId")
+                throw StoreInvalidRequestException("Product not found: $productId")
             }
             val product = products.first()
             val skus: List<StoreCatalog.Sku> = jdbc.query(
@@ -242,7 +243,7 @@ class JdbcStoreCatalog(
         transactions.execute {
             val groups = readOptions(OPTIONS + " WHERE g.id=:id", mapOf("id" to groupId))
             if (groups.isEmpty()) {
-                throw IllegalArgumentException("옵션 그룹을 찾을 수 없습니다: $groupId")
+                throw StoreInvalidRequestException("옵션 그룹을 찾을 수 없습니다: $groupId")
             }
             groups.first()
         }!!

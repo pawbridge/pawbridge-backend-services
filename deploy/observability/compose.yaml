@@ -1,18 +1,21 @@
-# pawbridge-obs: PawBridge 운영 호스트(Mac mini)용 관측성 스택 (Prometheus + Loki + Alloy + Grafana).
+# pawbridge-obs: PawBridge 운영 호스트(Mac mini)용 관측성 스택 (Prometheus + Loki + Alloy + Grafana + Phoenix).
 # 운영 앱 스택(pawbridge-prod)과 분리된 별도 compose 프로젝트다. 항상 프로젝트명을 명시해서 실행한다:
 #   docker compose -p pawbridge-obs --env-file .env up -d
 #
 # 네트워크 설계 (최소 노출 원칙):
 #   obs (이 프로젝트 전용, internal)   : prometheus / loki / alloy / grafana 사이의 내부 통신 전용.
 #                                        앱 컨테이너가 Loki push API나 Grafana에 닿지 못하게 분리한다.
-#   pawbridge-prod-private (external) : Prometheus만 붙는다. monolith:9464 를 scrape 하기 위해서다.
-#   pawbridge-prod-egress  (external) : Grafana만 붙는다. (1) 127.0.0.1:3000 포트 게시에는 internal 이 아닌
-#                                        네트워크가 필요하고, (2) Slack webhook 호출에 외부 접근이 필요하다.
-#   -> 호스트로 게시되는 포트는 Grafana 의 127.0.0.1:3000 하나뿐이다.
+#   pawbridge-prod-private (external) : Prometheus(monolith:9464 scrape)와 Phoenix(운영 PostgreSQL 의 phoenix
+#                                        데이터베이스에 저장, 챗봇이 기록을 보내는 길)가 붙는다.
+#   pawbridge-prod-egress  (external) : Grafana 와 Phoenix 가 붙는다. 127.0.0.1 포트 게시에는 internal 이 아닌
+#                                        네트워크가 필요하다. Grafana 는 Slack webhook 호출에도 쓴다.
+#                                        Phoenix 는 밖으로 나가는 기능을 설정으로 모두 끈다(아래 phoenix 서비스).
+#   -> 호스트로 게시되는 포트는 Grafana 의 127.0.0.1:3000 과 Phoenix 의 127.0.0.1:6006 둘이다.
 #
 # 시크릿: ${OBS_SECRETS} 디렉터리의 파일을 compose secrets 로 /run/secrets/<name> 에 마운트한다.
 #   - grafana-admin-password : Grafana admin 초기 비밀번호 + Prometheus 가 Grafana Alertmanager 로 알림 전송 시 사용
 #   - slack-webhook          : Slack Incoming Webhook URL (Grafana contact point 가 $__file{} 로 읽음)
+#   - phoenix.env            : Phoenix 비밀값(KEY=value 줄). Phoenix 는 파일에서 비밀값을 읽는 변수가 없어 env_file 로 넣는다.
 name: pawbridge-obs
 
 x-common: &common
@@ -152,6 +155,52 @@ services:
       timeout: 5s
       retries: 5
       start_period: 40s
+
+  # ---------------------------------------------------------------- Phoenix (챗봇 추적 기록)
+  # 챗봇(pawbridge-prod-python-api)이 질문 하나의 처리 과정을 OTLP/HTTP 로 보내고, 이 Mac 의 브라우저에서 본다.
+  # 화면과 수집이 같은 포트(6006)를 쓴다. 기록에는 질문, 답, 프롬프트 내용이 들어간다.
+  # 저장은 운영 PostgreSQL 서버의 phoenix 데이터베이스(전용 계정 phoenix, 서비스 자료는 못 본다). README "Phoenix" 참고.
+  phoenix:
+    <<: *common
+    image: arizephoenix/phoenix:version-23.0.0-nonroot@sha256:6eba59bb762a36c217c526a07c0c4b6d44a01aa50f4f6bd61d2410ff119c937b   # 23.0.0
+    container_name: pawbridge-obs-phoenix
+    environment:
+      TZ: UTC
+      # 로그인을 켠다. 켜면 화면뿐 아니라 수집(/v1/traces)도 키를 요구한다. 같은 망의 다른 컨테이너가 기록을 읽거나 지우지 못한다.
+      PHOENIX_ENABLE_AUTH: "true"
+      PHOENIX_CSRF_TRUSTED_ORIGINS: http://localhost:6006,http://127.0.0.1:6006
+      PHOENIX_POSTGRES_HOST: pawbridge-prod-postgres
+      PHOENIX_POSTGRES_PORT: "5432"
+      PHOENIX_POSTGRES_DB: phoenix
+      PHOENIX_POSTGRES_USER: phoenix
+      # 기록 보관 일수. 정리가 주 1회(일요일 0시 UTC)라 실제로는 최장 7일 더 남는다(358 + 7 = 365).
+      # 주의: 이 값은 기본 보관 정책을 "처음 만들 때"만 읽힌다. 이후에는 Phoenix 화면(Settings > Data Retention)에서 바꾼다.
+      PHOENIX_DEFAULT_RETENTION_POLICY_DAYS: "358"
+      # 스스로 밖으로 나가는 요청(웹 글꼴, 사용 통계, 모델 가격 갱신 등)을 모두 끈다. 판을 올릴 때 새 외부 통신 기능이 생겼는지 본다.
+      PHOENIX_ALLOW_EXTERNAL_RESOURCES: "false"
+      PHOENIX_TELEMETRY_ENABLED: "false"
+      PHOENIX_DISABLE_MODEL_COST_AUTO_UPDATE: "true"
+      # 쓰지 않는 기능을 끈다: 화면 안의 AI 도우미(모델 호출)와 그 서버 측 bash 도구, MCP 서버, OAuth2 인증 서버.
+      PHOENIX_DISABLE_AGENT_ASSISTANT: "true"
+      PHOENIX_AGENTS_DISABLE_BASH: "true"
+      PHOENIX_ENABLE_MCP_SERVER: "false"
+      PHOENIX_ENABLE_OAUTH2_AUTHORIZATION_SERVER: "false"
+      # 저장이 밀릴 때 메모리에 쌓아 두는 기록 수 상한(기본 20000). 질문이 적은 서비스라 낮게 둔다.
+      PHOENIX_MAX_SPANS_QUEUE_SIZE: "2000"
+    # PHOENIX_SECRET, PHOENIX_DEFAULT_ADMIN_INITIAL_PASSWORD, PHOENIX_POSTGRES_PASSWORD
+    env_file: [{path: "${OBS_SECRETS:?OBS_SECRETS 가 비어 있음 (.env 확인)}/phoenix.env", format: raw}]
+    ports:
+      - "127.0.0.1:6006:6006" # 이 Mac 에서만 열린다
+    networks:
+      - prod_private
+      - prod_egress
+    mem_limit: 1g
+    healthcheck:
+      test: ["CMD", "/usr/bin/python3.13", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:6006/healthz', timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 60s
 
 secrets:
   grafana-admin-password:

@@ -20,11 +20,22 @@ UTC = dt.timezone.utc
 BUCKET = "pawbridge-backups"
 PREFIX = "postgresql/v1/"
 FILES = {"database.dump.age", "roles.sql.age", "manifest.json.age"}
+# 같은 서버에 있으면 따로 내보내는 관측 도구(Phoenix)의 데이터베이스. 없어도, 실패해도 서비스 백업은 그대로 간다.
+# 그 데이터베이스를 쓰는 계정 이름도 같다(deploy/observability/README.md 9절).
+EXTRA_DATABASE = "phoenix"
+EXTRA_FILE = "phoenix.dump.age"
+OPTIONAL_FILES = {EXTRA_FILE}
+# 선택 내보내기 한 번에 주는 시간(초). 서비스 덤프와 올리기에 쓸 시간을 남긴다.
+EXTRA_TIMEOUT = 300
 RUN_RE = re.compile(r"(\d{8}T\d{6}Z)-([a-f0-9]{32})")
 
 
 class BackupError(RuntimeError):
     pass
+
+
+class Deadline(BackupError):
+    """전체 마감. 선택 단계의 실패 처리가 삼키지 않게 따로 둔다."""
 
 
 def emit(event, **fields):
@@ -256,6 +267,37 @@ def legacy_application_reads(connection):
     return reads
 
 
+def capture_extra(cfg, recipient, directory):
+    """같은 서버의 phoenix 데이터베이스를 따로 내보내고 테이블별 행 수를 돌려준다. 그 데이터베이스가 없으면 None.
+
+    서비스 덤프가 끝난 뒤에 부른다. 여기서 난 실패는 기록만 하고 삼킨다(전체 마감은 예외): 관측 기록 때문에
+    서비스 백업이 빠지면 안 된다. 실패하면 반쯤 쓴 파일을 지워 올라가지 않게 한다.
+    """
+    output = directory / EXTRA_FILE
+    try:
+        import psycopg
+        with cfg.connect() as connection:
+            if not connection.execute("SELECT 1 FROM pg_database WHERE datname=%s", (EXTRA_DATABASE,)).fetchone():
+                return None
+        extra = dataclasses.replace(cfg, database=EXTRA_DATABASE, timeout=min(cfg.timeout, EXTRA_TIMEOUT))
+        with extra.connect() as connection:
+            connection.isolation_level = psycopg.IsolationLevel.REPEATABLE_READ
+            connection.read_only = True
+            connection.execute(f"SET statement_timeout = {extra.timeout * 1000}")
+            snapshot = connection.execute("SELECT pg_export_snapshot()").fetchone()[0]
+            emit("backup_phase", phase="extra_database_export", database=EXTRA_DATABASE)
+            encrypt_command(["pg_dump", "--format=custom", "--compress=gzip:6", "--no-password",
+                             "--lock-wait-timeout=30s", "--snapshot=" + snapshot,
+                             "--dbname=" + EXTRA_DATABASE], recipient, output, extra.pg_env(), extra.timeout)
+            return {"tables": database_proof(connection)["tables"]}
+    except Deadline:
+        raise
+    except Exception as exc:
+        output.unlink(missing_ok=True)
+        emit("backup_extra_failed", database=EXTRA_DATABASE, error_type=type(exc).__name__)
+        return None
+
+
 def capture(cfg, recipient, directory, run):
     import psycopg
     with cfg.connect() as connection:
@@ -283,10 +325,13 @@ def capture(cfg, recipient, directory, run):
         proof = database_proof(connection, cfg.content_proof)
     if before_roles != role_signature(cfg):
         raise BackupError("roles changed during backup; nothing will be published")
+    extra = capture_extra(cfg, recipient, directory)
     manifest = {"format": 1, "run": run, "database": cfg.database, "server_version": server_version,
                 "content_proof": cfg.content_proof, "proof": proof,
                 "roles_signature": before_roles,
                 "recipient_sha256": hashlib.sha256(recipient.encode()).hexdigest()}
+    if extra:
+        manifest["extra"] = {EXTRA_DATABASE: extra}
     # 작은 매니페스트도 표준 입력에서 암호화하고 평문 파일을 만들지 않는다.
     process = subprocess.run(["age", "--encrypt", "--recipient", recipient],
                              input=json.dumps(manifest, ensure_ascii=False, sort_keys=True).encode(),
@@ -336,7 +381,8 @@ def validate_marker(key, data, prefix=PREFIX):
     if marker.get("created_at") != created.isoformat():
         raise BackupError("marker timestamp does not match run identifier")
     files = marker.get("files", {})
-    if set(files) != FILES:
+    # 필수 셋은 모두 있어야 하고, 그 밖에는 검토한 선택 파일만 허용한다. 선택 파일이 없던 때의 백업도 그대로 유효하다.
+    if not FILES <= set(files) or set(files) - FILES - OPTIONAL_FILES:
         raise BackupError("incomplete backup manifest")
     for name, entry in files.items():
         if entry.get("key") != run_prefix + name or type(entry.get("size")) is not int or entry["size"] <= 0:
@@ -396,7 +442,7 @@ def prune(client, cfg, current_run, now):
     for key in keys:
         relative = key.removeprefix(cfg.prefix)
         parts = relative.split("/")
-        if not key.startswith(cfg.prefix) or len(parts) != 2 or parts[1] not in FILES:
+        if not key.startswith(cfg.prefix) or len(parts) != 2 or parts[1] not in FILES | OPTIONAL_FILES:
             continue
         try:
             created = parse_run(parts[0])
@@ -420,7 +466,7 @@ def run_backup(cfg, client=None, capture_fn=capture, now=None):
         capture_fn(cfg, recipient, directory, run)
         files = {}
         emit("backup_phase", phase="encrypted_upload", run=run)
-        for name in sorted(FILES):
+        for name in sorted(FILES) + sorted(name for name in OPTIONAL_FILES if (directory / name).is_file()):
             path = directory / name
             size, hash_ = path.stat().st_size, digest(path)
             if not size:
@@ -452,7 +498,7 @@ def main():
     try:
         cfg = Config.from_env()
         def deadline(signum, frame):
-            raise BackupError("overall backup deadline exceeded")
+            raise Deadline("overall backup deadline exceeded")
         signal.signal(signal.SIGALRM, deadline)
         signal.alarm(cfg.timeout)
         run_backup(cfg)

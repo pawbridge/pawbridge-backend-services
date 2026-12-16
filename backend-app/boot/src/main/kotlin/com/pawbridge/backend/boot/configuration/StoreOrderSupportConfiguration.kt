@@ -4,7 +4,6 @@ import com.pawbridge.backend.store.api.StoreOrderActors
 import com.pawbridge.backend.store.internal.catalog.infrastructure.KoreanSearchTerms
 import com.pawbridge.backend.store.internal.directorder.application.DirectOrders
 import com.pawbridge.backend.store.internal.directorder.infrastructure.JpaDirectOrders
-import com.pawbridge.backend.store.internal.directorder.web.DirectOrderExceptionHandler
 import com.pawbridge.backend.store.internal.directorder.web.OrderReadController
 import jakarta.persistence.EntityManager
 import javax.sql.DataSource
@@ -16,7 +15,7 @@ import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate
 import org.springframework.transaction.support.TransactionTemplate
 
-/** Imported only by an enabled Direct or Cart feature; one shared facade, GET and advice. */
+/** Imported only by an enabled Direct or Cart feature; one shared facade and GET. */
 @Configuration(proxyBeanMethods = false)
 @Import(StoreJpaWriterConfiguration::class)
 class StoreOrderSupportConfiguration {
@@ -47,10 +46,5 @@ class StoreOrderSupportConfiguration {
     @Bean
     fun orderReadController(orders: DirectOrders): OrderReadController {
         return OrderReadController(orders)
-    }
-
-    @Bean
-    fun directOrderExceptionHandler(): DirectOrderExceptionHandler {
-        return DirectOrderExceptionHandler()
     }
 }

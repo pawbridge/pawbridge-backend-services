@@ -1,6 +1,7 @@
 package com.pawbridge.backend.store.internal.catalogwrite.infrastructure
 
 import com.fasterxml.jackson.databind.ObjectMapper
+import com.pawbridge.backend.store.internal.application.StoreInvalidRequestException
 import com.pawbridge.backend.store.internal.catalogwrite.infrastructure.jpa.repository.OptionValueRepository
 import com.pawbridge.backend.store.internal.catalogwrite.infrastructure.jpa.repository.SKUValueRepository
 import com.pawbridge.backend.store.internal.catalogwrite.web.SkuCreateDto
@@ -96,7 +97,7 @@ class ProductSkusTest {
         val thrown = assertThatThrownBy { subject.createSkus(Product.builder().build(), listOf(dto)) }
 
         // then
-        thrown.isInstanceOf(IllegalArgumentException::class.java)
+        thrown.isInstanceOf(StoreInvalidRequestException::class.java)
         verify(exactly = 1) { options.findAllByIdWithLock(listOf(9L)) }
         confirmVerified(skus, links)
     }

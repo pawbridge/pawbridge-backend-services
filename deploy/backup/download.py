@@ -4,7 +4,8 @@ import argparse
 import hashlib
 import os
 from pathlib import Path
-from backup import BUCKET, PREFIX, BackupError, emit, parse_run, read_object, storage_client, validate_marker
+from backup import (BUCKET, FILES, OPTIONAL_FILES, PREFIX, BackupError, emit, parse_run, read_object, storage_client,
+                    validate_marker)
 
 
 def download_bundle(client, run, destination):
@@ -15,10 +16,13 @@ def download_bundle(client, run, destination):
     key = PREFIX + run + "/complete.json"
     payload = read_object(client, BUCKET, key)
     marker, _ = validate_marker(key, payload)
-    if sum(entry["size"] for entry in marker["files"].values()) > 16 * 1024 ** 3:
+    limit = 16 * 1024 ** 3
+    required = sum(marker["files"][name]["size"] for name in FILES)
+    if required > limit:
         raise BackupError("recovery bundle exceeds reviewed 16 GiB limit")
     directory.mkdir(mode=0o700)
-    for name, entry in sorted(marker["files"].items()):
+
+    def fetch(name, entry):
         hash_ = hashlib.sha256()
         size = 0
         obj = client.get_object(Bucket=BUCKET, Key=entry["key"])
@@ -33,9 +37,25 @@ def download_bundle(client, run, destination):
             os.fsync(out.fileno())
         if size != entry["size"] or hash_.hexdigest() != entry["sha256"]:
             raise BackupError("downloaded encrypted object checksum mismatch")
+
+    received = 0
+    for name, entry in sorted(marker["files"].items()):
+        if name not in OPTIONAL_FILES:
+            fetch(name, entry)
+            received += entry["size"]
+            continue
+        # 선택 파일(phoenix)이 깨졌거나 너무 커도 서비스 복구 묶음은 완성한다. 그 파일만 빼고 알린다.
+        try:
+            if required + entry["size"] > limit:
+                raise BackupError("optional archive exceeds reviewed 16 GiB limit")
+            fetch(name, entry)
+            received += entry["size"]
+        except Exception as exc:
+            (directory / name).unlink(missing_ok=True)
+            emit("recovery_download_extra_skipped", file=name, error_type=type(exc).__name__)
     # 검증 완료 후에만 로컬 완료 표시를 쓴다. 중단된 폴더는 재사용하지 않는다.
     (directory / "complete.json").write_bytes(payload)
-    emit("recovery_download_completed", run=run, encrypted_bytes=sum(f["size"] for f in marker["files"].values()))
+    emit("recovery_download_completed", run=run, encrypted_bytes=received)
     return marker
 
 

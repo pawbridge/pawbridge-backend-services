@@ -1,5 +1,6 @@
 package com.pawbridge.backend.store.internal.catalogwrite.infrastructure
 
+import com.pawbridge.backend.store.internal.application.StoreInvalidRequestException
 import org.springframework.web.multipart.MultipartFile
 import software.amazon.awssdk.core.sync.RequestBody
 import software.amazon.awssdk.services.s3.S3Client
@@ -50,16 +51,16 @@ class S3ProductImages(
 
     private fun validateFileType(file: MultipartFile) {
         if (file.isEmpty) {
-            throw IllegalArgumentException("Image file must not be empty")
+            throw StoreInvalidRequestException("Image file must not be empty")
         }
         if (file.size > MAX_IMAGE_SIZE_BYTES) {
-            throw IllegalArgumentException("Image file must not exceed 5MB")
+            throw StoreInvalidRequestException("Image file must not exceed 5MB")
         }
 
         val contentType = file.contentType
         // Java String.toLowerCase() uses the default locale, so this does too.
         if (contentType == null || !ALLOWED_IMAGE_TYPES.contains(contentType.lowercase(Locale.getDefault()))) {
-            throw IllegalArgumentException("Invalid file type. Allowed: $ALLOWED_IMAGE_TYPES")
+            throw StoreInvalidRequestException("Invalid file type. Allowed: $ALLOWED_IMAGE_TYPES")
         }
     }
 

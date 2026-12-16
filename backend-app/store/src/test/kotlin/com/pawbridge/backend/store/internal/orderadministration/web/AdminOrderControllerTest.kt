@@ -8,14 +8,16 @@ import com.pawbridge.backend.store.internal.directorder.application.DirectOrders
 import com.pawbridge.backend.store.internal.orderadministration.application.AdminOrderNotFoundException
 import com.pawbridge.backend.store.internal.orderadministration.application.AdminOrders
 import com.pawbridge.backend.store.internal.orderadministration.application.AdministratorRejectedException
+import com.pawbridge.backend.store.internal.rejection
 import io.mockk.confirmVerified
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
-import jakarta.persistence.PersistenceException
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertInstanceOf
+import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -25,8 +27,10 @@ import org.junit.jupiter.params.provider.MethodSource
 import org.junit.jupiter.params.provider.ValueSource
 import org.springframework.data.web.PageableHandlerMethodArgumentResolver
 import org.springframework.http.MediaType
+import org.springframework.http.converter.HttpMessageNotReadableException
 import org.springframework.http.converter.json.MappingJackson2HttpMessageConverter
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken
+import org.springframework.security.core.AuthenticationException
 import org.springframework.security.core.GrantedAuthority
 import org.springframework.security.core.context.SecurityContextHolder
 import org.springframework.security.web.method.annotation.AuthenticationPrincipalArgumentResolver
@@ -35,11 +39,10 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
-import org.springframework.test.web.servlet.result.MockMvcResultMatchers.content
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 import org.springframework.test.web.servlet.setup.MockMvcBuilders
-import org.springframework.transaction.TransactionSystemException
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException
 import java.time.LocalDateTime
 import java.util.stream.Stream
 
@@ -59,7 +62,6 @@ class AdminOrderControllerTest {
     fun setup() {
         SecurityContextHolder.clearContext()
         mvc = MockMvcBuilders.standaloneSetup(AdminOrderController(orders))
-            .setControllerAdvice(AdminOrderExceptionHandler())
             .setCustomArgumentResolvers(AuthenticationPrincipalArgumentResolver(), PageableHandlerMethodArgumentResolver())
             .setMessageConverters(MappingJackson2HttpMessageConverter(json)).build()
     }
@@ -168,7 +170,7 @@ class AdminOrderControllerTest {
 
     @ParameterizedTest
     @MethodSource("principals")
-    fun `주체가 없거나 숫자가 아니고 관리자 헤더가 위조됐을 때__어느 엔드포인트든 호출하면__애플리케이션 호출 없이 401을 돌려준다`(
+    fun `주체가 없거나 숫자가 아니고 관리자 헤더가 위조됐을 때__어느 엔드포인트든 호출하면__애플리케이션 호출 없이 인증 예외로 멈춘다`(
         kind: String,
         op: String,
     ) {
@@ -178,79 +180,53 @@ class AdminOrderControllerTest {
         }
 
         // when
-        val result = mvc.perform(request(op).header("X-User-Id", "99").header("X-User-Role", "ROLE_ADMIN"))
+        val rejection = mvc.rejection(request(op).header("X-User-Id", "99").header("X-User-Role", "ROLE_ADMIN"))
 
         // then
-        result.andExpect(status().isUnauthorized()).andExpect(content().string(""))
+        assertInstanceOf(AuthenticationException::class.java, rejection)
         confirmVerified(orders)
     }
 
     @ParameterizedTest
-    @ValueSource(strings = ["list", "get", "write", "status"])
-    fun `현재 DB 기준 관리자가 거부됐을 때__어느 엔드포인트든 호출하면__403과 C006 코드를 돌려준다`(op: String) {
+    @MethodSource("failures")
+    fun `관리자 거부나 없는 주문이 날 때__목록이나 상세를 읽으면__그 예외를 그대로 전파한다`(
+        op: String,
+        failure: RuntimeException,
+    ) {
         // given
         current(7L)
-        val failure = AdministratorRejectedException()
 
         if (op == "list") {
             every { orders.list(any(), any()) } throws failure
-        } else if (op == "get") {
-            every { orders.get(any(), any()) } throws failure
-        } else if (op == "status") {
-            every { orders.updateStatus(any(), any(), any()) } throws failure
         } else {
-            every { orders.updateDelivery(any(), any(), any()) } throws failure
+            every { orders.get(any(), any()) } throws failure
         }
 
         // when
-        val result = mvc.perform(request(op))
+        val rejection = mvc.rejection(request(op))
 
         // then
-        result.andExpect(status().isForbidden()).andExpect(jsonPath("\$.code").value("C006"))
-    }
-
-    @Test
-    fun `없는 주문일 때__조회와 변경을 하면__원래의 404와 400 구분을 지킨다`() {
-        // given
-        current(7L)
-
-        every { orders.get(any(), any()) } throws AdminOrderNotFoundException()
-        every { orders.updateDelivery(any(), any(), any()) } throws IllegalArgumentException("private missing id")
-        every { orders.updateStatus(any(), any(), any()) } throws IllegalArgumentException("private missing id")
-
-        // when
-        val readResult = mvc.perform(request("get"))
-        val writeResult = mvc.perform(request("write"))
-        val statusResult = mvc.perform(request("status"))
-
-        // then
-        readResult.andExpect(status().isNotFound())
-            .andExpect(jsonPath("\$.code").value("O001"))
-            .andExpect(jsonPath("\$.message").value("주문을 찾을 수 없습니다."))
-        writeResult.andExpect(status().isBadRequest()).andExpect(jsonPath("\$.code").value("C001"))
-        statusResult.andExpect(status().isBadRequest()).andExpect(jsonPath("\$.code").value("C001"))
+        assertSame(failure, rejection)
     }
 
     @ParameterizedTest
     @ValueSource(strings = ["status", "deliveryStatus", "userId"])
-    fun `목록 쿼리 타입이 잘못됐을 때__목록을 조회하면__애플리케이션 호출 전에 필드 타입 오류를 돌려준다`(field: String) {
+    fun `목록 쿼리 타입이 잘못됐을 때__목록을 조회하면__애플리케이션 호출 전에 그 파라미터의 형식 오류로 멈춘다`(field: String) {
         // given
         current(7L)
 
         // when
-        val result = mvc.perform(get("/api/v1/admin/orders").param(field, "bad"))
+        val rejection = mvc.rejection(get("/api/v1/admin/orders").param(field, "bad"))
 
         // then
-        result.andExpect(status().isBadRequest())
-            .andExpect(jsonPath("\$.code").value("C005"))
-            .andExpect(jsonPath("\$.errors[0].field").value(field))
-            .andExpect(jsonPath("\$.errors[0].reason").value("typeMismatch"))
+        val mismatch = assertInstanceOf(MethodArgumentTypeMismatchException::class.java, rejection)
+        assertEquals(field, mismatch.name)
         confirmVerified(orders)
     }
 
     @ParameterizedTest
     @ValueSource(strings = ["get", "write", "status"])
-    fun `주문 ID 타입이 잘못됐을 때__접근하면__원래의 잘못된 타입 계약을 따른다`(op: String) {
+    fun `주문 ID 타입이 잘못됐을 때__접근하면__애플리케이션 호출 전에 orderId 형식 오류로 멈춘다`(op: String) {
         // given
         current(7L)
         val call = if (op == "get") {
@@ -264,73 +240,49 @@ class AdminOrderControllerTest {
         }
 
         // when
-        val result = mvc.perform(call)
+        val rejection = mvc.rejection(call)
 
         // then
-        result.andExpect(status().isBadRequest())
-            .andExpect(jsonPath("\$.code").value("C005"))
-            .andExpect(jsonPath("\$.errors[0].field").value("orderId"))
+        val mismatch = assertInstanceOf(MethodArgumentTypeMismatchException::class.java, rejection)
+        assertEquals("orderId", mismatch.name)
         confirmVerified(orders)
     }
 
     @ParameterizedTest
     @ValueSource(strings = ["{}", "{\"deliveryStatus\":null}"])
-    fun `배송 상태 값이 null일 때__배송 상태를 변경하면__원래의 500 일반 실패 계열을 유지한다`(body: String) {
+    fun `배송 상태 값이 null일 때__배송 상태를 변경하면__null을 그대로 넘기고 서비스의 상태 예외를 전파한다`(body: String) {
         // given
         current(7L)
+        val failure = IllegalStateException("Delivery status cannot be stored")
 
-        every { orders.updateDelivery(any(), any(), any()) } throws IllegalStateException("Delivery status cannot be stored")
+        every { orders.updateDelivery(any(), any(), any()) } throws failure
 
         // when
-        val response = mvc.perform(
+        val rejection = mvc.rejection(
             patch("/api/v1/admin/orders/33/delivery-status").contentType(MediaType.APPLICATION_JSON).content(body),
-        ).andExpect(status().isInternalServerError())
-            .andExpect(jsonPath("\$.code").value("C004")).andReturn().response.contentAsString
+        )
 
         // then
-        assertFalse(response.contains("private"))
+        assertSame(failure, rejection)
         verify(exactly = 1) { orders.updateDelivery(7, 33, null) }
     }
 
     @ParameterizedTest
     @ValueSource(strings = ["{\"deliveryStatus\":\"UNKNOWN\"}", "{"])
-    fun `잘못된 열거값 JSON이거나 깨진 JSON일 때__배송 상태를 변경하면__원래의 일반 서버 오류 바인딩 계열을 돌려준다`(
+    fun `잘못된 열거값 JSON이거나 깨진 JSON일 때__배송 상태를 변경하면__애플리케이션 호출 전에 본문 읽기 실패로 멈춘다`(
         body: String,
     ) {
         // given
         current(7L)
 
         // when
-        val result = mvc.perform(
+        val rejection = mvc.rejection(
             patch("/api/v1/admin/orders/33/delivery-status").contentType(MediaType.APPLICATION_JSON).content(body),
         )
 
         // then
-        result.andExpect(status().isInternalServerError()).andExpect(jsonPath("\$.code").value("C004"))
+        assertInstanceOf(HttpMessageNotReadableException::class.java, rejection)
         confirmVerified(orders)
-    }
-
-    @ParameterizedTest
-    @ValueSource(strings = ["query", "commit"])
-    fun `DB나 커밋 실패가 났을 때__배송 상태를 변경하면__SQL이나 주문 정보 없이 500을 돌려준다`(kind: String) {
-        // given
-        current(7L)
-        val failure: RuntimeException = if (kind == "query") {
-            PersistenceException("private query")
-        } else {
-            TransactionSystemException("private commit")
-        }
-
-        every { orders.updateDelivery(any(), any(), any()) } throws failure
-
-        // when
-        val body = mvc.perform(request("write")).andExpect(status().isInternalServerError())
-            .andExpect(jsonPath("\$.code").value("C004"))
-            .andReturn().response.contentAsString
-
-        // then
-        assertFalse(body.contains("private"))
-        assertFalse(body.contains("address"))
     }
 
     @Test
@@ -371,39 +323,38 @@ class AdminOrderControllerTest {
 
     @ParameterizedTest
     @ValueSource(strings = ["{}", "{\"status\":null}"])
-    fun `주문 상태 값이 null일 때__주문 상태를 변경하면__원래의 500 일반 실패 계열을 유지한다`(body: String) {
+    fun `주문 상태 값이 null일 때__주문 상태를 변경하면__null을 그대로 넘기고 서비스의 상태 예외를 전파한다`(body: String) {
         // given
         current(7L)
+        val failure = IllegalStateException("Order status cannot be stored")
 
-        every { orders.updateStatus(any(), any(), any()) } throws IllegalStateException("Order status cannot be stored")
+        every { orders.updateStatus(any(), any(), any()) } throws failure
 
         // when
-        val result = mvc.perform(
+        val rejection = mvc.rejection(
             patch("/api/v1/admin/orders/33/status").contentType(MediaType.APPLICATION_JSON).content(body),
         )
 
         // then
-        result.andExpect(status().isInternalServerError())
-            .andExpect(jsonPath("\$.code").value("C004"))
+        assertSame(failure, rejection)
         verify(exactly = 1) { orders.updateStatus(7, 33, null) }
     }
 
     @ParameterizedTest
     @ValueSource(strings = ["{\"status\":\"UNKNOWN\"}", "{"])
-    fun `잘못된 상태 열거값이거나 깨진 JSON일 때__주문 상태를 변경하면__원래의 일반 서버 오류 바인딩 계열을 돌려준다`(
+    fun `잘못된 상태 열거값이거나 깨진 JSON일 때__주문 상태를 변경하면__애플리케이션 호출 전에 본문 읽기 실패로 멈춘다`(
         body: String,
     ) {
         // given
         current(7L)
 
         // when
-        val result = mvc.perform(
+        val rejection = mvc.rejection(
             patch("/api/v1/admin/orders/33/status").contentType(MediaType.APPLICATION_JSON).content(body),
         )
 
         // then
-        result.andExpect(status().isInternalServerError())
-            .andExpect(jsonPath("\$.code").value("C004"))
+        assertInstanceOf(HttpMessageNotReadableException::class.java, rejection)
         confirmVerified(orders)
     }
 
@@ -424,5 +375,11 @@ class AdminOrderControllerTest {
             return Stream.of("missing", "text")
                 .flatMap { kind -> Stream.of("list", "get", "write", "status").map { op -> Arguments.of(kind, op) } }
         }
+
+        @JvmStatic
+        fun failures(): Stream<Arguments> = Stream.of(
+            Arguments.of("list", AdministratorRejectedException()),
+            Arguments.of("get", AdminOrderNotFoundException()),
+        )
     }
 }

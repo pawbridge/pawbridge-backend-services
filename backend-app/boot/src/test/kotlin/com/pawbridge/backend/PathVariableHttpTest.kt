@@ -1,13 +1,11 @@
 package com.pawbridge.backend
 
-import com.fasterxml.jackson.databind.ObjectMapper
 import io.mockk.clearAllMocks
 import io.mockk.confirmVerified
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.AfterAll
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
-import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.MethodSource
@@ -56,26 +54,6 @@ class PathVariableHttpTest {
         confirmVerified(*RelaxedBeans.mocks.toTypedArray())
     }
 
-    @Test
-    fun `숫자가 아닌 주문 ID가 주어졌을 때__모의 결제를 요청하면__업무 호출 없이 타입 오류 목록을 준다`() {
-        // given
-        val request = request(HttpMethod.POST, "/api/v1/orders/abc/payment")
-            .header("Authorization", SecurityChainFixture.bearer(7, "ROLE_USER"))
-
-        // when
-        val result = mvc.perform(request).andReturn().response
-
-        // then
-        val json = ObjectMapper().readTree(result.contentAsByteArray)
-        assertThat(result.status).isEqualTo(400)
-        assertThat(json.path("message").asText()).isEqualTo("요청 값의 형식이 올바르지 않습니다.")
-        assertThat(json.path("code").asText()).isEqualTo("C005")
-        assertThat(json.path("errors").get(0).path("field").asText()).isEqualTo("orderId")
-        assertThat(json.path("errors").get(0).path("value").asText()).isEqualTo("abc")
-        assertThat(json.path("errors").get(0).path("reason").asText()).isEqualTo("typeMismatch")
-        confirmVerified(*RelaxedBeans.mocks.toTypedArray())
-    }
-
     @AfterEach
     fun noLeftoverIdentity() {
         assertThat(org.springframework.security.core.context.SecurityContextHolder.getContext().authentication).isNull()
@@ -110,7 +88,7 @@ class PathVariableHttpTest {
 
         @JvmStatic
         fun rows(): List<Row> = buildList {
-            // 게시판과 user는 공통 어드바이스가 응답한다. 문구에 경로 변수 이름이 들어간다.
+            // 모든 기능이 공통 어드바이스로 응답한다. 문구에 경로 변수 이름이 들어간다.
             fun common(
                 method: String,
                 template: String,
@@ -152,6 +130,10 @@ class PathVariableHttpTest {
             common("PUT", "/api/v1/admin/users/{x}", "userId", listOf("bad"), "ROLE_ADMIN", json = "{}")
             common("POST", "/api/v1/favorites/{x}", "animalId", listOf("bad"), "ROLE_USER")
             common("GET", "/api/v1/favorites/{x}/check", "animalId", listOf("abc", "1.5", OVERFLOW, "-9223372036854775809"), "ROLE_USER")
+            // store: 모의 결제(상점의 나머지 경로는 계약 시험 기록이 실제 앱으로 본다)
+            common("POST", "/api/v1/orders/{x}/payment", "orderId", longs, "ROLE_USER")
+            // 공백 경로 값은 null로 변환된 뒤 필수 값 누락이 되지만, 형식 오류와 같은 문구를 준다.
+            common("POST", "/api/v1/orders/{x}/payment", "orderId", listOf(" "), "ROLE_USER")
         }
     }
 }

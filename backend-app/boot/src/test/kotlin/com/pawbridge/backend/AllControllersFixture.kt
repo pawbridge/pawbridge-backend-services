@@ -24,8 +24,10 @@ import com.pawbridge.backend.community.internal.post.web.AdminPostUpdateControll
 import com.pawbridge.backend.community.internal.post.web.PostDeleteController
 import com.pawbridge.backend.community.internal.post.web.PostReadController
 import com.pawbridge.backend.community.internal.post.web.PostUpdateController
+import com.pawbridge.backend.store.internal.cart.web.CartController
+import com.pawbridge.backend.store.internal.directorder.web.OrderReadController
+import com.pawbridge.backend.store.internal.orderadministration.web.AdminOrderController
 import com.pawbridge.backend.store.internal.payment.web.MockOrderPaymentController
-import com.pawbridge.backend.store.internal.payment.web.MockOrderPaymentExceptionHandler
 import com.pawbridge.backend.user.internal.adminupdate.web.AdminUserUpdateController
 import com.pawbridge.backend.user.internal.animalactivity.web.UserAnimalActivitiesController
 import com.pawbridge.backend.user.internal.deletion.web.AdminUserDeletionController
@@ -75,12 +77,12 @@ class AllControllers {
             NoteBlockListController::class, NoteDeletionController::class, NoteFavoriteController::class,
             NoteReadMutationController::class, NoteStreamController::class, NoteRecipientController::class,
             NoteNotificationsController::class, PrivateNoteReadController::class, TotalUserCountController::class,
-            UserAnimalActivitiesController::class, MockOrderPaymentController::class,
+            UserAnimalActivitiesController::class, MockOrderPaymentController::class, OrderReadController::class,
+            CartController::class, AdminOrderController::class,
         )
 
         val HANDLERS: List<KClass<*>> = listOf(
             NoteStreamExceptionHandler::class,
-            MockOrderPaymentExceptionHandler::class,
             // 운영처럼 모듈 어드바이스보다 뒤에 등록한다.
             CommonExceptionHandler::class,
         )

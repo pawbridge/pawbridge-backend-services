@@ -5,7 +5,7 @@ from pathlib import Path
 import tempfile
 import unittest
 from unittest.mock import patch
-from backup import BackupError, UTC, PREFIX
+from backup import BackupError, EXTRA_FILE, FILES, UTC, PREFIX
 from download import download_bundle
 from tests.fakes import MemoryS3
 from tests.test_backup import completed
@@ -45,6 +45,17 @@ class DownloadTests(unittest.TestCase):
         with self.assertRaisesRegex(BackupError, 'size|checksum'):
             download_bundle(self.client, self.run, destination)
         self.assertFalse((destination / 'complete.json').exists())
+
+    def test_corrupt_phoenix_archive_is_left_out_and_the_service_bundle_still_completes(self):
+        run, _ = completed(self.client, dt.datetime(2026, 10, 2, tzinfo=UTC), 'b', FILES | {EXTRA_FILE})
+        self.client.objects[PREFIX + run + '/' + EXTRA_FILE] += b'corrupted'
+        destination = self.root / 'new'
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            download_bundle(self.client, run, destination)
+        self.assertEqual(FILES | {'complete.json'}, {p.name for p in destination.iterdir()})
+        self.assertIn('recovery_download_extra_skipped', out.getvalue())
+        verify_inputs(destination)
 
     def test_invalid_run_is_rejected_before_storage_access(self):
         with self.assertRaisesRegex(BackupError, 'identifier'):

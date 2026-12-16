@@ -6,9 +6,9 @@ import com.pawbridge.backend.store.internal.cart.web.CartController
 import com.pawbridge.backend.store.internal.catalog.infrastructure.KoreanSearchTerms
 import com.pawbridge.backend.store.internal.directorder.web.DirectOrderController
 import com.pawbridge.backend.store.internal.directorder.web.OrderReadController
+import com.pawbridge.backend.store.internal.infrastructure.StoreRollbackCharsetTranslator
 import com.pawbridge.backend.store.internal.orderadministration.application.AdminOrders
 import com.pawbridge.backend.store.internal.orderadministration.web.AdminOrderController
-import com.pawbridge.backend.store.internal.orderadministration.web.AdminOrderExceptionHandler
 import io.mockk.confirmVerified
 import io.mockk.excludeRecords
 import io.mockk.mockk
@@ -92,9 +92,9 @@ class StoreOrderAdministrationConfigurationTest {
                 assertThat(context).hasNotFailed()
                     .hasSingleBean(AdminOrders::class.java)
                     .hasSingleBean(AdminOrderController::class.java)
-                    .hasSingleBean(AdminOrderExceptionHandler::class.java)
                     .hasSingleBean(StoreOrderAdministrators::class.java)
                     .hasSingleBean(StoreJpaWriterConfiguration::class.java)
+                    .hasSingleBean(StoreRollbackCharsetTranslator::class.java)
                     .hasSingleBean(EntityManagerFactory::class.java)
                     .hasSingleBean(JpaTransactionManager::class.java)
                     .hasSingleBean(AuditingHandler::class.java)

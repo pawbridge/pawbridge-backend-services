@@ -18,6 +18,8 @@ import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.beans.factory.annotation.Qualifier
 import org.springframework.mock.web.MockMultipartFile
 import org.springframework.orm.jpa.JpaTransactionManager
+import java.time.Clock
+import java.time.ZoneId
 
 /** The lost-pet search: the remote ranking is a mock, the current animals, statuses and shelters come from the real tables. */
 class LostSearchCurrentStateJpaContractTest : JpaContractBase() {
@@ -49,7 +51,7 @@ class LostSearchCurrentStateJpaContractTest : JpaContractBase() {
         }
         python.start()
         val client = PythonLostSearchClient("http://127.0.0.1:${python.address.port}", mapper)
-        search = LostSearchService(client, repository, AnimalMapper(), "contract-key", transactions)
+        search = LostSearchService(client, repository, AnimalMapper(Clock.system(ZoneId.of("Asia/Seoul"))), "contract-key", transactions)
         seedShelter(SHELTER, "CR-S")
         seedAnimal(PROTECTED_DOG, SHELTER, "PROTECT", "DOG")
         seedAnimal(ADOPTED_DOG, SHELTER, "ADOPTED", "DOG")

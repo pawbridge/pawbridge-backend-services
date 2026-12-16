@@ -1,5 +1,6 @@
 package com.pawbridge.backend.store.internal.catalogwrite.infrastructure
 
+import com.pawbridge.backend.store.internal.application.StoreInvalidRequestException
 import com.pawbridge.backend.store.internal.catalog.infrastructure.KoreanSearchTerms
 import com.pawbridge.backend.store.internal.catalogwrite.infrastructure.jpa.repository.OptionGroupRepository
 import com.pawbridge.backend.store.internal.catalogwrite.infrastructure.jpa.repository.OptionValueRepository
@@ -71,7 +72,7 @@ class JpaCatalogOptions internal constructor(
         writes.execute {
             JpaCatalogProducts.requireWriter()
             val group = groups.findByIdWithLock(id)
-                .orElseThrow { IllegalArgumentException("옵션 그룹을 찾을 수 없습니다: $id") }
+                .orElseThrow { StoreInvalidRequestException("옵션 그룹을 찾을 수 없습니다: $id") }
             values.findAllByOptionGroupIdWithLock(id)
             val affected = skus.findProductIdsByOptionGroupId(id)
             group.updateName(request.name)
@@ -83,9 +84,9 @@ class JpaCatalogOptions internal constructor(
         writes.executeWithoutResult {
             JpaCatalogProducts.requireWriter()
             val group = groups.findById(
-                id ?: throw IllegalArgumentException("The given id must not be null"),
+                id ?: throw StoreInvalidRequestException("The given id must not be null"),
             )
-                .orElseThrow { IllegalArgumentException("옵션 그룹을 찾을 수 없습니다: $id") }
+                .orElseThrow { StoreInvalidRequestException("옵션 그룹을 찾을 수 없습니다: $id") }
             if (group.optionValues.stream().anyMatch { value -> values.isOptionValueInUse(value.id) }) {
                 throw IllegalStateException("사용 중인 옵션 그룹은 삭제할 수 없습니다.")
             }
@@ -97,9 +98,9 @@ class JpaCatalogOptions internal constructor(
         writes.execute {
             JpaCatalogProducts.requireWriter()
             val group = groups.findById(
-                groupId ?: throw IllegalArgumentException("The given id must not be null"),
+                groupId ?: throw StoreInvalidRequestException("The given id must not be null"),
             )
-                .orElseThrow { IllegalArgumentException("옵션 그룹을 찾을 수 없습니다: $groupId") }
+                .orElseThrow { StoreInvalidRequestException("옵션 그룹을 찾을 수 없습니다: $groupId") }
             val value = OptionValue.builder().optionGroup(group).name(request.name).build()
             values.save(value)
             group.optionValues.add(value)
@@ -110,7 +111,7 @@ class JpaCatalogOptions internal constructor(
         writes.execute {
             JpaCatalogProducts.requireWriter()
             val value = values.findByIdWithLock(id)
-                .orElseThrow { IllegalArgumentException("옵션 값을 찾을 수 없습니다: $id") }
+                .orElseThrow { StoreInvalidRequestException("옵션 값을 찾을 수 없습니다: $id") }
             val affected = skus.findProductIdsByOptionValueId(id)
             value.updateName(request.name)
             publishAffected(affected)
@@ -121,9 +122,9 @@ class JpaCatalogOptions internal constructor(
         writes.executeWithoutResult {
             JpaCatalogProducts.requireWriter()
             val value = values.findById(
-                id ?: throw IllegalArgumentException("The given id must not be null"),
+                id ?: throw StoreInvalidRequestException("The given id must not be null"),
             )
-                .orElseThrow { IllegalArgumentException("옵션 값을 찾을 수 없습니다: $id") }
+                .orElseThrow { StoreInvalidRequestException("옵션 값을 찾을 수 없습니다: $id") }
             if (values.isOptionValueInUse(id)) {
                 throw IllegalStateException("사용 중인 옵션 값은 삭제할 수 없습니다.")
             }

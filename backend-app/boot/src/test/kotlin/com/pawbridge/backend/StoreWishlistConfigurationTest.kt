@@ -3,7 +3,6 @@ package com.pawbridge.backend
 import com.pawbridge.backend.boot.configuration.StoreWishlistConfiguration
 import com.pawbridge.backend.store.internal.wishlist.application.WishlistCommands
 import com.pawbridge.backend.store.internal.wishlist.web.WishlistCommandController
-import com.pawbridge.backend.store.internal.wishlist.web.WishlistCommandExceptionHandler
 import com.zaxxer.hikari.HikariDataSource
 import io.mockk.justRun
 import io.mockk.mockk
@@ -46,7 +45,6 @@ class StoreWishlistConfigurationTest {
                 assertThat(context.getBeansOfType(Clock::class.java)).isEmpty()
                 assertThat(context.getBeansOfType(WishlistCommands::class.java)).isEmpty()
                 assertThat(context.getBeansOfType(WishlistCommandController::class.java)).isEmpty()
-                assertThat(context.getBeansOfType(WishlistCommandExceptionHandler::class.java)).isEmpty()
             }
         }
     }
@@ -82,7 +80,6 @@ class StoreWishlistConfigurationTest {
                     val clock = context.getBean("storeWishlistClock", Clock::class.java)
                     assertThat(clock.zone).isEqualTo(ZoneId.systemDefault())
                     assertThat(context.getBeansOfType(WishlistCommandController::class.java)).hasSize(1)
-                    assertThat(context.getBeansOfType(WishlistCommandExceptionHandler::class.java)).hasSize(1)
                     assertThat(context.getBeansOfType(HttpClient::class.java)).isEmpty()
                     assertThat(context.getBeansOfType(RestClient::class.java)).isEmpty()
                     assertThat(context.getBeansOfType(S3Client::class.java)).isEmpty()

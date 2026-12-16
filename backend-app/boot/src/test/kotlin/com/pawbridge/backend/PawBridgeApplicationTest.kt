@@ -23,7 +23,6 @@ import com.pawbridge.backend.community.internal.visit.application.VisitIdentity
 import com.pawbridge.backend.community.internal.visit.web.VisitTodayController
 import com.pawbridge.backend.store.internal.catalog.application.StoreCatalog
 import com.pawbridge.backend.store.internal.catalog.web.StoreCatalogController
-import com.pawbridge.backend.store.internal.catalog.web.StoreCatalogExceptionHandler
 import com.pawbridge.backend.store.internal.directorder.infrastructure.JdbcProductSearchRebuild
 import com.pawbridge.backend.store.internal.payment.web.MockOrderPaymentController
 import com.pawbridge.backend.user.internal.animalactivity.application.UserAnimalActivities
@@ -59,6 +58,7 @@ import org.springframework.transaction.support.TransactionTemplate
 import org.springframework.util.unit.DataSize
 import java.net.http.HttpClient
 import java.time.Clock
+import java.time.ZoneId
 import java.time.ZoneOffset
 import java.util.function.Function
 import javax.sql.DataSource
@@ -174,7 +174,6 @@ class PawBridgeApplicationTest {
                 assertThat(context.getBeansOfType(JpaRepository::class.java)).isEmpty()
                 assertThat(context.getBeansOfType(StoreCatalog::class.java)).isEmpty()
                 assertThat(context.getBeansOfType(StoreCatalogController::class.java)).isEmpty()
-                assertThat(context.getBeansOfType(StoreCatalogExceptionHandler::class.java)).isEmpty()
                 assertThat(context).hasSingleBean(ReadTodayVisits::class.java)
                 assertThat(context.getBeansOfType(AnimalReports::class.java)).isEmpty()
                 assertThat(context.getBeansOfType(AnimalReportController::class.java)).isEmpty()
@@ -196,7 +195,8 @@ class PawBridgeApplicationTest {
                 assertThat(context.getBeansOfType(ScheduledTaskHolder::class.java)).isEmpty()
                 assertThat(context.getBeansOfType(VisitCollection::class.java)).isEmpty()
                 assertThat(context.getBeansOfType(VisitIdentity::class.java)).isEmpty()
-                assertThat(context.getBeansOfType(Clock::class.java)).containsOnlyKeys("readClock")
+                assertThat(context.getBeansOfType(Clock::class.java)).containsOnlyKeys("readClock", "serviceClock")
+                assertThat(context.getBean("serviceClock", Clock::class.java).zone).isEqualTo(ZoneId.of("Asia/Seoul"))
                 assertThat(context.getBean("readClock", Clock::class.java).zone).isEqualTo(ZoneOffset.UTC)
                 val pools = context.getBeansOfType(HikariDataSource::class.java)
                 assertThat(pools).containsOnlyKeys("dataSource")
