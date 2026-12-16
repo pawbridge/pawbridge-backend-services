@@ -736,7 +736,7 @@ READ_COMMITTED 명시 변경 뒤 기존 Boot 구성 검증의 기본 격리 수�
 
 `pawbridge.store-direct-orders.enabled=true`에서만 `POST /api/v1/orders/direct`를 조립한다. `GET /api/v1/orders/{orderId}`는 Direct 또는 Cart flag가 명시적으로 true일 때 공유 컨트롤러 한 개로 조립한다. 기본값과 `on` 별칭은 비활성이다. 검증된 JWT 회원 ID를 사용하고 현재 회원·삭제 대기를 확인한다. 주문·상품/SKU 잠금·전체 SKU Outbox·PostgreSQL 검색 반영은 같은 writer JPA 트랜잭션에 참여한다. 주문 상세는 같은 한정 persistence unit의 별도 읽기 전용 트랜잭션에서 조회한다. 기존 MyPage reader는 그대로 유지한다.
 
-기존 주문 응답과 구매 당시 상품명·가격·수량 스냅샷을 보존한다. 수량/금액 overflow는400, 기존 재고/상품 상태 오류는500이며 rollback charset CHECK 위반은 400 `UNSUPPORTED_CHARACTERS`로 준다. overflow·검색·주문 저장 실패 시 재고까지 함께 롤백한다(SKU_UPDATED outbox는 쓰지 않는다). 재요청은 새 주문이며 멱등키나 PENDING 자동 만료를 추가하지 않았다. 장바구니·Payment 및 외부 결제는 이 편입에 포함하지 않는다.
+기존 주문 응답과 구매 당시 상품명·가격·수량 스냅샷을 보존한다. 수량/금액 overflow는400, 재고 부족은 409 `OUT_OF_STOCK`, 판매 중이 아닌 상품은 409 `PRODUCT_NOT_ORDERABLE`이며 rollback charset CHECK 위반은 400 `UNSUPPORTED_CHARACTERS`로 준다. overflow·검색·주문 저장 실패 시 재고까지 함께 롤백한다(SKU_UPDATED outbox는 쓰지 않는다). 재요청은 새 주문이며 멱등키나 PENDING 자동 만료를 추가하지 않았다. 장바구니·Payment 및 외부 결제는 이 편입에 포함하지 않는다.
 
 실제 PostgreSQL 검증(동일 상품 동시 구매·실제 행 잠금·전체 롤백·구매 스냅샷)은 `StoreOrderJpaContractTest`와 `StoreJpaConcurrencyContractTest`가 한다. 이전의 합성 PG 시험(`OwnedPostgresqlDirectOrderTest`)과 `:boot:ownedPostgresqlTest`는 제거했다. 이 근거는 합성 환경의 것이며 운영 검증이 아니다.
 
@@ -780,13 +780,13 @@ Python 응답을 기다리는 동안 DB 트랜잭션과 연결을 열지 않는�
 
 `pawbridge.store-order-administration.enabled=true`일 때 관리자 주문 목록·필터/상세 조회와 배송 상태 변경의 세 API, 그리고 아래 주문 상태 변경 API를 등록합니다. 기본값은 비활성이며 `on` 등 별칭은 허용하지 않습니다. 기존 Store writer EMF·DataSource·트랜잭션과 auditing을 공유합니다. 관리자 구성만으로 개인 주문 조회, 장바구니 또는 결제 API를 활성화하지 않습니다.
 
-서명 검증된 관리자 JWT와 현재 DB의 정확한 `ROLE_ADMIN`을 모두 요구하며 삭제 대기·누락 계정은 거부합니다. 조회는 짧은 읽기 전용 트랜잭션, 변경은 같은 writer의 User 행 잠금 뒤 Order 행 잠금으로 실행합니다. 목록 크기는 1~100, 정렬은 명시된 Order의 scalar 필드로 제한합니다. 배송 변경은 주문의 결제 상태·금액·품목·재고·Outbox를 바꾸지 않습니다. 원문 계약인 단건 없음 404, 배송 변경 대상 없음 400, null 배송 상태의 500과 rollback을 유지합니다. null은 같은 쓰기 트랜잭션에서 현재 관리자와 주문을 확인한 뒤 DB 변경 전에 고정 오류로 거부해, DB 제약 오류에 수취 정보가 기록되는 경로를 막습니다.
+서명 검증된 관리자 JWT와 현재 DB의 정확한 `ROLE_ADMIN`을 모두 요구하며 삭제 대기·누락 계정은 거부합니다. 조회는 짧은 읽기 전용 트랜잭션, 변경은 같은 writer의 User 행 잠금 뒤 Order 행 잠금으로 실행합니다. 목록 크기는 1~100, 정렬은 명시된 Order의 scalar 필드로 제한합니다. 배송 변경은 주문의 결제 상태·금액·품목·재고·Outbox를 바꾸지 않습니다. 원문 계약인 단건 없음 404, 배송 변경 대상 없음 400을 유지하고, null 배송 상태는 400 `INVALID_REQUEST`와 rollback으로 거부합니다. null은 같은 쓰기 트랜잭션에서 현재 관리자와 주문을 확인한 뒤 DB 변경 전에 고정 오류로 거부해, DB 제약 오류에 수취 정보가 기록되는 경로를 막습니다.
 
 새 합성 DB 검증은 `P13_PG_SETTINGS`의 비공개 설정을 사용하는 `OwnedPostgresqlStoreOrderAdministrationTest`로 분리합니다. 이 소스 편입은 운영 활성화나 Payment·취소·환불·재입고 계약 완료가 아닙니다.
 
 ### 관리자 주문 상태 변경
 
-같은 `pawbridge.store-order-administration.enabled=true`에서 원문 `AdminOrderController`의 PATCH `/api/v1/admin/orders/{orderId}/status`(`{"status"}`)를 추가합니다. 원문은 목록·상세·주문 상태·배송 상태를 한 컨트롤러로 묶었으므로 별도 flag를 두지 않습니다. Gateway의 `PATCH:/api/admin/orders/*/status` ADMIN 전용 규칙과 같이 서명 관리자 JWT를 요구하고, 배송 변경과 같은 현재 DB `ROLE_ADMIN` 확인→User 행 잠금→Order 행 잠금 순서로 실행합니다. 응답은 원문 `OrderResponse` 형태와 200이며 대상 없음 400, null 상태 500과 rollback, 알 수 없는 enum·깨진 JSON의 500 family는 배송 변경과 같은 원문 계약입니다.
+같은 `pawbridge.store-order-administration.enabled=true`에서 원문 `AdminOrderController`의 PATCH `/api/v1/admin/orders/{orderId}/status`(`{"status"}`)를 추가합니다. 원문은 목록·상세·주문 상태·배송 상태를 한 컨트롤러로 묶었으므로 별도 flag를 두지 않습니다. Gateway의 `PATCH:/api/admin/orders/*/status` ADMIN 전용 규칙과 같이 서명 관리자 JWT를 요구하고, 배송 변경과 같은 현재 DB `ROLE_ADMIN` 확인→User 행 잠금→Order 행 잠금 순서로 실행합니다. 응답은 원문 `OrderResponse` 형태와 200이며 대상 없음 400, null 상태 400과 rollback, 알 수 없는 enum·깨진 JSON의 400은 배송 변경과 같습니다.
 
 원문 그대로 `status` 열 하나만 바꿉니다. 허용 전이 검사, 결제·환불·재고·검색·Outbox·이벤트 연동이 없어 PAID→PENDING, 결제 없이 PAID, CANCELLED 전환 시 재고·결제 미복구 같은 임의 전이가 가능합니다. 이 원문 결함은 고치지 않고 활성화 전 확인 항목으로 둡니다. 변경 로그(원문 info)는 남기지 않습니다. Jackson 기본 설정이라 `{"status":1}`처럼 숫자 enum도 받아들입니다(원문과 같음). 주문을 잠그지 않는 결제 결과 처리(`JpaStorePaymentEvents`)와 동시에 실행되면 오래된 스냅샷이 관리자 변경을 덮거나 그 반대가 될 수 있으며 원문에도 잠금·`@Version`이 없습니다.
 
@@ -796,7 +796,7 @@ Python 응답을 기다리는 동안 DB 트랜잭션과 연결을 열지 않는�
 
 주문 페이지를 먼저 조회하고 해당 페이지의 ID에만 품목을 한 번에 연결한다. 컬렉션 fetch에 페이지 제한을 적용하지 않으며, 응답 순서와 전체 건수는 원래 Page를 유지한다. 비어 있는 페이지는 품목 조회를 생략한다. User 권한 조회는 별도 JDBC이며, 주문 조회는 페이지 SQL·필요한 count SQL·품목 SQL로 제한한다.
 
-소유 P13의 새 회귀 1건은 수정 전 쿼리 상한 실패와 수정 후 성공으로 확인했다. 두 주문을 size100으로 조회할 때 Hibernate SQL2, 빈 첫 페이지 SQL1을 관측하고 품목·역순·total·15표 불변을 확인했다. 이 데이터의 count는 추론되므로 count SQL을 실제 실행했다는 근거로 확대하지 않는다. 기존 null 배송의 안전한500과 로그 차단은 유지한다.
+소유 P13의 새 회귀 1건은 수정 전 쿼리 상한 실패와 수정 후 성공으로 확인했다. 두 주문을 size100으로 조회할 때 Hibernate SQL2, 빈 첫 페이지 SQL1을 관측하고 품목·역순·total·15표 불변을 확인했다. 이 데이터의 count는 추론되므로 count SQL을 실제 실행했다는 근거로 확대하지 않는다. null 배송은 로그 없는 400으로 거부한다.
 
 ## 공개 여행 장소 조회
 
@@ -970,7 +970,7 @@ The selected 30 unit cases, 12 configuration cases and 101 Security/JWT MVC case
 
 Original DELETED patch/cart bypass, ignored SKU update fields, option mutation races and legacy cache coordination remain deferred activation gates. No payment functionality, live storage operation or production activation is introduced by this change.
 
-The same flag also assembles the original category POST `/api/v1/categories`, PUT `/api/v1/categories/{categoryId}` and DELETE `/api/v1/categories/{categoryId}` behind the same ADMIN JWT boundary. They use the existing Store writer transaction and entity manager, build the original recursive response inside that transaction and keep the original 400 input/500 state error mapping. Public category GET stays under the separate catalog read flag. Unit, configuration and Security/JWT MVC cases use mocked repositories and do not validate real PostgreSQL. Original unvalidated null names, duplicate names, deletes of categories still referenced by products and unlocked concurrent re-parenting or child insertion surface as server errors or races; they remain deferred activation gates. Original create also stores blank names, and PUT clears an omitted `description` and moves the category to the root when `parentId` is omitted while ignoring a null or blank `name`. Concurrent opposite re-parenting can persist a cycle, after which the descendant check and recursive responses, including the public category tree GET, can fail with stack overflow. Non-admin denials return the generic monolith 403 message instead of the Gateway's admin message, unsupported methods such as PATCH return 403 instead of the original 405, and the writer transaction inherits the Store writer default timeout.
+The same flag also assembles the original category POST `/api/v1/categories`, PUT `/api/v1/categories/{categoryId}` and DELETE `/api/v1/categories/{categoryId}` behind the same ADMIN JWT boundary. They use the existing Store writer transaction and entity manager, build the original recursive response inside that transaction and answer input errors with 400 and state conflicts such as deleting a category with children with 409. Public category GET stays under the separate catalog read flag. Unit, configuration and Security/JWT MVC cases use mocked repositories and do not validate real PostgreSQL. Original unvalidated null names, duplicate names, deletes of categories still referenced by products and unlocked concurrent re-parenting or child insertion surface as server errors or races; they remain deferred activation gates. Original create also stores blank names, and PUT clears an omitted `description` and moves the category to the root when `parentId` is omitted while ignoring a null or blank `name`. Concurrent opposite re-parenting can persist a cycle, after which the descendant check and recursive responses, including the public category tree GET, can fail with stack overflow. Non-admin denials return the generic monolith 403 message instead of the Gateway's admin message, unsupported methods such as PATCH return 403 instead of the original 405, and the writer transaction inherits the Store writer default timeout.
 
 ### Store 검색 재구축 예약
 
@@ -1024,7 +1024,7 @@ The same flag also assembles the original category POST `/api/v1/categories`, PU
 
 `pawbridge.store-mock-payment.enabled=true`(대소문자 무시, `on` 등 다른 값은 비활성)에서만 원문 store-service `OrderController`의 POST `/api/v1/orders/{orderId}/payment`를 조립한다. 기본 off다. 업무는 이미 편입된 `StorePaymentEvents.processPayment`를 그대로 호출하므로 `pawbridge.store-payment-events.enabled=true`도 함께 켜야 하며, 그 업무 빈이 없으면 앱이 시작 시 실패한다(조용한 403으로 대체하지 않는다). 원문 `payments.enabled`(Toss 결제 확인)와는 별개 경로라 그 플래그에 묶지 않았다.
 
-원문 Gateway는 `/api/orders/**`에 유효한 토큰만 요구했으므로 서명 검증한 회원이면 USER·ADMIN·SHELTER 모두 호출할 수 있다. 원문 그대로 주문 ID로 주문을 찾아 PENDING이 아니면 거부하고 Store writer 트랜잭션에서 PAID로 바꾼다. 원문의 `ORDER_PAID` outbox INSERT는 outbox 제거로 하지 않는다. 응답은 본문 없는 200, 없는 주문은 400 `INVALID_REQUEST`, PENDING이 아닌 주문은 500 `INTERNAL_SERVER_ERROR`, 숫자가 아닌 주문 ID는 400 `BAD_REQUEST`다(오류 본문은 공통 모양).
+원문 Gateway는 `/api/orders/**`에 유효한 토큰만 요구했으므로 서명 검증한 회원이면 USER·ADMIN·SHELTER 모두 호출할 수 있다. 원문 그대로 주문 ID로 주문을 찾아 PENDING이 아니면 거부하고 Store writer 트랜잭션에서 PAID로 바꾼다. 원문의 `ORDER_PAID` outbox INSERT는 outbox 제거로 하지 않는다. 응답은 본문 없는 200, 없는 주문은 400 `INVALID_REQUEST`, PENDING이 아닌 주문은 409 `PAYMENT_ORDER_NOT_PAYABLE`, 숫자가 아닌 주문 ID는 400 `BAD_REQUEST`다(오류 본문은 공통 모양).
 
 원문 결함은 고치지 않고 활성화 전 확인 항목으로 남긴다. **소유자·금액·실제 결제 확인 없이 아무 회원이나 다른 회원의 주문을 PAID로 바꿀 수 있다.** 프런트는 이 경로를 쓰지 않으며 운영에서 켜지 않는 것을 전제로 한다. 주문 행 잠금이 없고 UPDATE가 모든 열을 다시 쓰므로 Toss 결제 결과 처리와 경합할 수 있다(Toss ABORTED가 CANCELLED로 바꾸고 재고를 복구한 뒤 모의 결제가 PAID로 덮어쓰면 재고가 복구된 PAID 주문이 남고, 관리자 배송·상태 PATCH와 동시에 실행되면 바뀐 `delivery_status`를 이전 값으로 되돌릴 수 있다). 재고·랭킹은 바꾸지 않는다. 운영에서 켜면 주문 위조가 노출된다. 원문과 다른 점으로, 등록되지 않은 메서드·alias(`/api/orders/...`)·하위 경로는 원문 405/라우팅 대신 공통 보안 기본 거부 403이며, 원문 전역 advice의 문자셋 위반 400 분기는 이 경로에 입력 문자열이 없어 해당하지 않는다. 트랜잭션은 Store writer 기본 timeout 15초를 상속한다(원문은 timeout 없음).
 
