@@ -2,6 +2,7 @@ package com.pawbridge.backend.contract
 
 import com.pawbridge.backend.store.api.StorePaymentEvents
 import com.pawbridge.backend.store.api.StorePaymentEvents.Completion
+import com.pawbridge.backend.store.internal.application.StoreConflictException
 import com.pawbridge.backend.store.internal.application.StoreInvalidRequestException
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
@@ -116,8 +117,8 @@ class StorePaymentEventsJpaContractTest : JpaContractBase() {
 
         // then
         assertThat(orderField(PENDING, "status")).isEqualTo("PAID")
-        assertThatThrownBy { payments.processPayment(PAID) }.isInstanceOf(IllegalStateException::class.java)
-        assertThatThrownBy { payments.processPayment(CANCELLED) }.isInstanceOf(IllegalStateException::class.java)
+        assertThatThrownBy { payments.processPayment(PAID) }.isInstanceOf(StoreConflictException::class.java).hasFieldOrPropertyWithValue("errorCode", "PAYMENT_ORDER_NOT_PAYABLE")
+        assertThatThrownBy { payments.processPayment(CANCELLED) }.isInstanceOf(StoreConflictException::class.java).hasFieldOrPropertyWithValue("errorCode", "PAYMENT_ORDER_NOT_PAYABLE")
         assertThatThrownBy { payments.processPayment(99_999_999L) }.isInstanceOf(StoreInvalidRequestException::class.java)
         assertThat(orderField(CANCELLED, "status")).isEqualTo("CANCELLED")
     }

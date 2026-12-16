@@ -1,0 +1,29 @@
+package com.pawbridge.backend.store.internal.application
+
+import com.pawbridge.backend.common.error.BusinessException
+
+/**
+ * 요청 값은 맞지만 지금 데이터 상태 때문에 처리할 수 없을 때 쓰는 409 오류.
+ *
+ * 예전에는 이런 경우를 `IllegalStateException`으로 던져 500이 됐고, 공통 처리기로 옮긴 뒤에는 ERROR 로그와
+ * 경보까지 남았다. 관리자가 찜을 두 번 누르는 것처럼 정상 사용 중에 생기는 일이라 서버 오류로 다루지 않는다.
+ * 데이터 결함이나 트랜잭션 설정 오류처럼 사람이 봐야 하는 경우는 계속 `IllegalStateException`으로 둔다.
+ */
+class StoreConflictException(val conflict: Conflict) :
+    BusinessException(409, conflict.name, conflict.message) {
+
+    enum class Conflict(val message: String) {
+        CATEGORY_HAS_CHILDREN("하위 카테고리가 있어 삭제할 수 없습니다."),
+        OPTION_GROUP_DUPLICATE("이미 있는 옵션 그룹 이름입니다."),
+        OPTION_GROUP_IN_USE("사용 중인 옵션 그룹은 삭제할 수 없습니다."),
+        OPTION_VALUE_IN_USE("사용 중인 옵션 값은 삭제할 수 없습니다."),
+        PRODUCT_ALREADY_DELETED("이미 삭제된 상품입니다."),
+        PRODUCT_IN_CART("장바구니에 담긴 상품은 삭제할 수 없습니다."),
+        PRODUCT_NOT_ORDERABLE("판매 중인 상품만 주문할 수 있습니다."),
+        OUT_OF_STOCK("재고가 부족합니다."),
+        WISHLIST_DUPLICATE("이미 찜한 상품입니다."),
+
+        // 결제 모듈의 같은 경우와 코드와 문구를 맞춘다.
+        PAYMENT_ORDER_NOT_PAYABLE("결제 대기 상태의 주문만 결제할 수 있습니다."),
+    }
+}
