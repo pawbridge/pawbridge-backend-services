@@ -49,6 +49,9 @@ class ReadConfiguration {
         config.validationTimeout = 1000
         config.initializationFailTimeout = -1
         config.isReadOnly = false
+        // The PostgreSQL driver copies the JVM zone into the session. Pin the session to the service zone so SQL
+        // that stores CURRENT_TIMESTAMP or casts a timestamptz tells Korean time whatever zone the JVM runs in.
+        config.connectionInitSql = "SET TIME ZONE '" + ServiceClockConfiguration.SERVICE_ZONE + "'"
         return HikariDataSource(config)
     }
 

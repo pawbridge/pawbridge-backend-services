@@ -19,7 +19,10 @@ COPY --chown=pawbridge:pawbridge boot/build/libs/pawbridge-backend-app.jar /app/
 
 USER 10001:10001
 # application.properties binds 127.0.0.1 by default; containers must listen on all interfaces.
-ENV SERVER_ADDRESS=0.0.0.0 \
+# TZ makes the JVM default zone, the logs and Spring Batch's own records Korean time. It is separate from
+# JAVA_TOOL_OPTIONS because a deployment may replace that variable as a whole.
+ENV TZ=Asia/Seoul \
+    SERVER_ADDRESS=0.0.0.0 \
     PAWBRIDGE_MANAGEMENT_ADDRESS=0.0.0.0 \
     PAWBRIDGE_MANAGEMENT_PORT=9464 \
     PAWBRIDGE_SERVER_PORT=8080 \
