@@ -3,13 +3,13 @@ package com.pawbridge.backend
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.ninjasquad.springmockk.MockkBean
 import com.pawbridge.backend.boot.configuration.ReadSecurityConfiguration
+import com.pawbridge.backend.boot.web.CommonExceptionHandler
 import com.pawbridge.backend.payment.internal.confirmation.application.PaymentOrderAccessDeniedException
 import com.pawbridge.backend.payment.internal.confirmation.application.PaymentOrderNotPayableException
 import com.pawbridge.backend.payment.internal.confirmation.application.Payments
 import com.pawbridge.backend.payment.internal.confirmation.application.dto.TossPaymentConfirmRequest
 import com.pawbridge.backend.payment.internal.confirmation.application.dto.TossPaymentResponse
 import com.pawbridge.backend.payment.internal.confirmation.web.PaymentController
-import com.pawbridge.backend.payment.internal.confirmation.web.PaymentInputExceptionHandler
 import io.mockk.confirmVerified
 import io.mockk.every
 import io.mockk.slot
@@ -37,7 +37,7 @@ import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 @ContextConfiguration(
     classes = [
         PaymentController::class,
-        PaymentInputExceptionHandler::class,
+        CommonExceptionHandler::class,
         ReadSecurityConfiguration::class,
         F3TestInputs.SecurityInputs::class,
     ],
@@ -122,13 +122,14 @@ class PaymentConfirmationHttpTest {
 
     @ParameterizedTest
     @CsvSource(
-        "foreign,403,본인의 주문만 결제할 수 있습니다.",
-        "not-pending,409,결제 대기 상태의 주문만 결제할 수 있습니다.",
+        "foreign,403,PAYMENT_ORDER_FORBIDDEN,본인의 주문만 결제할 수 있습니다.",
+        "not-pending,409,PAYMENT_ORDER_NOT_PAYABLE,결제 대기 상태의 주문만 결제할 수 있습니다.",
     )
-    fun `제공자 호출 전 주문 거절이 주어졌을 때__결제를 승인하면__범위 한정 문제 응답으로 바꾼다`(
+    fun `제공자 호출 전 주문 거절이 주어졌을 때__결제를 승인하면__공통 모양의 업무 오류로 답한다`(
         kind: String,
         status: Int,
-        detail: String,
+        errorCode: String,
+        message: String,
     ) {
         // given
         every { payments.confirmPayment(any(), any()) } throws
@@ -145,8 +146,9 @@ class PaymentConfirmationHttpTest {
             .andExpect(status().`is`(status))
             .andReturn()
         val json = mapper.readTree(response.response.contentAsByteArray)
-        assertThat(json.path("status").asInt()).isEqualTo(status)
-        assertThat(json.path("detail").asText()).isEqualTo(detail)
+        assertThat(json.path("code").asInt()).isEqualTo(status)
+        assertThat(json.path("errorCode").asText()).isEqualTo(errorCode)
+        assertThat(json.path("message").asText()).isEqualTo(message)
         // A non-owner (including on an already paid order) never receives a stored payment key.
         assertThat(json.has("paymentKey")).isFalse()
         assertThat(response.response.contentAsString).doesNotContain("synthetic-payment-key")
@@ -154,7 +156,7 @@ class PaymentConfirmationHttpTest {
 
     @ParameterizedTest
     @ValueSource(strings = ["paymentKey", "orderId"])
-    fun `BMP 밖 요청 필드가 주어졌을 때__검증된 회원이 승인하면__기존 범위 한정 검증 응답을 쓴다`(
+    fun `BMP 밖 요청 필드가 주어졌을 때__검증된 회원이 승인하면__그 칸 이름과 문자 안내를 담은 400을 준다`(
         field: String,
     ) {
         // given
@@ -172,7 +174,8 @@ class PaymentConfirmationHttpTest {
             .andExpect(status().isBadRequest())
             .andReturn()
         val json = mapper.readTree(response.response.contentAsByteArray)
-        assertThat(json.path("detail").asText()).isEqualTo("일부 이모지 등 지원하지 않는 문자를 제외해 주세요.")
+        assertThat(json.path("errorCode").asText()).isEqualTo("BAD_REQUEST")
+        assertThat(json.path("message").asText()).isEqualTo("$field: 일부 이모지 등 지원하지 않는 문자를 제외해 주세요.")
         confirmVerified(payments)
     }
 

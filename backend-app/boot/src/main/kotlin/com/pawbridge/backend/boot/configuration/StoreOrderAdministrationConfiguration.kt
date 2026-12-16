@@ -4,7 +4,6 @@ import com.pawbridge.backend.store.api.StoreOrderAdministrators
 import com.pawbridge.backend.store.internal.orderadministration.application.AdminOrders
 import com.pawbridge.backend.store.internal.orderadministration.infrastructure.JpaAdminOrders
 import com.pawbridge.backend.store.internal.orderadministration.web.AdminOrderController
-import com.pawbridge.backend.store.internal.orderadministration.web.AdminOrderExceptionHandler
 import com.pawbridge.backend.user.internal.storeorder.infrastructure.JdbcStoreOrderAdministrators
 import jakarta.persistence.EntityManager
 import javax.sql.DataSource
@@ -45,10 +44,5 @@ class StoreOrderAdministrationConfiguration {
     @Bean
     fun adminOrderController(orders: AdminOrders): AdminOrderController {
         return AdminOrderController(orders)
-    }
-
-    @Bean
-    fun adminOrderExceptionHandler(): AdminOrderExceptionHandler {
-        return AdminOrderExceptionHandler()
     }
 }

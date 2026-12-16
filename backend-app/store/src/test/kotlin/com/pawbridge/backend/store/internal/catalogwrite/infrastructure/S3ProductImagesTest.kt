@@ -1,5 +1,6 @@
 package com.pawbridge.backend.store.internal.catalogwrite.infrastructure
 
+import com.pawbridge.backend.store.internal.application.StoreInvalidRequestException
 import io.mockk.confirmVerified
 import io.mockk.every
 import io.mockk.mockk
@@ -61,9 +62,9 @@ class S3ProductImagesTest {
         }
 
         // then
-        emptyThrown.isInstanceOf(IllegalArgumentException::class.java)
-        oversizedThrown.isInstanceOf(IllegalArgumentException::class.java)
-        disallowedThrown.isInstanceOf(IllegalArgumentException::class.java)
+        emptyThrown.isInstanceOf(StoreInvalidRequestException::class.java)
+        oversizedThrown.isInstanceOf(StoreInvalidRequestException::class.java)
+        disallowedThrown.isInstanceOf(StoreInvalidRequestException::class.java)
         confirmVerified(client)
     }
 

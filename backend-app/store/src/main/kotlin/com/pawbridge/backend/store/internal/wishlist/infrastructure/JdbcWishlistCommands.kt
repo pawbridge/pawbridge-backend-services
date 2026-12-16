@@ -1,5 +1,6 @@
 package com.pawbridge.backend.store.internal.wishlist.infrastructure
 
+import com.pawbridge.backend.store.internal.application.StoreInvalidRequestException
 import com.pawbridge.backend.store.internal.wishlist.application.WishlistCommands
 import org.springframework.jdbc.core.ResultSetExtractor
 import org.springframework.jdbc.core.RowMapper
@@ -25,7 +26,7 @@ class JdbcWishlistCommands(
                 throw IllegalStateException("이미 찜한 상품입니다.")
             }
             if (skuId == null) {
-                throw IllegalArgumentException("The given id must not be null")
+                throw StoreInvalidRequestException("The given id must not be null")
             }
             val sku: WishlistCommands.Added? = jdbc.query(
                 SKU,
@@ -55,7 +56,7 @@ class JdbcWishlistCommands(
                 },
             )
             if (sku == null) {
-                throw IllegalArgumentException("SKU를 찾을 수 없습니다: $skuId")
+                throw StoreInvalidRequestException("SKU를 찾을 수 없습니다: $skuId")
             }
             // Match JPA auditing's JVM-local time and updated-on-create. Preserve the application value in the DTO.
             val created = LocalDateTime.now(clock)
@@ -87,7 +88,7 @@ class JdbcWishlistCommands(
                 RowMapper { rs, _ -> rs.getLong("id") },
             )
             if (ids.isEmpty()) {
-                throw IllegalArgumentException("찜을 찾을 수 없습니다.")
+                throw StoreInvalidRequestException("찜을 찾을 수 없습니다.")
             }
             // Original Optional query fails on pre-existing duplicate pairs; never silently delete all duplicates.
             if (ids.size != 1) {

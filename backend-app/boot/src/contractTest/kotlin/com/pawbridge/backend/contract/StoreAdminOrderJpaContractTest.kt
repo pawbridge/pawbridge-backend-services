@@ -1,5 +1,6 @@
 package com.pawbridge.backend.contract
 
+import com.pawbridge.backend.store.internal.application.StoreInvalidRequestException
 import com.pawbridge.backend.store.internal.orderadministration.application.AdminOrderNotFoundException
 import com.pawbridge.backend.store.internal.orderadministration.application.AdminOrders
 import com.pawbridge.backend.store.internal.orderadministration.application.AdministratorRejectedException
@@ -68,7 +69,7 @@ class StoreAdminOrderJpaContractTest : JpaContractBase() {
         assertThat(ids(admin.list(ADMIN, query(keyword = "kim t")))).`as`("The receiver name").isEqualTo(listOf(ORDER_C))
         assertThat(ids(admin.list(ADMIN, query(keyword = "   ")))).`as`("A blank keyword filters nothing").hasSize(3)
         assertThat(ids(admin.list(ADMIN, query(status = "PAID", user = OTHER, keyword = "gamma")))).isEqualTo(listOf(ORDER_C))
-        assertThatThrownBy { admin.list(ADMIN, query(sortBy = "password")) }.isInstanceOf(IllegalArgumentException::class.java)
+        assertThatThrownBy { admin.list(ADMIN, query(sortBy = "password")) }.isInstanceOf(StoreInvalidRequestException::class.java)
     }
 
     @Test
@@ -102,7 +103,7 @@ class StoreAdminOrderJpaContractTest : JpaContractBase() {
         assertThat(afterStatus.get("status").asText()).isEqualTo("PAID")
         assertThat(omitting(afterStatus, "status", "updated_at")).isEqualTo(omitting(afterDelivery, "status", "updated_at"))
         assertThat(orderField(ORDER_A, "status")).`as`("Another order is untouched").isEqualTo("PAID")
-        assertThatThrownBy { admin.updateStatus(ADMIN, 99_999_999L, "PAID") }.isInstanceOf(IllegalArgumentException::class.java)
+        assertThatThrownBy { admin.updateStatus(ADMIN, 99_999_999L, "PAID") }.isInstanceOf(StoreInvalidRequestException::class.java)
         assertThatThrownBy { admin.updateStatus(ADMIN, ORDER_B, "NOT_A_STATUS") }.isInstanceOf(IllegalArgumentException::class.java)
         val unchanged = row("pawbridge_store.orders", "id", ORDER_B)
         assertThatThrownBy { admin.updateStatus(ADMIN, ORDER_B, null) }.isInstanceOf(IllegalStateException::class.java)
