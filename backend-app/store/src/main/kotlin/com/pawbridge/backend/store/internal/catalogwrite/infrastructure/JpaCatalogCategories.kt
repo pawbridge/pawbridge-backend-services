@@ -1,5 +1,6 @@
 package com.pawbridge.backend.store.internal.catalogwrite.infrastructure
 
+import com.pawbridge.backend.store.internal.application.StoreConflictException
 import com.pawbridge.backend.store.internal.application.StoreInvalidRequestException
 import com.pawbridge.backend.store.internal.catalogwrite.infrastructure.jpa.repository.CategoryRepository
 import com.pawbridge.backend.store.internal.catalogwrite.web.CategoryCreateRequest
@@ -47,7 +48,7 @@ class JpaCatalogCategories internal constructor(
             )
                 .orElseThrow { StoreInvalidRequestException("Category not found: $categoryId") }
             if (category.children.isNotEmpty()) {
-                throw IllegalStateException("하위 카테고리가 있어 삭제할 수 없습니다.")
+                throw StoreConflictException(StoreConflictException.Conflict.CATEGORY_HAS_CHILDREN)
             }
             categories.delete(category)
         }
