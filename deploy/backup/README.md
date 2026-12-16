@@ -17,6 +17,11 @@
 - Mac 작업은 목록 조회·덮어쓰기·삭제를 하지 않는다. 보관 기간은 버킷의 R2 lifecycle 규칙이 정한다.
   로컬 작업 폴더는 모든 객체를 확인한 뒤에만 지운다.
 - 논리 백업이다. PITR, 물리 복제, 이미지 원본은 포함하지 않는다.
+- 같은 서버에 `phoenix` 데이터베이스(챗봇 추적 기록, `deploy/observability/README.md` 9절)가 있으면
+  서비스 덤프 뒤에 따로 내보내 `phoenix.dump.age`로 함께 올리고, 테이블별 행 수를 manifest에 적는다.
+  이 파일은 선택이다. 그 데이터베이스가 없으면 만들지 않고, 내보내기(한도 300초)나 올리기가 실패하면
+  `backup_extra_failed` 또는 `extra-skipped`를 기록하고 서비스 백업은 그대로 완료한다.
+  완료 표시는 필수 파일 셋과 이 파일만 허용한다. 이 파일이 없는 예전 백업도 그대로 복원 후보다.
 
 ## 키와 자격 증명
 
@@ -44,10 +49,15 @@
      --allow-isolated-restore
    ```
 
-- `--app-password-directory`에는 백업에 기록된 로그인 역할마다 역할 이름과 같은 비밀번호 파일을 둔다
-  Phoenix를 운영 DB에 붙인 뒤의 백업에는 `phoenix` 역할도 기록되므로 `phoenix` 파일도 둔다
-  (값은 관측 비밀 폴더 `phoenix.env`의 `PHOENIX_POSTGRES_PASSWORD`. `deploy/observability/README.md` 9절).
-  하나라도 없으면 복원 전에 거부한다. 복원 뒤에는 각 역할로 로그인해 원본에서 읽을 수 있던 테이블을 다시 조회한다.
+- `--app-password-directory`에는 백업에 기록된 로그인 역할 가운데 `pawbridge` DB에서 읽을 테이블이 있는
+  역할마다 역할 이름과 같은 비밀번호 파일을 둔다. 하나라도 없으면 복원 전에 거부한다.
+  복원 뒤에는 각 역할로 로그인해 원본에서 읽을 수 있던 테이블을 다시 조회한다.
+- 묶음에 `phoenix.dump.age`가 있으면 `pawbridge` 복원과 대조가 끝난 뒤 `phoenix` 데이터베이스를 복원하고
+  행 수를 대조한다. 결과는 보고서의 `extra_database`에 따로 적는다(`status`: `restored`, `failed`, `absent`).
+  여기서 실패해도 `pawbridge` 복원 결과는 바뀌지 않는다. 내려받기도 이 파일이 깨졌으면 그 파일만 빼고 완료한다.
+- `phoenix` 비밀번호 파일은 선택이다(값은 관측 비밀 폴더 `phoenix.env`의 `PHOENIX_POSTGRES_PASSWORD`).
+  두면 그 계정으로 `phoenix` 데이터베이스를 읽어 보고 `owner_reads`에 `verified` 또는 `failed`를 적는다.
+  없으면 `unchecked`로 적고 연습은 그대로 진행한다.
 - 복원 폴더나 보고서가 이미 있으면 거부한다. 실패하면 새 대상으로 다시 시도한다.
 - 복원은 운영으로 자동 전환하지 않는다. 최종 판단은 `drill.py` 보고서로 한다.
 
