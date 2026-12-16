@@ -91,6 +91,22 @@ python -m app.entrypoints.health_gap_cli --notices /path/to/notices.csv --output
 }
 ```
 
+## 챗봇 추적 (`app.chatbot.tracing`)
+
+챗봇이 질문 하나를 처리한 과정을 기록으로 만들어 관측 묶음의 Phoenix에 보냅니다. 화면과 운영 절차는 [`deploy/observability/README.md`](../deploy/observability/README.md) 9절에 있습니다.
+
+| 환경변수 | 뜻 |
+| --- | --- |
+| `CHATBOT_TRACE_ENDPOINT` | Phoenix의 OTLP/HTTP 주소(예: `http://pawbridge-obs-phoenix:6006/v1/traces`). 비우면 추적을 걸지 않고 계측 라이브러리도 불러오지 않습니다 |
+| `CHATBOT_TRACE_API_KEY` | Phoenix가 수집에 요구하는 키. 비공개 환경 파일에 둡니다 |
+
+- 에이전트 루프(모델 호출, 도구)는 LangChain 계측기(`openinference-instrumentation-langchain`)가 자동으로 기록합니다. 요청 전체, 처음 해설 찾기, 답 검사, 고정 흐름의 모델 호출은 함수 위에 `@traced(...)`를 붙여 기록합니다. 새 단계를 기록하려면 같은 방식으로 붙이고, 값은 `record(...)`로 더합니다.
+- 기록에는 질문, 답, 프롬프트 내용이 들어갑니다. API 키는 들어가지 않습니다(`tests/test_chatbot_tracing.py`가 확인).
+- 추적은 답을 막지 않습니다. 기록은 뒤에서 묶어 보내고, Phoenix가 죽었거나 키가 틀리면 경고 로그를 남기고 버립니다. `tracing.py`의 함수는 추적 쪽 오류를 밖으로 내지 않습니다.
+- LangSmith로는 보내지 않습니다(`agent/graph.py`의 `tracing_context(enabled=False)`는 그대로입니다).
+- 로그 줄 `Chatbot agent:`와 `Health RAG answer:`의 `trace=`가 Phoenix의 기록 번호입니다. 추적이 꺼져 있으면 `-`입니다.
+- 알려진 한계: 마감 시각에 끊긴 모델 호출은 그 호출의 LLM 기록이 남지 않습니다. 계측기 판(`requirements.txt`의 0.1.92)을 올릴 때는 `tests/test_chatbot_tracing.py`를 새 이미지에서 다시 돌립니다.
+
 ## 로컬 시험
 
 GitHub Actions는 `python/` 전체가 컴파일되는지와 `python/app`의 pyright 타입 검사(운영 python-api 판, 오류 0건)만 확인합니다. 같은 검사를 로컬에서 돌리려면 `python/`에서 다음을 실행합니다. `venv/`는 커밋하지 않습니다(.gitignore). 처음 한 번 가상환경을 만들고, 판 파일이 바뀌면 설치만 다시 합니다.
