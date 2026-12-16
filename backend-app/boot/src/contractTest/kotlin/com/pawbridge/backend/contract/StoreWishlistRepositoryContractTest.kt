@@ -53,7 +53,7 @@ class StoreWishlistRepositoryContractTest : StoreRepositoryContractBase() {
 
         // when
         // then
-        assertThatThrownBy { wishlists.add(ME, 100) }.isInstanceOf(StoreConflictException::class.java).hasFieldOrPropertyWithValue("errorCode", "WISHLIST_DUPLICATE")
+        assertThatThrownBy { wishlists.add(ME, 100) }.isInstanceOf(StoreConflictException::class.java).hasFieldOrPropertyWithValue("errorCode", "WISHLIST_ALREADY_EXISTS")
         assertThatThrownBy { wishlists.add(ME, 999) }.isInstanceOf(StoreInvalidRequestException::class.java)
         assertThatThrownBy { wishlists.add(ME, null) }.isInstanceOf(StoreInvalidRequestException::class.java)
         assertThat(rows(ME)).isOne()

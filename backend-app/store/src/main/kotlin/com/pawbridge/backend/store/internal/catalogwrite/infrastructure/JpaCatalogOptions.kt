@@ -54,7 +54,7 @@ class JpaCatalogOptions internal constructor(
         writes.execute {
             JpaCatalogProducts.requireWriter()
             if (groups.existsByName(request.name)) {
-                throw StoreConflictException(StoreConflictException.Conflict.OPTION_GROUP_DUPLICATE)
+                throw StoreConflictException(StoreConflictException.Conflict.OPTION_GROUP_ALREADY_EXISTS)
             }
             val group = OptionGroup.builder().name(request.name).build()
             groups.save(group)
