@@ -2,6 +2,7 @@ package com.pawbridge.backend.store.internal.directorder.infrastructure
 
 import com.pawbridge.backend.store.api.StoreMemberReads
 import com.pawbridge.backend.store.api.StoreOrderActors
+import com.pawbridge.backend.store.internal.application.StoreInvalidRequestException
 import com.pawbridge.backend.store.internal.catalog.infrastructure.KoreanSearchTerms
 import com.pawbridge.backend.store.internal.directorder.application.DirectOrders
 import com.pawbridge.backend.store.internal.directorder.application.OrderActorRejectedException
@@ -91,16 +92,16 @@ class JpaDirectOrders internal constructor(
             val skuId = command.skuId
             val quantity = command.quantity
             if (skuId == null || quantity == null || skuId <= 0 || quantity <= 0) {
-                throw IllegalArgumentException("SKU ID and quantity must be positive")
+                throw StoreInvalidRequestException("SKU ID and quantity must be positive")
             }
             stocks.decreaseStocks(mapOf(skuId to quantity))
             val sku = skus.findById(skuId)
-                .orElseThrow { IllegalArgumentException("SKU not found") }
+                .orElseThrow { StoreInvalidRequestException("SKU not found") }
             val amount: Long
             try {
                 amount = Math.multiplyExact(sku.price!!, quantity.toLong())
             } catch (overflow: ArithmeticException) {
-                throw IllegalArgumentException("Order amount is out of range", overflow)
+                throw StoreInvalidRequestException("Order amount is out of range", overflow)
             }
             val order = Order.builder()
                 .userId(verifiedUserId)
@@ -130,9 +131,9 @@ class JpaDirectOrders internal constructor(
             requireTransaction(true)
             requireActor(verifiedUserId, actors.currentForRead(verifiedUserId))
             val order = readerOrders.findById(orderId)
-                .orElseThrow { IllegalArgumentException("Order not found") }
+                .orElseThrow { StoreInvalidRequestException("Order not found") }
             if (order.userId!! != verifiedUserId) {
-                throw IllegalArgumentException("Order cannot be accessed by this member")
+                throw StoreInvalidRequestException("Order cannot be accessed by this member")
             }
             details(OrderResponse.from(order))
         }!!
@@ -148,7 +149,7 @@ class JpaDirectOrders internal constructor(
             requestedSort.size > 4 ||
             requestedSort.any { order -> order.property == null || !HISTORY_SORTS.contains(order.property) }
         ) {
-            throw IllegalArgumentException("Order history page or sort is not supported")
+            throw StoreInvalidRequestException("Order history page or sort is not supported")
         }
         val selected = if (status == null) null else OrderStatus.valueOf(status)
         val sort = Sort.by(

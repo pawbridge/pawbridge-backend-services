@@ -5,7 +5,6 @@ import com.pawbridge.backend.community.internal.note.application.NoteFavoriteMut
 import com.pawbridge.backend.community.internal.note.application.SetPrivateNoteFavorite
 import com.pawbridge.backend.community.internal.note.infrastructure.JdbcNoteFavoriteMutation
 import com.pawbridge.backend.community.internal.note.web.NoteFavoriteController
-import com.pawbridge.backend.community.internal.note.web.NoteFavoriteExceptionHandler
 import com.pawbridge.backend.user.api.ContactMemberQuery
 import java.time.Clock
 import org.springframework.beans.factory.annotation.Qualifier
@@ -42,8 +41,4 @@ class NoteFavoriteConfiguration {
         return NoteFavoriteController(favorite)
     }
 
-    @Bean
-    fun noteFavoriteExceptionHandler(): NoteFavoriteExceptionHandler {
-        return NoteFavoriteExceptionHandler()
-    }
 }

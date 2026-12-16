@@ -82,12 +82,12 @@ class MemberChatController(
     @PostMapping("/connection-ticket")
     fun ticket(authentication: Authentication?): Response<MemberChatTickets.Ticket> {
         if (authentication == null) {
-            throw MemberChatRejectedException(401, "로그인이 만료되었습니다.")
+            throw MemberChatRejectedException(401, "LOGIN_REQUIRED", "로그인이 만료되었습니다.")
         }
         val owner = authentication.principal as? Long
-            ?: throw MemberChatRejectedException(401, "로그인이 만료되었습니다.")
+            ?: throw MemberChatRejectedException(401, "LOGIN_REQUIRED", "로그인이 만료되었습니다.")
         val expires = authentication.details as? Instant
-            ?: throw MemberChatRejectedException(401, "로그인이 만료되었습니다.")
+            ?: throw MemberChatRejectedException(401, "LOGIN_REQUIRED", "로그인이 만료되었습니다.")
         service.active(owner)
         return ok(tickets.issue(owner, expires.toEpochMilli()))
     }

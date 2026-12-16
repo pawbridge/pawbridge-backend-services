@@ -3,7 +3,6 @@ package com.pawbridge.backend
 import com.pawbridge.backend.boot.configuration.StoreCatalogConfiguration
 import com.pawbridge.backend.store.internal.catalog.application.StoreCatalog
 import com.pawbridge.backend.store.internal.catalog.web.StoreCatalogController
-import com.pawbridge.backend.store.internal.catalog.web.StoreCatalogExceptionHandler
 import io.mockk.mockk
 import io.mockk.verify
 import org.assertj.core.api.Assertions.assertThat
@@ -33,7 +32,6 @@ class StoreCatalogConfigurationTest {
                 assertThat(context).hasNotFailed()
                 assertThat(context.getBeansOfType(StoreCatalog::class.java)).isEmpty()
                 assertThat(context.getBeansOfType(StoreCatalogController::class.java)).isEmpty()
-                assertThat(context.getBeansOfType(StoreCatalogExceptionHandler::class.java)).isEmpty()
                 assertThat(context.getBeansOfType(JdbcTemplate::class.java)).isEmpty()
                 assertThat(context.getBeansOfType(TransactionTemplate::class.java)).isEmpty()
             }
@@ -61,7 +59,6 @@ class StoreCatalogConfigurationTest {
                 assertThat(reads.timeout).isEqualTo(TransactionDefinition.TIMEOUT_DEFAULT)
                 assertThat(reads.isolationLevel).isEqualTo(TransactionDefinition.ISOLATION_DEFAULT)
                 assertThat(context.getBeansOfType(StoreCatalogController::class.java)).hasSize(1)
-                assertThat(context.getBeansOfType(StoreCatalogExceptionHandler::class.java)).hasSize(1)
             }
 
         // then

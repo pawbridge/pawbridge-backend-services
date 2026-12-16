@@ -4,7 +4,6 @@ import com.pawbridge.backend.community.internal.note.application.NoteNotificatio
 import com.pawbridge.backend.community.internal.note.application.ReadNoteNotifications
 import com.pawbridge.backend.community.internal.note.infrastructure.JdbcNoteNotificationReader
 import com.pawbridge.backend.community.internal.note.web.NoteNotificationsController
-import com.pawbridge.backend.community.internal.note.web.NoteNotificationsExceptionHandler
 import com.pawbridge.backend.user.api.ContactMemberQuery
 import com.pawbridge.backend.user.api.ContactMembersQuery
 import java.time.Clock
@@ -39,8 +38,4 @@ class NoteNotificationsReadConfiguration {
         return NoteNotificationsController(notes)
     }
 
-    @Bean
-    fun noteNotificationsExceptionHandler(): NoteNotificationsExceptionHandler {
-        return NoteNotificationsExceptionHandler()
-    }
 }

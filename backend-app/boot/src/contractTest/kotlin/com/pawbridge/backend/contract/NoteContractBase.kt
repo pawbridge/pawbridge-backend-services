@@ -294,9 +294,14 @@ abstract class NoteContractBase : ContractTestBase() {
         assertBusiness(reply, 200, obj("code" to 200, "message" to SUCCESS, "data" to data))
     }
 
-    /** Failure body of the note controllers: only `message`. */
-    protected fun assertRejected(reply: Reply, status: Int, message: String) {
+    /** 쪽지 실시간 알림(SSE) 어드바이스의 실패 본문. 이 경로만 `message` 하나로 응답한다. */
+    protected fun assertStreamRejected(reply: Reply, status: Int, message: String) {
         assertBusiness(reply, status, obj("message" to message))
+    }
+
+    /** 저장소나 회원 조회처럼 예상하지 못한 실패에 공통 어드바이스가 돌려주는 500. */
+    protected fun assertUnexpected(reply: Reply) {
+        assertError(reply, 500, "INTERNAL_SERVER_ERROR", "서버 내부 오류가 발생했습니다.")
     }
 
     /** A note controller answer: exact status and body, `no-store`, and never a cookie. */
@@ -376,8 +381,6 @@ abstract class NoteContractBase : ContractTestBase() {
 
     protected companion object {
         const val SUCCESS = "요청이 성공적으로 처리되었습니다."
-        const val STORAGE_UNAVAILABLE = "쪽지 저장소를 사용할 수 없습니다. 잠시 후 다시 시도해 주세요."
-        const val MEMBER_UNAVAILABLE = "회원 정보를 확인할 수 없습니다. 잠시 후 다시 시도해 주세요."
         const val WITHDRAWN = "탈퇴한 회원"
         const val SECURITY_CACHE_CONTROL = "no-cache, no-store, max-age=0, must-revalidate"
         const val STORED_TIME = "2026-10-18T15:00:00.123456Z"

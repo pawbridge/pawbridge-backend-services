@@ -317,7 +317,7 @@ class MemberChatContractTest : ApiContractTestBase() {
 
     private fun assertRejected(status: Int, action: () -> Unit) {
         assertThatThrownBy(action).isInstanceOfSatisfying(MemberChatRejectedException::class.java) {
-            assertThat(it.status()).isEqualTo(status)
+            assertThat(it.status).isEqualTo(status)
         }
     }
 

@@ -4,6 +4,8 @@ import com.fasterxml.jackson.databind.DeserializationFeature
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.fasterxml.jackson.databind.SerializationFeature
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule
+import com.pawbridge.backend.store.internal.application.StoreInvalidRequestException
+import com.pawbridge.backend.store.internal.rejection
 import com.pawbridge.backend.store.internal.wishlist.application.WishlistCommands
 import io.mockk.confirmVerified
 import io.mockk.every
@@ -13,6 +15,8 @@ import io.mockk.verify
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertInstanceOf
+import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -20,21 +24,21 @@ import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.Arguments
 import org.junit.jupiter.params.provider.MethodSource
 import org.junit.jupiter.params.provider.ValueSource
-import org.springframework.dao.DataAccessResourceFailureException
 import org.springframework.http.MediaType
 import org.springframework.http.converter.json.MappingJackson2HttpMessageConverter
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken
+import org.springframework.security.core.AuthenticationException
 import org.springframework.security.core.GrantedAuthority
 import org.springframework.security.core.context.SecurityContextHolder
 import org.springframework.security.web.method.annotation.AuthenticationPrincipalArgumentResolver
 import org.springframework.test.web.servlet.MockMvc
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.content
-import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 import org.springframework.test.web.servlet.setup.MockMvcBuilders
-import org.springframework.transaction.CannotCreateTransactionException
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException
 import java.time.LocalDateTime
 import java.util.stream.Stream
 
@@ -49,7 +53,6 @@ class WishlistCommandControllerTest {
     fun setup() {
         SecurityContextHolder.clearContext()
         mvc = MockMvcBuilders.standaloneSetup(WishlistCommandController(commands))
-            .setControllerAdvice(WishlistCommandExceptionHandler())
             .setCustomArgumentResolvers(AuthenticationPrincipalArgumentResolver())
             .setMessageConverters(MappingJackson2HttpMessageConverter(json)).build()
     }
@@ -109,32 +112,21 @@ class WishlistCommandControllerTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = ["POST", "DELETE"])
-    fun `인증 주체가 없고 사용자 헤더가 위조됐을 때__찜 명령을 보내면__애플리케이션 호출 없이 401을 돌려준다`(method: String) {
+    @MethodSource("invalidPrincipals")
+    fun `인증 주체가 없거나 Long이 아니고 사용자가 위조됐을 때__찜 명령을 보내면__명령 호출 없이 인증 예외로 멈춘다`(
+        principal: String,
+        operation: String,
+    ) {
         // given
-        val request = if (method == "POST") {
-            post("/api/v1/wishlists").contentType(MediaType.APPLICATION_JSON).content("{\"skuId\":80,\"userId\":99}")
-        } else {
-            delete("/api/v1/wishlists").param("skuId", "80").param("userId", "99")
+        if (principal == "text") {
+            current("99")
         }
 
         // when
-        mvc.perform(request.header("X-User-Id", "99")).andExpect(status().isUnauthorized())
+        val rejection = mvc.rejection(request(operation).param("userId", "99").header("X-User-Id", "99"))
 
         // then
-        confirmVerified(commands)
-    }
-
-    @Test
-    fun `인증 주체가 Long이 아닐 때__찜을 추가하면__사용자 문자열을 해석하지 않고 401로 거부한다`() {
-        // given
-        current("99")
-
-        // when
-        mvc.perform(post("/api/v1/wishlists").contentType(MediaType.APPLICATION_JSON).content("{\"skuId\":80}"))
-            .andExpect(status().isUnauthorized())
-
-        // then
+        assertInstanceOf(AuthenticationException::class.java, rejection)
         confirmVerified(commands)
     }
 
@@ -160,124 +152,79 @@ class WishlistCommandControllerTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = ["missing", "text"])
-    fun `인증 주체가 없거나 Long이 아니고 사용자가 위조됐을 때__ID로 찜을 삭제하면__명령 호출 없이 401을 돌려준다`(
-        principal: String,
+    @MethodSource("wrongTypes")
+    fun `해석할 수 없는 찜 ID나 SKU일 때__찜을 삭제하면__명령 호출 없이 그 변수의 형식 오류로 멈춘다`(
+        field: String,
+        value: String,
     ) {
         // given
-        if (principal == "text") {
-            current("99")
+        current(7L)
+        val call = if (field == "wishlistId") {
+            delete("/api/v1/wishlists/{wishlistId}", value)
+        } else {
+            delete("/api/v1/wishlists").param("skuId", value)
         }
 
         // when
-        mvc.perform(delete("/api/v1/wishlists/33").param("userId", "99").header("X-User-Id", "99"))
-            .andExpect(status().isUnauthorized()).andExpect(content().string(""))
+        val rejection = mvc.rejection(call)
 
         // then
+        val mismatch = assertInstanceOf(MethodArgumentTypeMismatchException::class.java, rejection)
+        assertEquals(field, mismatch.name)
         confirmVerified(commands)
     }
 
     @ParameterizedTest
-    @ValueSource(strings = ["bad", "9223372036854775808", "33.0"])
-    fun `해석할 수 없는 ID일 때__ID로 찜을 삭제하면__명령 호출 없이 타입 불일치 400을 돌려준다`(wishlistId: String) {
-        // given
-        current(7L)
-
-        // when
-        mvc.perform(delete("/api/v1/wishlists/{wishlistId}", wishlistId)).andExpect(status().isBadRequest())
-            .andExpect(jsonPath("\$.code").value("C005"))
-            .andExpect(jsonPath("\$.errors[0].field").value("wishlistId"))
-            .andExpect(jsonPath("\$.errors[0].value").value(wishlistId))
-            .andExpect(jsonPath("\$.errors[0].reason").value("typeMismatch"))
-
-        // then
-        confirmVerified(commands)
-    }
-
-    @ParameterizedTest
-    @MethodSource("identityFailures")
-    fun `데이터베이스나 트랜잭션 실패가 발생할 때__ID로 찜을 삭제하면__내부 정보 없이 500을 돌려준다`(
+    @MethodSource("failures")
+    fun `찜 명령이 입력을 거절할 때__찜을 추가하거나 SKU로 삭제하면__그 예외를 그대로 전파한다`(
+        operation: String,
         failure: RuntimeException,
     ) {
         // given
         current(7L)
 
-        every { commands.removeById(any(), any()) } throws failure
+        if (operation == "add") {
+            every { commands.add(any(), any()) } throws failure
+        } else {
+            every { commands.removeByMemberAndSku(any(), any()) } throws failure
+        }
 
         // when
-        val body = mvc.perform(delete("/api/v1/wishlists/33")).andExpect(status().isInternalServerError())
-            .andExpect(jsonPath("\$.code").value("C004"))
-            .andExpect(jsonPath("\$.message").value("서버 오류가 발생했습니다. 잠시 후 다시 시도해 주세요."))
-            .andReturn().response.contentAsString
+        val rejection = mvc.rejection(request(operation))
 
         // then
-        assertFalse(body.contains("private delete"))
-        verify(exactly = 1) { commands.removeById(7L, 33L) }
-        confirmVerified(commands)
-    }
-
-    @ParameterizedTest
-    @MethodSource("addFailures")
-    fun `원본 명령이 실패할 때__찜을 추가하면__상태 코드를 유지하고 내부 정보를 가린다`(
-        failure: RuntimeException,
-        statusCode: Int,
-        code: String,
-    ) {
-        // given
-        current(7L)
-
-        every { commands.add(any(), any()) } throws failure
-
-        // when
-        // then
-        mvc.perform(post("/api/v1/wishlists").contentType(MediaType.APPLICATION_JSON).content("{\"skuId\":80}"))
-            .andExpect(status().`is`(statusCode))
-            .andExpect(jsonPath("\$.code").value(code))
-            .andExpect(jsonPath("\$.errors").isEmpty())
-            .andExpect(jsonPath("\$.message").value(if (statusCode == 400) "입력값이 올바르지 않습니다." else "서버 오류가 발생했습니다. 잠시 후 다시 시도해 주세요."))
-    }
-
-    @Test
-    fun `찜 쌍이 없을 때__SKU로 찜을 삭제하면__원래의 잘못된 입력 오류를 유지한다`() {
-        // given
-        current(7L)
-
-        every { commands.removeByMemberAndSku(any(), any()) } throws IllegalArgumentException("찜을 찾을 수 없습니다.")
-
-        // when
-        // then
-        mvc.perform(delete("/api/v1/wishlists").param("skuId", "80")).andExpect(status().isBadRequest())
-            .andExpect(jsonPath("\$.code").value("C001"))
-    }
-
-    @Test
-    fun `SKU 쿼리 타입이 잘못됐을 때__삭제하면__명령 호출 전에 원래의 필드 오류를 돌려준다`() {
-        // given
-        current(7L)
-
-        // when
-        mvc.perform(delete("/api/v1/wishlists").param("skuId", "bad")).andExpect(status().isBadRequest())
-            .andExpect(jsonPath("\$.code").value("C005"))
-            .andExpect(jsonPath("\$.errors[0].field").value("skuId"))
-            .andExpect(jsonPath("\$.errors[0].value").value("bad"))
-            .andExpect(jsonPath("\$.errors[0].reason").value("typeMismatch"))
-
-        // then
-        confirmVerified(commands)
+        assertSame(failure, rejection)
     }
 
     companion object {
+        fun request(operation: String): MockHttpServletRequestBuilder {
+            return when (operation) {
+                "add" -> post("/api/v1/wishlists").contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"skuId\":80,\"userId\":99}")
+                "removeBySku" -> delete("/api/v1/wishlists").param("skuId", "80")
+                else -> delete("/api/v1/wishlists/33")
+            }
+        }
+
         @JvmStatic
-        fun identityFailures(): Stream<Arguments> = Stream.of(
-            Arguments.of(DataAccessResourceFailureException("private delete SQL")),
-            Arguments.of(CannotCreateTransactionException("private delete transaction")),
+        fun invalidPrincipals(): Stream<Arguments> {
+            return Stream.of("missing", "text").flatMap { principal ->
+                Stream.of("add", "removeBySku", "removeById").map { operation -> Arguments.of(principal, operation) }
+            }
+        }
+
+        @JvmStatic
+        fun wrongTypes(): Stream<Arguments> = Stream.of(
+            Arguments.of("wishlistId", "bad"),
+            Arguments.of("wishlistId", "9223372036854775808"),
+            Arguments.of("wishlistId", "33.0"),
+            Arguments.of("skuId", "bad"),
         )
 
         @JvmStatic
-        fun addFailures(): Stream<Arguments> = Stream.of(
-            Arguments.of(IllegalStateException("이미 찜한 상품입니다."), 500, "C004"),
-            Arguments.of(IllegalArgumentException("SKU를 찾을 수 없습니다: 80"), 400, "C001"),
-            Arguments.of(RuntimeException("private SQL detail"), 500, "C004"),
+        fun failures(): Stream<Arguments> = Stream.of(
+            Arguments.of("add", StoreInvalidRequestException("SKU를 찾을 수 없습니다: 80")),
+            Arguments.of("removeBySku", StoreInvalidRequestException("찜을 찾을 수 없습니다.")),
         )
     }
 }

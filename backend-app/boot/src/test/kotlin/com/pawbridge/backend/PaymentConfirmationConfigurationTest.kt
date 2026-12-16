@@ -7,7 +7,6 @@ import com.pawbridge.backend.boot.configuration.StorePaymentTransportConfigurati
 import com.pawbridge.backend.payment.internal.confirmation.application.Payments
 import com.pawbridge.backend.payment.internal.confirmation.infrastructure.JpaPayments
 import com.pawbridge.backend.payment.internal.confirmation.web.PaymentController
-import com.pawbridge.backend.payment.internal.confirmation.web.PaymentInputExceptionHandler
 import com.pawbridge.backend.store.api.StorePaymentEvents
 import com.pawbridge.backend.store.api.StorePaymentOrders
 import com.pawbridge.backend.store.internal.payment.infrastructure.JdbcStorePaymentOrders
@@ -166,7 +165,6 @@ class PaymentConfirmationConfigurationTest {
                 assertThat(context).hasNotFailed()
                     .hasSingleBean(Payments::class.java)
                     .hasSingleBean(PaymentController::class.java)
-                    .hasSingleBean(PaymentInputExceptionHandler::class.java)
                     .hasSingleBean(AuditingHandler::class.java)
                     .hasSingleBean(StorePaymentEvents::class.java)
                 assertThat(context.getBeansOfType(DataSource::class.java)).containsOnlyKeys("dataSource")

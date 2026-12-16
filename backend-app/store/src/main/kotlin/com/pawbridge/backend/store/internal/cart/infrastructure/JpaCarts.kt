@@ -1,6 +1,7 @@
 package com.pawbridge.backend.store.internal.cart.infrastructure
 
 import com.pawbridge.backend.store.api.StoreOrderActors
+import com.pawbridge.backend.store.internal.application.StoreInvalidRequestException
 import com.pawbridge.backend.store.internal.cart.application.CartActorRejectedException
 import com.pawbridge.backend.store.internal.cart.application.Carts
 import com.pawbridge.backend.store.internal.cart.infrastructure.jpa.model.Cart
@@ -62,13 +63,13 @@ class JpaCarts internal constructor(
     override fun add(verifiedUserId: Long, skuId: Long?, quantity: Int?) {
         write(verifiedUserId) {
             if (skuId == null || skuId <= 0 || quantity == null || quantity <= 0) {
-                throw IllegalArgumentException("SKU ID and quantity must be positive")
+                throw StoreInvalidRequestException("SKU ID and quantity must be positive")
             }
             val sku = em.find(ProductSKU::class.java, skuId)
-                ?: throw IllegalArgumentException("SKU not found")
+                ?: throw StoreInvalidRequestException("SKU not found")
             // Preserve the original per-add stock check; cart quantity is not a stock reservation.
             if (sku.stockQuantity!! < quantity) {
-                throw IllegalArgumentException("Not enough stock")
+                throw StoreInvalidRequestException("Not enough stock")
             }
             amount(sku, quantity)
             val cart = carts.findByUserId(verifiedUserId).orElseGet {
@@ -82,7 +83,7 @@ class JpaCarts internal constructor(
                 try {
                     next = Math.addExact(existing.quantity!!, quantity)
                 } catch (failure: ArithmeticException) {
-                    throw IllegalArgumentException("Cart quantity is out of range", failure)
+                    throw StoreInvalidRequestException("Cart quantity is out of range", failure)
                 }
                 amount(sku, next)
                 existing.updateQuantity(next)
@@ -98,7 +99,7 @@ class JpaCarts internal constructor(
                 return@write
             }
             val existing = cart.map { value -> items(value) }.map { value -> value[skuId] }.orElse(null)
-                ?: throw IllegalArgumentException("Item not in cart")
+                ?: throw StoreInvalidRequestException("Item not in cart")
             val sku = em.find(ProductSKU::class.java, skuId)
             if (sku != null) {
                 amount(sku, quantity)
@@ -135,7 +136,7 @@ class JpaCarts internal constructor(
             try {
                 Math.multiplyExact(sku.price!!, quantity.toLong())
             } catch (failure: ArithmeticException) {
-                throw IllegalArgumentException("Cart amount is out of range", failure)
+                throw StoreInvalidRequestException("Cart amount is out of range", failure)
             }
         }
 

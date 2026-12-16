@@ -45,7 +45,7 @@ open class MemberChatTickets(
     open fun issue(member: Long, tokenExpiry: Long): Ticket {
         val now = clock.millis()
         if (tokenExpiry <= now) {
-            throw MemberChatRejectedException(HttpStatus.UNAUTHORIZED.value(), "로그인이 만료되었습니다.")
+            throw MemberChatRejectedException(HttpStatus.UNAUTHORIZED.value(), "LOGIN_REQUIRED", "로그인이 만료되었습니다.")
         }
         val bytes = ByteArray(32)
         random.nextBytes(bytes)
@@ -54,7 +54,7 @@ open class MemberChatTickets(
         // A short-lived per-member issuance guard also bounds abandoned tickets.
         val accepted = redis.opsForValue().setIfAbsent(prefix + "ticket-rate:" + member, "1", Duration.ofSeconds(2))
         if (accepted != true) {
-            throw MemberChatRejectedException(HttpStatus.TOO_MANY_REQUESTS.value(), "잠시 후 연결을 다시 시도하세요.")
+            throw MemberChatRejectedException(HttpStatus.TOO_MANY_REQUESTS.value(), "CHAT_RATE_LIMITED", "잠시 후 연결을 다시 시도하세요.")
         }
         redis.opsForValue().set(
             prefix + "ticket:" + ticket,
@@ -66,17 +66,17 @@ open class MemberChatTickets(
 
     open fun consume(ticket: String?): Identity {
         if (ticket == null || !TICKET_PATTERN.matcher(ticket).matches()) {
-            throw MemberChatRejectedException(HttpStatus.UNAUTHORIZED.value(), "연결 인증이 필요합니다.")
+            throw MemberChatRejectedException(HttpStatus.UNAUTHORIZED.value(), "CHAT_CONNECTION_REJECTED", "연결 인증이 필요합니다.")
         }
         val value: String? = redis.execute(CONSUME, listOf(prefix + "ticket:" + ticket))
         if (value == null) {
-            throw MemberChatRejectedException(HttpStatus.UNAUTHORIZED.value(), "연결 인증이 만료되었습니다.")
+            throw MemberChatRejectedException(HttpStatus.UNAUTHORIZED.value(), "CHAT_CONNECTION_REJECTED", "연결 인증이 만료되었습니다.")
         }
         // Pattern.split matches Java String.split (drops trailing empty strings); Kotlin split keeps them.
         val parts = COLON.split(value)
         val identity = Identity(java.lang.Long.parseLong(parts[0]), java.lang.Long.parseLong(parts[1]))
         if (identity.expiresAt <= clock.millis()) {
-            throw MemberChatRejectedException(HttpStatus.UNAUTHORIZED.value(), "로그인이 만료되었습니다.")
+            throw MemberChatRejectedException(HttpStatus.UNAUTHORIZED.value(), "LOGIN_REQUIRED", "로그인이 만료되었습니다.")
         }
         return identity
     }

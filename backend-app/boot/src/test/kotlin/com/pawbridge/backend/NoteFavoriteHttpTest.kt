@@ -6,7 +6,6 @@ import com.pawbridge.backend.boot.web.CommonExceptionHandler
 import com.pawbridge.backend.community.internal.note.application.NoteFavoriteMutation
 import com.pawbridge.backend.community.internal.note.application.SetPrivateNoteFavorite
 import com.pawbridge.backend.community.internal.note.web.NoteFavoriteController
-import com.pawbridge.backend.community.internal.note.web.NoteFavoriteExceptionHandler
 import com.pawbridge.backend.user.api.ContactMember
 import com.pawbridge.backend.user.api.ContactMemberQuery
 import com.pawbridge.backend.user.api.ContactMemberUnavailableException
@@ -17,6 +16,7 @@ import io.mockk.confirmVerified
 import io.mockk.every
 import io.mockk.verify
 import org.assertj.core.api.Assertions.assertThat
+import org.hamcrest.Matchers
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.Arguments
 import org.junit.jupiter.params.provider.MethodSource
@@ -48,7 +48,6 @@ import java.util.stream.Stream
 @ContextConfiguration(
     classes = [
         NoteFavoriteController::class,
-        NoteFavoriteExceptionHandler::class,
         SetPrivateNoteFavorite::class,
         TotalUserCountController::class,
         ReadSecurityConfiguration::class,
@@ -118,6 +117,7 @@ class NoteFavoriteHttpTest {
     fun `현재 회원이나 변경이 실패했을 때__즐겨찾기를 지정하면__비활성 없음 회원 저장소 쓰기 정책을 유지한다`(
         kind: String,
         status: Int,
+        errorCode: String,
         message: String,
     ) {
         // given
@@ -152,9 +152,9 @@ class NoteFavoriteHttpTest {
         // then
         result
             .andExpect(status().`is`(status))
-            .andExpect(header().string("Cache-Control", "no-store"))
+            .andExpect(header().string("Cache-Control", Matchers.containsString("no-store")))
             .andExpect(header().doesNotExist("Set-Cookie"))
-            .andExpect(content().json("{\"message\":\"" + message + "\"}", JsonCompareMode.STRICT))
+            .andExpect(content().json(errorBody(status, errorCode, message), JsonCompareMode.STRICT))
         verify(exactly = 1) { mutation.set(7L, NOTE, true, any(), any()) }
         verify(exactly = 1) { members.get(7) }
         confirmVerified(mutation, members, clock, counts)
@@ -174,11 +174,11 @@ class NoteFavoriteHttpTest {
         @JvmStatic
         fun failures(): Stream<Arguments> {
             return Stream.of(
-                Arguments.of("inactive", 403, "이용할 수 없는 회원입니다."),
-                Arguments.of("missing", 404, "쪽지를 찾을 수 없습니다."),
-                Arguments.of("member", 503, "회원 정보를 확인할 수 없습니다. 잠시 후 다시 시도해 주세요."),
-                Arguments.of("DAO", 503, "쪽지 저장소를 사용할 수 없습니다. 잠시 후 다시 시도해 주세요."),
-                Arguments.of("TX", 503, "쪽지를 처리하지 못했습니다. 잠시 후 다시 시도해 주세요."),
+                Arguments.of("inactive", 403, "MEMBER_INACTIVE", "이용할 수 없는 회원입니다."),
+                Arguments.of("missing", 404, "NOTE_NOT_FOUND", "쪽지를 찾을 수 없습니다."),
+                Arguments.of("member", 500, "INTERNAL_SERVER_ERROR", "서버 내부 오류가 발생했습니다."),
+                Arguments.of("DAO", 500, "INTERNAL_SERVER_ERROR", "서버 내부 오류가 발생했습니다."),
+                Arguments.of("TX", 500, "INTERNAL_SERVER_ERROR", "서버 내부 오류가 발생했습니다."),
             )
         }
 

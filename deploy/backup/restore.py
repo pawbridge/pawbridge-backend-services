@@ -8,7 +8,8 @@ from pathlib import Path
 import subprocess
 import tempfile
 
-from backup import BackupError, Config, PREFIX, FILES, digest, database_proof, role_signature, validate_marker, emit
+from backup import (BackupError, Config, EXTRA_DATABASE, EXTRA_FILE, PREFIX, FILES, digest, database_proof, role_signature,
+                    validate_marker, emit)
 
 
 def verify_inputs(directory):
@@ -18,7 +19,9 @@ def verify_inputs(directory):
         raise BackupError("completion marker too large")
     raw = json.loads(data)
     marker, _ = validate_marker(PREFIX + raw.get("run", "") + "/complete.json", data)
-    for name, artifact in marker["files"].items():
+    # 필수 파일만 여기서 본다. 선택 파일(phoenix)은 restore_extra가 따로 확인해 서비스 복원을 막지 않는다.
+    for name in sorted(FILES):
+        artifact = marker["files"][name]
         path = directory / name
         if path.stat().st_size != artifact["size"] or digest(path) != artifact["sha256"]:
             raise BackupError("local encrypted object checksum mismatch")
@@ -33,6 +36,42 @@ def verify_restored(target, manifest):
     if role_signature(target) != manifest["roles_signature"]:
         raise BackupError("restored role credentials or grants differ")
     return actual
+
+
+def restore_extra(directory, identity, target, marker, manifest, work):
+    """서비스 복원과 대조가 끝난 뒤 phoenix 데이터베이스를 따로 복원하고 행 수를 대조한다.
+
+    결과만 돌려준다. 여기서 난 실패는 서비스 복원 결과를 바꾸지 않는다.
+    """
+    result = {"database": EXTRA_DATABASE}
+    artifact = marker["files"].get(EXTRA_FILE)
+    expected = manifest.get("extra", {}).get(EXTRA_DATABASE)
+    if not artifact or not expected:
+        return dict(result, status="absent")
+    try:
+        path = Path(directory) / EXTRA_FILE
+        if path.stat().st_size != artifact["size"] or digest(path) != artifact["sha256"]:
+            raise BackupError("local encrypted object checksum mismatch")
+        dump = Path(work) / EXTRA_FILE.removesuffix(".age")
+        with dump.open("xb") as out:
+            process = subprocess.run(["age", "--decrypt", "--identity", str(identity), str(path)], stdout=out,
+                                     stderr=subprocess.PIPE, timeout=target.timeout)
+        if process.returncode:
+            raise BackupError("backup decryption failed")
+        process = subprocess.run(["pg_restore", "--create", "--exit-on-error", "--no-password", "--dbname=postgres", str(dump)],
+                                 env=dataclasses.replace(target, database="postgres").pg_env(),
+                                 stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, timeout=target.timeout)
+        if process.returncode:
+            raise BackupError("isolated restore failed")
+        with dataclasses.replace(target, database=EXTRA_DATABASE).connect() as connection:
+            tables = database_proof(connection)["tables"]
+        if tables != expected["tables"]:
+            raise BackupError("restored row counts differ")
+    except Exception as exc:
+        emit("isolated_extra_restore_failed", database=EXTRA_DATABASE, error_type=type(exc).__name__,
+             reason=str(exc) if isinstance(exc, BackupError) else "restore operation failed")
+        return dict(result, status="failed")
+    return dict(result, status="restored", verified_tables=len(tables))
 
 
 def restore_bundle(directory, identity, target, report):
@@ -88,11 +127,12 @@ def restore_bundle(directory, identity, target, report):
         evidence = {"format": 1, "run": marker["run"], "verified_tables": len(actual["tables"]),
                     "content_proof": manifest["content_proof"], "roles_and_memberships_match": True,
                     "database_proof_matches": True,
-                    "restart_verified": False, "application_role_reads_verified": False}
+                    "restart_verified": False, "application_role_reads_verified": False,
+                    "extra_database": restore_extra(directory, identity, target, marker, manifest, work)}
         with Path(report).open("x") as out:
             json.dump(evidence, out, indent=2)
         emit("isolated_restore_completed", run=marker["run"], verified_tables=evidence["verified_tables"],
-             content_proof=evidence["content_proof"])
+             content_proof=evidence["content_proof"], extra_database=evidence["extra_database"]["status"])
         return evidence
 
 

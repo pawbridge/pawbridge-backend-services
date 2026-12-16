@@ -1,13 +1,14 @@
 package com.pawbridge.backend.community.internal.note.application
 
-class NoteBlockRemovalRejectedException(
-    private val reason: Reason,
-) : RuntimeException("Private note block removal is not allowed.") {
+import com.pawbridge.backend.common.error.BusinessException
+
+class NoteBlockRemovalRejectedException(private val reason: Reason) :
+    BusinessException(reason.status, reason.code, reason.message) {
+
+    enum class Reason(val status: Int, val code: String, val message: String) {
+        LOGIN(401, "LOGIN_REQUIRED", "로그인이 필요합니다."),
+        INACTIVE(403, "MEMBER_INACTIVE", "이용할 수 없는 회원입니다."),
+    }
 
     fun reason(): Reason = reason
-
-    enum class Reason {
-        LOGIN,
-        INACTIVE,
-    }
 }

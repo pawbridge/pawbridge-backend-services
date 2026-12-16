@@ -120,6 +120,11 @@ class ChatbotSettings(_Settings):
     chatbot_reasoning: Literal["minimal", "low", "medium", "high"] = Field("low", alias="CHATBOT_REASONING")
     # 비슷한 동물 도구가 부르는 백엔드 주소(예: http://monolith:8080). 비우면 도구는 추천을 못 불러온다고 답한다.
     backend_base_url: str = Field("", alias="CHATBOT_BACKEND_BASE_URL")
+    # 챗봇 추적(chatbot/tracing.py)을 받는 Phoenix의 OTLP/HTTP 주소(예: http://phoenix:6006/v1/traces).
+    # 비우면 추적을 걸지 않는다. 끌 때는 빈 값으로 두고 python-ai-service만 다시 만든다.
+    trace_endpoint: str = Field("", alias="CHATBOT_TRACE_ENDPOINT")
+    # Phoenix가 기록을 받을 때 요구하는 키(Phoenix 화면에서 발급한 시스템 키). 비공개 환경 파일에 둔다.
+    trace_api_key: str = Field("", alias="CHATBOT_TRACE_API_KEY")
 
     def disabled_health_entry_ids(self) -> frozenset[str]:
         return frozenset(item.strip() for item in self.health_rag_disabled_ids.split(",") if item.strip())

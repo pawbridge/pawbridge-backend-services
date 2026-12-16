@@ -2,21 +2,23 @@ package com.pawbridge.backend.store.internal.catalog.web
 
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule
-import com.pawbridge.backend.store.internal.catalog.application.CatalogSearchUnavailableException
+import com.pawbridge.backend.store.internal.application.StoreInvalidRequestException
 import com.pawbridge.backend.store.internal.catalog.application.StoreCatalog
+import com.pawbridge.backend.store.internal.rejection
 import io.mockk.confirmVerified
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertInstanceOf
+import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.Arguments
 import org.junit.jupiter.params.provider.MethodSource
-import org.springframework.dao.DataAccessResourceFailureException
 import org.springframework.http.converter.json.MappingJackson2HttpMessageConverter
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
@@ -25,6 +27,7 @@ import org.springframework.test.web.servlet.result.MockMvcResultMatchers.content
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 import org.springframework.test.web.servlet.setup.MockMvcBuilders
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException
 import java.time.LocalDateTime
 import java.util.stream.Stream
 
@@ -36,7 +39,6 @@ class StoreCatalogControllerTest {
     @BeforeEach
     fun setup() {
         mvc = MockMvcBuilders.standaloneSetup(StoreCatalogController(catalog))
-            .setControllerAdvice(StoreCatalogExceptionHandler())
             .setMessageConverters(MappingJackson2HttpMessageConverter(json)).build()
     }
 
@@ -156,12 +158,9 @@ class StoreCatalogControllerTest {
 
     @ParameterizedTest
     @MethodSource("errors")
-    fun `카탈로그 실패가 있을 때__조회하면__원래 상태와 오류를 비공개 상세 없이 유지한다`(
+    fun `카탈로그 서비스가 입력을 거절할 때__조회하면__그 예외를 그대로 전파한다`(
         path: String,
         failure: RuntimeException,
-        statusCode: Int,
-        code: String,
-        message: String,
     ) {
         // given
         if (path == "/api/v1/products") {
@@ -173,36 +172,26 @@ class StoreCatalogControllerTest {
         }
 
         // when
-        val result = mvc.perform(get(path))
+        val rejection = mvc.rejection(get(path))
 
         // then
-        result.andExpect(status().`is`(statusCode))
-            .andExpect(
-                content().json(
-                    json.writeValueAsString(StoreCatalogExceptionHandler.Error(message, code, listOf())),
-                    true,
-                ),
-            )
+        assertSame(failure, rejection)
     }
 
     @ParameterizedTest
     @MethodSource("wrongTypes")
-    fun `경로나 쿼리 타입이 틀렸을 때__조회하면__애플리케이션 호출 전에 원래의 필드 오류를 돌려준다`(
+    fun `경로나 쿼리 타입이 틀렸을 때__조회하면__애플리케이션 호출 전에 그 변수의 형식 오류로 멈춘다`(
         path: String,
         field: String,
-        value: String,
     ) {
         // given
 
         // when
-        val result = mvc.perform(get(path))
+        val rejection = mvc.rejection(get(path))
 
         // then
-        result.andExpect(status().isBadRequest())
-            .andExpect(jsonPath("\$.code").value("C005"))
-            .andExpect(jsonPath("\$.errors[0].field").value(field))
-            .andExpect(jsonPath("\$.errors[0].value").value(value))
-            .andExpect(jsonPath("\$.errors[0].reason").value("typeMismatch"))
+        val mismatch = assertInstanceOf(MethodArgumentTypeMismatchException::class.java, rejection)
+        assertEquals(field, mismatch.name)
         confirmVerified(catalog)
     }
 
@@ -221,30 +210,16 @@ class StoreCatalogControllerTest {
     companion object {
         @JvmStatic
         fun errors(): Stream<Arguments> = Stream.of(
-            Arguments.of("/api/v1/products", IllegalArgumentException("private validation"), 400, "C001", "입력값이 올바르지 않습니다."),
-            Arguments.of("/api/v1/products/9", IllegalArgumentException("Product not found: 9"), 400, "C001", "입력값이 올바르지 않습니다."),
-            Arguments.of(
-                "/api/v1/option-groups/9",
-                IllegalArgumentException("옵션 그룹을 찾을 수 없습니다: 9"),
-                400,
-                "C001",
-                "입력값이 올바르지 않습니다.",
-            ),
-            Arguments.of(
-                "/api/v1/products",
-                CatalogSearchUnavailableException(RuntimeException("private SQL")),
-                503,
-                "P006",
-                "검색 서비스를 준비 중입니다. 잠시 후 다시 시도해 주세요.",
-            ),
-            Arguments.of("/api/v1/products/9", DataAccessResourceFailureException("private SQL"), 500, "C004", "서버 오류가 발생했습니다. 잠시 후 다시 시도해 주세요."),
+            Arguments.of("/api/v1/products", StoreInvalidRequestException("private validation")),
+            Arguments.of("/api/v1/products/9", StoreInvalidRequestException("Product not found: 9")),
+            Arguments.of("/api/v1/option-groups/9", StoreInvalidRequestException("옵션 그룹을 찾을 수 없습니다: 9")),
         )
 
         @JvmStatic
         fun wrongTypes(): Stream<Arguments> = Stream.of(
-            Arguments.of("/api/v1/products/abc", "productId", "abc"),
-            Arguments.of("/api/v1/products?size=x", "size", "x"),
-            Arguments.of("/api/v1/option-groups/abc", "groupId", "abc"),
+            Arguments.of("/api/v1/products/abc", "productId"),
+            Arguments.of("/api/v1/products?size=x", "size"),
+            Arguments.of("/api/v1/option-groups/abc", "groupId"),
         )
     }
 }

@@ -4,7 +4,6 @@ import com.pawbridge.backend.community.internal.note.application.CreateNoteBlock
 import com.pawbridge.backend.community.internal.note.application.NoteBlockCreation
 import com.pawbridge.backend.community.internal.note.infrastructure.JdbcNoteBlockCreation
 import com.pawbridge.backend.community.internal.note.web.NoteBlockCreateController
-import com.pawbridge.backend.community.internal.note.web.NoteBlockCreateExceptionHandler
 import com.pawbridge.backend.user.api.ContactMemberQuery
 import java.time.Clock
 import org.springframework.beans.factory.annotation.Qualifier
@@ -40,8 +39,4 @@ class NoteBlockCreateConfiguration {
         return NoteBlockCreateController(creation)
     }
 
-    @Bean
-    fun noteBlockCreateExceptionHandler(): NoteBlockCreateExceptionHandler {
-        return NoteBlockCreateExceptionHandler()
-    }
 }

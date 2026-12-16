@@ -155,7 +155,7 @@ class NoteReadMutationContractTest : NoteContractBase() {
     }
 
     @Test
-    fun `읽은 시각 쓰기 권한이 없을 때__읽음 처리하면__저장소 503이고 재동기화도 없으며 복구하면 한 번 보낸다`() {
+    fun `읽은 시각 쓰기 권한이 없을 때__읽음 처리하면__공통 500이고 재동기화도 없으며 복구하면 한 번 보낸다`() {
         // given
         val caller = token(CALLER)
         val mine = openStream(caller)
@@ -168,14 +168,14 @@ class NoteReadMutationContractTest : NoteContractBase() {
         val recovered = put(failure, caller)
 
         // then
-        assertRejected(failed, 503, STORAGE_UNAVAILABLE)
+        assertUnexpected(failed)
         assertEmptyOk(recovered)
         assertThat(stampOf(failure)).isNotNull()
         mine.awaitExactly("resync", 1)
     }
 
     @Test
-    fun `회원 별명을 읽을 수 없을 때__읽음 처리하면__회원 503이고 읽지 않은 채 재동기화도 없으며 복구하면 한 번 보낸다`() {
+    fun `회원 별명을 읽을 수 없을 때__읽음 처리하면__공통 500이고 읽지 않은 채 재동기화도 없으며 복구하면 한 번 보낸다`() {
         // given
         val caller = token(CALLER)
         val mine = openStream(caller)
@@ -189,7 +189,7 @@ class NoteReadMutationContractTest : NoteContractBase() {
         val recovered = put(inbox, caller)
 
         // then
-        assertRejected(failed, 503, MEMBER_UNAVAILABLE)
+        assertUnexpected(failed)
         assertThat(unreadAfterFailure).isNull()
         assertEmptyOk(recovered)
         mine.awaitExactly("resync", 1)

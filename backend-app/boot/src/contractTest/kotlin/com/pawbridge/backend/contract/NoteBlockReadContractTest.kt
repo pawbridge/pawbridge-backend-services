@@ -61,12 +61,7 @@ class NoteBlockReadContractTest : NoteContractBase() {
         val reply = withoutWrites { get(STATUS, caller) }
 
         // then
-        // The binding error keeps the shared envelope, unlike the note controllers' own message-only refusals.
-        assertBusiness(
-            reply,
-            400,
-            obj("code" to 400, "message" to "필수 요청 파라미터 'memberIds'(이)가 누락되었습니다.", "data" to null),
-        )
+        assertError(reply, 400, "BAD_REQUEST", "필수 요청 파라미터 'memberIds'(이)가 누락되었습니다.")
     }
 
     @Test
@@ -80,8 +75,8 @@ class NoteBlockReadContractTest : NoteContractBase() {
         val zero = withoutWrites { get("$STATUS?memberIds=0", caller) }
 
         // then
-        assertRejected(empty, 400, INVALID_MEMBERS)
-        assertRejected(zero, 400, INVALID_MEMBERS)
+        assertError(empty, 400, "INVALID_REQUEST", INVALID_MEMBERS)
+        assertError(zero, 400, "INVALID_REQUEST", INVALID_MEMBERS)
     }
 
     @Test
@@ -96,11 +91,11 @@ class NoteBlockReadContractTest : NoteContractBase() {
         }
 
         // then
-        assertRejected(reply, 400, INVALID_BINDING)
+        assertError(reply, 400, "BAD_REQUEST", "요청 값 'memberIds'의 형식이 올바르지 않습니다.")
     }
 
     @Test
-    fun `회원 확인 원본을 읽을 수 없을 때__상태를 조회하면__잘못된 입력은 먼저 400이고 올바른 입력은 회원 503이다`() {
+    fun `회원 확인 원본을 읽을 수 없을 때__상태를 조회하면__잘못된 입력은 먼저 400이고 올바른 입력은 공통 500이다`() {
         // given
         seedStatus()
         val caller = token(STATUS_CALLER)
@@ -112,13 +107,13 @@ class NoteBlockReadContractTest : NoteContractBase() {
         val recovered = withoutWrites { get("$STATUS?memberIds=$STATUS_FIRST", caller) }
 
         // then
-        assertRejected(invalid, 400, INVALID_MEMBERS)
-        assertRejected(failed, 503, MEMBER_UNAVAILABLE)
+        assertError(invalid, 400, "INVALID_REQUEST", INVALID_MEMBERS)
+        assertUnexpected(failed)
         assertOk(recovered, mapOf("memberIds" to listOf(STATUS_FIRST)))
     }
 
     @Test
-    fun `차단 원본을 읽을 수 없을 때__상태를 조회하면__저장소 503이고 복구하면 다시 읽는다`() {
+    fun `차단 원본을 읽을 수 없을 때__상태를 조회하면__공통 500이고 복구하면 다시 읽는다`() {
         // given
         seedStatus()
         val caller = token(STATUS_CALLER)
@@ -130,7 +125,7 @@ class NoteBlockReadContractTest : NoteContractBase() {
         val recovered = withoutWrites { get("$STATUS?memberIds=$STATUS_FIRST", caller) }
 
         // then
-        assertRejected(failed, 503, STORAGE_UNAVAILABLE)
+        assertUnexpected(failed)
         assertOk(recovered, mapOf("memberIds" to listOf(STATUS_FIRST)))
     }
 
@@ -197,7 +192,7 @@ class NoteBlockReadContractTest : NoteContractBase() {
     }
 
     @Test
-    fun `차단 시각을 읽을 수 없을 때__목록을 조회하면__저장소 503이고 복구하면 다시 읽는다`() {
+    fun `차단 시각을 읽을 수 없을 때__목록을 조회하면__공통 500이고 복구하면 다시 읽는다`() {
         // given
         seedList()
         val caller = token(LIST_CALLER)
@@ -209,12 +204,12 @@ class NoteBlockReadContractTest : NoteContractBase() {
         val recovered = withoutWrites { get(LIST, caller) }
 
         // then
-        assertRejected(failed, 503, STORAGE_UNAVAILABLE)
+        assertUnexpected(failed)
         assertOk(recovered, expectedPage(0))
     }
 
     @Test
-    fun `회원 별명을 읽을 수 없을 때__목록을 조회하면__잘못된 페이지는 먼저 400이고 올바른 페이지는 회원 503이다`() {
+    fun `회원 별명을 읽을 수 없을 때__목록을 조회하면__잘못된 페이지는 먼저 400이고 올바른 페이지는 공통 500이다`() {
         // given
         seedList()
         val caller = token(LIST_CALLER)
@@ -226,8 +221,8 @@ class NoteBlockReadContractTest : NoteContractBase() {
         val recovered = withoutWrites { get("$LIST?page=1", caller) }
 
         // then
-        assertRejected(invalid, 400, "페이지 범위를 확인해 주세요.")
-        assertRejected(failed, 503, MEMBER_UNAVAILABLE)
+        assertError(invalid, 400, "INVALID_REQUEST", "페이지 범위를 확인해 주세요.")
+        assertUnexpected(failed)
         assertOk(recovered, expectedPage(1))
     }
 
@@ -249,7 +244,6 @@ class NoteBlockReadContractTest : NoteContractBase() {
         const val STATUS = "/api/v1/notes/blocks/status"
         const val LIST = "/api/v1/notes/blocks"
         const val INVALID_MEMBERS = "작성자 식별자는 1~100개의 양수여야 합니다."
-        const val INVALID_BINDING = "요청 형식과 로그인 정보를 확인해 주세요."
 
         const val STATUS_CALLER = 9_972_001L
         const val STATUS_FIRST = 9_972_002L

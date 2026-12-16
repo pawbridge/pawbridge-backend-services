@@ -18,6 +18,7 @@ from app.chatbot.provider import (
     ChatbotProviderTruncatedError,
     ChatbotProviderUpstreamError,
 )
+from app.chatbot.tracing import record_tokens, traced_llm
 from app.settings import ChatbotSettings
 
 logger = logging.getLogger("uvicorn.error")
@@ -66,6 +67,7 @@ class AnthropicChatbotProvider(ChatbotProvider):
         self.model = settings.anthropic_model.strip() or ChatbotSettings.model_fields["anthropic_model"].default
         self.timeout_seconds = settings.anthropic_timeout_seconds
 
+    @traced_llm("anthropic")
     async def generate_answer(self, prompt: str, json_output: bool = False, timeout: float | None = None) -> str:
         payload = {
             "model": self.model,
@@ -136,6 +138,7 @@ class AnthropicChatbotProvider(ChatbotProvider):
     @staticmethod
     def _log_response_metadata(response_body: dict) -> None:
         usage = response_body.get("usage") or {}
+        record_tokens(usage.get("input_tokens"), usage.get("output_tokens"))
         logger.info(
             "Anthropic response metadata: stopReason=%s inputTokens=%s outputTokens=%s",
             response_body.get("stop_reason"),

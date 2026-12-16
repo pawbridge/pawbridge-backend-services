@@ -21,6 +21,7 @@ import org.springframework.validation.BindException
 import org.springframework.web.HttpMediaTypeNotAcceptableException
 import org.springframework.web.HttpMediaTypeNotSupportedException
 import org.springframework.web.HttpRequestMethodNotSupportedException
+import org.springframework.web.bind.MissingPathVariableException
 import org.springframework.web.bind.MissingRequestHeaderException
 import org.springframework.web.bind.MissingServletRequestParameterException
 import org.springframework.web.bind.annotation.ExceptionHandler
@@ -104,6 +105,8 @@ class CommonExceptionHandler(
                 "필수 요청 파라미터 '${failure.parameterName}'(이)가 누락되었습니다."
             is MissingServletRequestPartException -> "필수 요청 파트 '${failure.requestPartName}'(이)가 누락되었습니다."
             is MissingRequestHeaderException -> "필수 요청 헤더 '${failure.headerName}'(이)가 누락되었습니다."
+            // 공백 경로 값은 null로 변환된 뒤 이 예외가 되므로, 형식 오류와 같은 문구를 준다.
+            is MissingPathVariableException -> "요청 값 '${failure.variableName}'의 형식이 올바르지 않습니다."
             is TypeMismatchException -> failure.propertyName
                 ?.let { name -> "요청 값 '$name'의 형식이 올바르지 않습니다." }
                 ?: "요청 값의 형식이 올바르지 않습니다."

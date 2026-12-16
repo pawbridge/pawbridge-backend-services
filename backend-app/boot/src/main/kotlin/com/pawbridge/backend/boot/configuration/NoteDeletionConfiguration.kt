@@ -5,7 +5,6 @@ import com.pawbridge.backend.community.internal.note.application.NoteChangeHints
 import com.pawbridge.backend.community.internal.note.application.NoteDeletion
 import com.pawbridge.backend.community.internal.note.infrastructure.JdbcNoteDeletion
 import com.pawbridge.backend.community.internal.note.web.NoteDeletionController
-import com.pawbridge.backend.community.internal.note.web.NoteDeletionExceptionHandler
 import com.pawbridge.backend.user.api.ContactMemberQuery
 import java.time.Clock
 import org.springframework.beans.factory.annotation.Qualifier
@@ -42,8 +41,4 @@ class NoteDeletionConfiguration {
         return NoteDeletionController(deletion)
     }
 
-    @Bean
-    fun noteDeletionExceptionHandler(): NoteDeletionExceptionHandler {
-        return NoteDeletionExceptionHandler()
-    }
 }

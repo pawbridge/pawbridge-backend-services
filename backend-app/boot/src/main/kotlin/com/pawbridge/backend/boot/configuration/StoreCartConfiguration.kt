@@ -4,7 +4,6 @@ import com.pawbridge.backend.store.api.StoreOrderActors
 import com.pawbridge.backend.store.internal.cart.application.Carts
 import com.pawbridge.backend.store.internal.cart.infrastructure.JpaCarts
 import com.pawbridge.backend.store.internal.cart.web.CartController
-import com.pawbridge.backend.store.internal.cart.web.CartExceptionHandler
 import com.pawbridge.backend.store.internal.catalog.infrastructure.KoreanSearchTerms
 import com.pawbridge.backend.store.internal.directorder.application.CartOrders
 import com.pawbridge.backend.store.internal.directorder.infrastructure.JpaCartOrders
@@ -52,10 +51,5 @@ class StoreCartConfiguration {
     @Bean
     fun cartController(carts: Carts): CartController {
         return CartController(carts)
-    }
-
-    @Bean
-    fun cartExceptionHandler(): CartExceptionHandler {
-        return CartExceptionHandler()
     }
 }

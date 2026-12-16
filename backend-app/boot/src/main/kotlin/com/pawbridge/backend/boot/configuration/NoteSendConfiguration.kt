@@ -5,7 +5,6 @@ import com.pawbridge.backend.community.internal.note.application.NoteSendStore
 import com.pawbridge.backend.community.internal.note.application.SendPrivateNote
 import com.pawbridge.backend.community.internal.note.infrastructure.JdbcNoteSendStore
 import com.pawbridge.backend.community.internal.note.web.NoteSendController
-import com.pawbridge.backend.community.internal.note.web.NoteSendExceptionHandler
 import com.pawbridge.backend.user.api.ContactMemberQuery
 import java.time.Clock
 import java.util.UUID
@@ -44,8 +43,4 @@ class NoteSendConfiguration {
         return NoteSendController(sending)
     }
 
-    @Bean
-    fun noteSendExceptionHandler(): NoteSendExceptionHandler {
-        return NoteSendExceptionHandler()
-    }
 }

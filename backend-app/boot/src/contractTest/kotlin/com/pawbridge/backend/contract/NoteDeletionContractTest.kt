@@ -94,7 +94,7 @@ class NoteDeletionContractTest : NoteContractBase() {
         assertThat(noteExists(noteA)).isTrue()
         mine.awaitExactly("resync", 1)
         theirs.awaitExactly("resync", 0)
-        assertRejected(withoutWrites { get("$NOTES/$noteA", caller) }, 404, MISSING)
+        assertError(withoutWrites { get("$NOTES/$noteA", caller) }, 404, "NOTE_NOT_FOUND", MISSING)
         assertOk(withoutWrites { get("$NOTES/$noteA", other) }, counterpartView())
         assertOk(withoutWrites { get("$NOTES/notifications", caller) }, feed(0, feedItem(noteC, true)))
     }
@@ -124,7 +124,7 @@ class NoteDeletionContractTest : NoteContractBase() {
         assertThat(noteExists(noteC)).isTrue()
         assertThat(mailboxExists(CALLER, noteC)).isTrue()
         mine.awaitExactly("resync", 1)
-        assertRejected(withoutWrites { get("$NOTES/$noteB", caller) }, 404, MISSING)
+        assertError(withoutWrites { get("$NOTES/$noteB", caller) }, 404, "NOTE_NOT_FOUND", MISSING)
     }
 
     @Test
@@ -140,12 +140,12 @@ class NoteDeletionContractTest : NoteContractBase() {
         val reply = withoutWrites { delete(noteB, caller) }
 
         // then
-        assertRejected(reply, 404, MISSING)
+        assertError(reply, 404, "NOTE_NOT_FOUND", MISSING)
         mine.awaitExactly("resync", 1)
     }
 
     @Test
-    fun `사서함 삭제 권한이 없을 때__삭제하면__저장소 503이고 재동기화도 없으며 복구하면 한 번 보낸다`() {
+    fun `사서함 삭제 권한이 없을 때__삭제하면__공통 500이고 재동기화도 없으며 복구하면 한 번 보낸다`() {
         // given
         val caller = token(CALLER)
         val mine = openStream(caller)
@@ -158,7 +158,7 @@ class NoteDeletionContractTest : NoteContractBase() {
         val recovered = delete(noteA, caller)
 
         // then
-        assertRejected(failed, 503, STORAGE_UNAVAILABLE)
+        assertUnexpected(failed)
         assertEmptyOk(recovered)
         assertThat(mailboxExists(CALLER, noteA)).isFalse()
         mine.awaitExactly("resync", 1)
@@ -179,7 +179,7 @@ class NoteDeletionContractTest : NoteContractBase() {
         val recovered = delete(noteB, caller)
 
         // then
-        assertRejected(failed, 503, STORAGE_UNAVAILABLE)
+        assertUnexpected(failed)
         assertThat(mailboxKept).`as`("The mailbox deletion rolled back with the failed note deletion").isTrue()
         assertEmptyOk(recovered)
         assertThat(noteExists(noteB)).isFalse()
@@ -187,7 +187,7 @@ class NoteDeletionContractTest : NoteContractBase() {
     }
 
     @Test
-    fun `회원 별명을 읽을 수 없을 때__삭제하면__회원 503이고 재동기화도 없으며 복구하면 한 번 보낸다`() {
+    fun `회원 별명을 읽을 수 없을 때__삭제하면__공통 500이고 재동기화도 없으며 복구하면 한 번 보낸다`() {
         // given
         val caller = token(CALLER)
         val mine = openStream(caller)
@@ -200,7 +200,7 @@ class NoteDeletionContractTest : NoteContractBase() {
         val recovered = delete(noteC, caller)
 
         // then
-        assertRejected(failed, 503, MEMBER_UNAVAILABLE)
+        assertUnexpected(failed)
         assertEmptyOk(recovered)
         assertThat(noteExists(noteC)).isFalse()
         mine.awaitExactly("resync", 1)
