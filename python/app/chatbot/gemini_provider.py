@@ -11,6 +11,7 @@ from app.chatbot.provider import (
     ChatbotProviderTruncatedError,
     ChatbotProviderUpstreamError,
 )
+from app.chatbot.tracing import record_tokens, traced_llm
 from app.settings import ChatbotSettings
 
 logger = logging.getLogger("uvicorn.error")
@@ -58,6 +59,7 @@ class GeminiChatbotProvider(ChatbotProvider):
         self.model = settings.gemini_model.strip() or ChatbotSettings.model_fields["gemini_model"].default
         self.timeout_seconds = settings.gemini_timeout_seconds
 
+    @traced_llm("gemini")
     async def generate_answer(self, prompt: str, json_output: bool = False, timeout: float | None = None) -> str:
         payload = {
             "contents": [
@@ -136,6 +138,7 @@ class GeminiChatbotProvider(ChatbotProvider):
     def _log_response_metadata(response_body: dict) -> None:
         candidates = response_body.get("candidates") or []
         usage = response_body.get("usageMetadata") or {}
+        record_tokens(usage.get("promptTokenCount"), usage.get("candidatesTokenCount"))
         finish_reason = candidates[0].get("finishReason") if candidates else None
 
         logger.info(

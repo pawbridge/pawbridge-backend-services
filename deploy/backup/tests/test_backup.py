@@ -10,7 +10,8 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from backup import BackupError, Config, FILES, PREFIX, UTC, encrypt_command, list_keys, prune, run_backup, validate_marker
+from backup import (BackupError, Config, Deadline, EXTRA_FILE, FILES, PREFIX, UTC, capture_extra, encrypt_command, list_keys,
+                    prune, run_backup, validate_marker)
 from restore import restore_bundle
 from tests.fakes import MemoryS3
 
@@ -23,10 +24,15 @@ def fixture_capture(cfg, recipient, directory, run):
         (directory / name).write_bytes(b'unit fixture, not a real encrypted dump: ' + name.encode())
 
 
-def completed(client, at, salt='a'):
+def fixture_capture_with_phoenix(cfg, recipient, directory, run):
+    fixture_capture(cfg, recipient, directory, run)
+    (directory / EXTRA_FILE).write_bytes(b'unit fixture, not a real encrypted dump: phoenix')
+
+
+def completed(client, at, salt='a', names=FILES):
     run = at.strftime('%Y%m%dT%H%M%SZ') + '-' + salt * 32
     files = {}
-    for name in FILES:
+    for name in names:
         key = PREFIX + run + '/' + name
         client.objects[key] = b'old fixture'
         files[name] = {'key': key, 'size': len(b'old fixture'), 'sha256': hashlib.sha256(b'old fixture').hexdigest()}
@@ -58,6 +64,33 @@ class BackupTests(unittest.TestCase):
         self.assertEqual(4, len(self.client.objects))
         self.assertEqual(FILES, set(marker['files']))
         self.assertEqual({'password', 'access', 'secret', 'recipient'}, {p.name for p in self.root.iterdir()})
+
+    def test_phoenix_archive_is_published_beside_the_three_required_files(self):
+        with contextlib.redirect_stdout(io.StringIO()):
+            marker = run_backup(self.cfg, self.client, fixture_capture_with_phoenix, NOW)
+        self.assertEqual(FILES | {EXTRA_FILE}, set(marker['files']))
+        self.assertEqual(5, len(self.client.objects))
+        key = PREFIX + marker['run'] + '/complete.json'
+        validate_marker(key, json.dumps(marker).encode())
+        # 선택 파일은 phoenix 하나뿐이다. 필수 파일이 빠지거나 검토하지 않은 파일이 끼면 거부한다.
+        entry = marker['files']['roles.sql.age']
+        for name, files in [('required file missing', {k: v for k, v in marker['files'].items() if k != 'roles.sql.age'}),
+                            ('unreviewed file', dict(marker['files'], **{'notes.txt': dict(entry, key=PREFIX + marker['run'] + '/notes.txt')}))]:
+            with self.subTest(name), self.assertRaises(BackupError):
+                validate_marker(key, json.dumps(dict(marker, files=files)).encode())
+
+    def test_overall_deadline_during_the_phoenix_export_still_stops_the_backup(self):
+        from unittest.mock import Mock
+        cfg = Mock()
+        cfg.connect.side_effect = Deadline('overall backup deadline exceeded')
+        with self.assertRaises(Deadline):
+            capture_extra(cfg, PUBLIC, self.root)
+
+    def test_retention_removes_the_phoenix_archive_with_its_expired_run(self):
+        old_run, _ = completed(self.client, NOW - dt.timedelta(days=8), names=FILES | {EXTRA_FILE})
+        current, _ = completed(self.client, NOW, 'b')
+        prune(self.client, self.cfg, current, NOW)
+        self.assertFalse(any(key.startswith(PREFIX + old_run) for key in self.client.objects))
 
     def test_incomplete_dump_never_uploads_or_deletes_the_old_backup(self):
         old, _ = completed(self.client, NOW - dt.timedelta(days=8))
