@@ -64,7 +64,7 @@ class StoreCartJpaContractTest : JpaContractBase() {
         // given
         // when
         // then
-        assertThatThrownBy { carts.add(ME, SKU_A, 6) }.isInstanceOf(StoreInvalidRequestException::class.java).hasFieldOrPropertyWithValue("reason", "Not enough stock")
+        assertThatThrownBy { carts.add(ME, SKU_A, 6) }.isInstanceOf(StoreConflictException::class.java).hasFieldOrPropertyWithValue("errorCode", "OUT_OF_STOCK")
         assertThatThrownBy { carts.add(ME, 99_999_999L, 1) }.isInstanceOf(StoreInvalidRequestException::class.java).hasFieldOrPropertyWithValue("reason", "SKU not found")
         assertThatThrownBy { carts.add(ME, SKU_A, 0) }.isInstanceOf(StoreInvalidRequestException::class.java)
         assertThat(cartCount(ME)).isZero()

@@ -10,20 +10,21 @@ import com.pawbridge.backend.common.error.BusinessException
  * 데이터 결함이나 트랜잭션 설정 오류처럼 사람이 봐야 하는 경우는 계속 `IllegalStateException`으로 둔다.
  */
 class StoreConflictException(val conflict: Conflict) :
-    BusinessException(409, conflict.name, conflict.message) {
+    BusinessException(409, conflict.code, conflict.message) {
 
-    enum class Conflict(val message: String) {
-        CATEGORY_HAS_CHILDREN("하위 카테고리가 있어 삭제할 수 없습니다."),
-        OPTION_GROUP_DUPLICATE("이미 있는 옵션 그룹 이름입니다."),
-        OPTION_GROUP_IN_USE("사용 중인 옵션 그룹은 삭제할 수 없습니다."),
-        OPTION_VALUE_IN_USE("사용 중인 옵션 값은 삭제할 수 없습니다."),
-        PRODUCT_ALREADY_DELETED("이미 삭제된 상품입니다."),
-        PRODUCT_IN_CART("장바구니에 담긴 상품은 삭제할 수 없습니다."),
-        PRODUCT_NOT_ORDERABLE("판매 중인 상품만 주문할 수 있습니다."),
-        OUT_OF_STOCK("재고가 부족합니다."),
-        WISHLIST_DUPLICATE("이미 찜한 상품입니다."),
+    // 오류 코드는 API 계약이라 enum 이름과 따로 둔다. 상수 이름을 바꿔도 응답이 바뀌지 않게 하려는 것이다.
+    enum class Conflict(val code: String, val message: String) {
+        CATEGORY_HAS_CHILDREN("CATEGORY_HAS_CHILDREN", "하위 카테고리가 있어 삭제할 수 없습니다."),
+        OPTION_GROUP_ALREADY_EXISTS("OPTION_GROUP_ALREADY_EXISTS", "이미 있는 옵션 그룹 이름입니다."),
+        OPTION_GROUP_IN_USE("OPTION_GROUP_IN_USE", "사용 중인 옵션 그룹은 삭제할 수 없습니다."),
+        OPTION_VALUE_IN_USE("OPTION_VALUE_IN_USE", "사용 중인 옵션 값은 삭제할 수 없습니다."),
+        PRODUCT_ALREADY_DELETED("PRODUCT_ALREADY_DELETED", "이미 삭제된 상품입니다."),
+        PRODUCT_IN_CART("PRODUCT_IN_CART", "장바구니에 담긴 상품은 삭제할 수 없습니다."),
+        PRODUCT_NOT_ORDERABLE("PRODUCT_NOT_ORDERABLE", "판매 중인 상품만 주문할 수 있습니다."),
+        OUT_OF_STOCK("OUT_OF_STOCK", "재고가 부족합니다."),
+        WISHLIST_ALREADY_EXISTS("WISHLIST_ALREADY_EXISTS", "이미 찜한 상품입니다."),
 
-        // 결제 모듈의 같은 경우와 코드와 문구를 맞춘다.
-        PAYMENT_ORDER_NOT_PAYABLE("결제 대기 상태의 주문만 결제할 수 있습니다."),
+        // 모의 결제 경로다. store는 payment 모듈에 의존할 수 없어, 결제 모듈의 같은 경우와 코드와 문구를 일부러 똑같이 적는다.
+        PAYMENT_ORDER_NOT_PAYABLE("PAYMENT_ORDER_NOT_PAYABLE", "결제 대기 상태의 주문만 결제할 수 있습니다."),
     }
 }

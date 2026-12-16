@@ -24,7 +24,7 @@ class JdbcWishlistCommands(
             params["sku"] = skuId
             // Original precedence: duplicate check first, missing/null SKU second; no product-status/stock restriction.
             if (jdbc.queryForObject(EXISTS, params, Boolean::class.javaObjectType) == true) {
-                throw StoreConflictException(StoreConflictException.Conflict.WISHLIST_DUPLICATE)
+                throw StoreConflictException(StoreConflictException.Conflict.WISHLIST_ALREADY_EXISTS)
             }
             if (skuId == null) {
                 throw StoreInvalidRequestException("The given id must not be null")

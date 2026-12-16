@@ -249,7 +249,7 @@ class StoreCatalogWriteJpaContractTest : JpaContractBase() {
         assertThatThrownBy { options.deleteOptionValue(used.values!!.single().id) }.isInstanceOf(StoreConflictException::class.java).hasFieldOrPropertyWithValue("errorCode", "OPTION_VALUE_IN_USE")
         assertThatThrownBy { options.deleteOptionGroup(used.id) }.isInstanceOf(StoreConflictException::class.java).hasFieldOrPropertyWithValue("errorCode", "OPTION_GROUP_IN_USE")
         assertThatThrownBy { options.createOptionGroup(request(OptionGroupRequest::class.java, """{"name":"쓰임"}""")) }
-            .isInstanceOf(StoreConflictException::class.java).hasFieldOrPropertyWithValue("errorCode", "OPTION_GROUP_DUPLICATE")
+            .isInstanceOf(StoreConflictException::class.java).hasFieldOrPropertyWithValue("errorCode", "OPTION_GROUP_ALREADY_EXISTS")
     }
 
     private companion object {
