@@ -4,8 +4,10 @@ import com.fasterxml.jackson.databind.DeserializationFeature
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.fasterxml.jackson.databind.SerializationFeature
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule
+import com.pawbridge.backend.store.internal.application.StoreInvalidRequestException
 import com.pawbridge.backend.store.internal.directorder.application.DirectOrders
 import com.pawbridge.backend.store.internal.directorder.application.OrderActorRejectedException
+import com.pawbridge.backend.store.internal.rejection
 import io.mockk.confirmVerified
 import io.mockk.every
 import io.mockk.mockk
@@ -13,32 +15,28 @@ import io.mockk.verify
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertInstanceOf
+import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.Arguments
 import org.junit.jupiter.params.provider.MethodSource
 import org.junit.jupiter.params.provider.ValueSource
-import org.postgresql.util.PSQLException
-import org.postgresql.util.ServerErrorMessage
-import org.springframework.dao.DataAccessResourceFailureException
-import org.springframework.dao.DataIntegrityViolationException
 import org.springframework.http.MediaType
 import org.springframework.http.converter.json.MappingJackson2HttpMessageConverter
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken
+import org.springframework.security.core.AuthenticationException
 import org.springframework.security.core.GrantedAuthority
 import org.springframework.security.core.context.SecurityContextHolder
 import org.springframework.security.web.method.annotation.AuthenticationPrincipalArgumentResolver
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
-import org.springframework.test.web.servlet.result.MockMvcResultMatchers.content
-import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 import org.springframework.test.web.servlet.setup.MockMvcBuilders
-import org.springframework.transaction.TransactionSystemException
-import java.sql.BatchUpdateException
-import java.sql.SQLException
+import org.springframework.web.bind.MethodArgumentNotValidException
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException
 import java.time.LocalDateTime
 import java.util.stream.Stream
 
@@ -63,7 +61,6 @@ class DirectOrderControllerTest {
     fun setup() {
         SecurityContextHolder.clearContext()
         mvc = MockMvcBuilders.standaloneSetup(DirectOrderController(orders), OrderReadController(orders))
-            .setControllerAdvice(DirectOrderExceptionHandler())
             .setCustomArgumentResolvers(AuthenticationPrincipalArgumentResolver())
             .setMessageConverters(MappingJackson2HttpMessageConverter(json)).build()
     }
@@ -128,7 +125,7 @@ class DirectOrderControllerTest {
 
     @ParameterizedTest
     @MethodSource("invalidPrincipals")
-    fun `주체가 없거나 Long이 아니고 사용자가 위조됐을 때__접근하면__애플리케이션 호출 전에 401을 돌려준다`(
+    fun `주체가 없거나 Long이 아니고 사용자가 위조됐을 때__접근하면__애플리케이션 호출 전에 인증 예외로 멈춘다`(
         kind: String,
         method: String,
     ) {
@@ -143,154 +140,83 @@ class DirectOrderControllerTest {
         }
 
         // when
-        val result = mvc.perform(call.param("userId", "99").header("X-User-Id", "99"))
+        val rejection = mvc.rejection(call.param("userId", "99").header("X-User-Id", "99"))
 
         // then
-        result.andExpect(status().isUnauthorized())
-            .andExpect(content().string(""))
+        assertInstanceOf(AuthenticationException::class.java, rejection)
         confirmVerified(orders)
     }
 
     @ParameterizedTest
     @MethodSource("invalidRequests")
-    fun `잘못된 SKU나 수량일 때__구매하면__애플리케이션 호출 없이 원본의 필드 값 사유 오류를 유지한다`(
+    fun `잘못된 SKU나 수량일 때__구매하면__애플리케이션 호출 없이 그 필드 하나의 한국어 검증 문구로 멈춘다`(
         body: String,
         field: String,
-        value: String,
-    ) {
-        // given
-        current(7L)
-
-        // when
-        val bytes = mvc.perform(post("/api/v1/orders/direct").contentType(MediaType.APPLICATION_JSON).content(body))
-            .andExpect(status().isBadRequest())
-            .andExpect(jsonPath("\$.message").value("입력값이 올바르지 않습니다."))
-            .andExpect(jsonPath("\$.code").value("C001"))
-            .andReturn().response.contentAsByteArray
-
-        // then
-        val errors = json.readTree(bytes).get("errors")
-        assertEquals(1, errors.size())
-        val error = errors.get(0)
-        assertEquals(3, error.size())
-        assertEquals(field, error.get("field").asText())
-        assertEquals(value, error.get("value").asText())
-        assertFalse(error.get("reason").asText().isBlank())
-        confirmVerified(orders)
-    }
-
-    @ParameterizedTest
-    @ValueSource(strings = ["bad", "9223372036854775808"])
-    fun `해석할 수 없는 주문 ID일 때__조회하면__애플리케이션 호출 없이 원본의 타입 오류를 유지한다`(orderId: String) {
-        // given
-        current(7L)
-
-        // when
-        val result = mvc.perform(get("/api/v1/orders/{orderId}", orderId))
-
-        // then
-        result.andExpect(status().isBadRequest())
-            .andExpect(jsonPath("\$.code").value("C005"))
-            .andExpect(jsonPath("\$.errors[0].field").value("orderId"))
-            .andExpect(jsonPath("\$.errors[0].value").value(orderId))
-            .andExpect(jsonPath("\$.errors[0].reason").value("typeMismatch"))
-        confirmVerified(orders)
-    }
-
-    @ParameterizedTest
-    @MethodSource("failures")
-    fun `행위자나 주문이나 트랜잭션이 실패할 때__구매하면__상태 코드와 정제된 본문을 유지한다`(
-        failure: RuntimeException,
-        statusCode: Int,
-        code: String,
         message: String,
     ) {
         // given
         current(7L)
 
+        // when
+        val rejection = mvc.rejection(
+            post("/api/v1/orders/direct").contentType(MediaType.APPLICATION_JSON).content(body),
+        )
+
+        // then
+        val invalid = assertInstanceOf(MethodArgumentNotValidException::class.java, rejection)
+        val errors = invalid.bindingResult.fieldErrors.map { error -> error.field to error.defaultMessage }
+        assertEquals(listOf(field to message), errors)
+        confirmVerified(orders)
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["bad", "9223372036854775808"])
+    fun `해석할 수 없는 주문 ID일 때__조회하면__애플리케이션 호출 없이 orderId 형식 오류로 멈춘다`(orderId: String) {
+        // given
+        current(7L)
+
+        // when
+        val rejection = mvc.rejection(get("/api/v1/orders/{orderId}", orderId))
+
+        // then
+        val mismatch = assertInstanceOf(MethodArgumentTypeMismatchException::class.java, rejection)
+        assertEquals("orderId", mismatch.name)
+        confirmVerified(orders)
+    }
+
+    @Test
+    fun `주문 행위자가 거부될 때__구매하면__그 거부 예외를 그대로 전파한다`() {
+        // given
+        current(7L)
+        val failure = OrderActorRejectedException()
+
         every { orders.create(any(), any()) } throws failure
 
         // when
-        val body = mvc.perform(post("/api/v1/orders/direct").contentType(MediaType.APPLICATION_JSON).content(request))
-            .andExpect(status().`is`(statusCode))
-            .andExpect(jsonPath("\$.code").value(code))
-            .andExpect(jsonPath("\$.message").value(message))
-            .andExpect(jsonPath("\$.errors").isEmpty())
-            .andReturn().response.contentAsString
+        val rejection = mvc.rejection(
+            post("/api/v1/orders/direct").contentType(MediaType.APPLICATION_JSON).content(request),
+        )
 
         // then
-        assertFalse(body.contains("private"))
-        assertFalse(body.contains("fixture"))
+        assertSame(failure, rejection)
         verify(exactly = 1) { orders.create(7, command) }
         confirmVerified(orders)
     }
 
     @Test
-    fun `회원이 접근할 수 없는 주문일 때__조회하면__주문 상세 없이 원본의 잘못된 입력 오류를 유지한다`() {
+    fun `회원이 접근할 수 없는 주문일 때__조회하면__서비스의 입력 거절 예외를 그대로 전파한다`() {
         // given
         current(7L)
+        val failure = StoreInvalidRequestException("private owner")
 
-        every { orders.get(any(), any()) } throws IllegalArgumentException("private owner")
+        every { orders.get(any(), any()) } throws failure
 
         // when
-        val result = mvc.perform(get("/api/v1/orders/33"))
+        val rejection = mvc.rejection(get("/api/v1/orders/33"))
 
         // then
-        result.andExpect(status().isBadRequest())
-            .andExpect(jsonPath("\$.code").value("C001"))
-            .andExpect(jsonPath("\$.errors").isEmpty())
+        assertSame(failure, rejection)
         verify(exactly = 1) { orders.get(7, 33) }
-        confirmVerified(orders)
-    }
-
-    @ParameterizedTest
-    @MethodSource("rollbackCharsetFailures")
-    fun `쓰기나 커밋이나 배치에서 롤백 문자셋 제약을 어길 때__구매하면__비공개 SQL 상세 없이 원본 C007을 돌려준다`(
-        failure: RuntimeException,
-    ) {
-        // given
-        current(7L)
-
-        every { orders.create(any(), any()) } throws failure
-
-        // when
-        val body = mvc.perform(post("/api/v1/orders/direct").contentType(MediaType.APPLICATION_JSON).content(request))
-            .andExpect(status().isBadRequest())
-            .andExpect(jsonPath("\$.code").value("C007"))
-            .andExpect(jsonPath("\$.message").value("일부 이모지 등 지원하지 않는 문자를 제외해 주세요."))
-            .andExpect(jsonPath("\$.errors").isEmpty()).andReturn().response.contentAsString
-
-        // then
-        assertFalse(body.contains("private"))
-        assertFalse(body.contains("ck_rollback_charset_"))
-        assertFalse(body.contains("23514"))
-        verify(exactly = 1) { orders.create(7, command) }
-        confirmVerified(orders)
-    }
-
-    @ParameterizedTest
-    @MethodSource("unrelatedConstraintFailures")
-    fun `다른 제약이나 스키마나 SQLSTATE나 비정형 텍스트일 때__구매하면__비공개 SQL 상세 없이 서버 오류를 유지한다`(
-        cause: SQLException,
-    ) {
-        // given
-        current(7L)
-
-        every { orders.create(any(), any()) } throws DataIntegrityViolationException("private fixture", cause)
-
-        // when
-        val body = mvc.perform(post("/api/v1/orders/direct").contentType(MediaType.APPLICATION_JSON).content(request))
-            .andExpect(status().isInternalServerError())
-            .andExpect(jsonPath("\$.code").value("C004"))
-            .andExpect(jsonPath("\$.message").value("서버 오류가 발생했습니다. 잠시 후 다시 시도해 주세요."))
-            .andExpect(jsonPath("\$.errors").isEmpty())
-            .andReturn().response.contentAsString
-
-        // then
-        assertFalse(body.contains("private"))
-        assertFalse(body.contains("ck_rollback_charset_"))
-        assertFalse(body.contains("23514"))
-        verify(exactly = 1) { orders.create(7, command) }
         confirmVerified(orders)
     }
 
@@ -317,48 +243,11 @@ class DirectOrderControllerTest {
 
         @JvmStatic
         fun invalidRequests(): Stream<Arguments> = Stream.of(
-            Arguments.of("{\"skuId\":80,\"quantity\":0}", "quantity", "0"),
-            Arguments.of("{\"skuId\":80,\"quantity\":-1}", "quantity", "-1"),
-            Arguments.of("{\"skuId\":0,\"quantity\":2}", "skuId", "0"),
-            Arguments.of("{\"quantity\":2}", "skuId", ""),
-            Arguments.of("{\"skuId\":80}", "quantity", ""),
-        )
-
-        @JvmStatic
-        fun failures(): Stream<Arguments> = Stream.of(
-            Arguments.of(OrderActorRejectedException(), 403, "C006", "접근 권한이 없습니다."),
-            Arguments.of(IllegalArgumentException("private account and shipping"), 400, "C001", "입력값이 올바르지 않습니다."),
-            Arguments.of(DataAccessResourceFailureException("private account and shipping"), 500, "C004", "서버 오류가 발생했습니다. 잠시 후 다시 시도해 주세요."),
-            Arguments.of(TransactionSystemException("private account and shipping"), 500, "C004", "서버 오류가 발생했습니다. 잠시 후 다시 시도해 주세요."),
-        )
-
-        private fun constraint(state: String, schema: String, name: String): PSQLException {
-            return PSQLException(
-                ServerErrorMessage(
-                    "SERROR\u0000C" + state + "\u0000Mprivate_fixture_value\u0000Dprivate_fixture_row\u0000s" +
-                        schema + "\u0000n" + name + "\u0000",
-                ),
-            )
-        }
-
-        @JvmStatic
-        fun rollbackCharsetFailures(): Stream<Arguments> {
-            val violation = constraint("23514", "pawbridge_store", "ck_rollback_charset_orders")
-            val batch = BatchUpdateException()
-            batch.nextException = violation
-            return Stream.of(
-                Arguments.of(DataIntegrityViolationException("private fixture", violation)),
-                Arguments.of(TransactionSystemException("private commit", violation)),
-                Arguments.of(DataIntegrityViolationException("private batch", batch)),
-            )
-        }
-
-        @JvmStatic
-        fun unrelatedConstraintFailures(): Stream<Arguments> = Stream.of(
-            Arguments.of(constraint("23514", "pawbridge_store", "business_constraint")),
-            Arguments.of(constraint("23514", "other_schema", "ck_rollback_charset_orders")),
-            Arguments.of(constraint("23505", "pawbridge_store", "ck_rollback_charset_orders")),
-            Arguments.of(SQLException("ck_rollback_charset_orders private_fixture_value", "23514")),
+            Arguments.of("{\"skuId\":80,\"quantity\":0}", "quantity", "수량은 1개 이상이어야 합니다."),
+            Arguments.of("{\"skuId\":80,\"quantity\":-1}", "quantity", "수량은 1개 이상이어야 합니다."),
+            Arguments.of("{\"skuId\":0,\"quantity\":2}", "skuId", "상품 옵션이 올바르지 않습니다."),
+            Arguments.of("{\"quantity\":2}", "skuId", "상품 옵션을 선택해 주세요."),
+            Arguments.of("{\"skuId\":80}", "quantity", "수량을 입력해 주세요."),
         )
     }
 }

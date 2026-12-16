@@ -1,6 +1,7 @@
 plugins { id 'java-library' }
 dependencies {
     implementation platform('org.springframework.boot:spring-boot-dependencies:3.4.11')
+    implementation project(':common')
     implementation project(':store')
     implementation 'org.springframework:spring-webmvc'
     implementation 'org.springframework.security:spring-security-core'

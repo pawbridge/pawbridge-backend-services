@@ -1,6 +1,7 @@
 package com.pawbridge.backend.contract
 
 import com.fasterxml.jackson.databind.ObjectMapper
+import com.pawbridge.backend.store.internal.application.StoreInvalidRequestException
 import com.pawbridge.backend.store.internal.catalogwrite.infrastructure.JpaCatalogCategories
 import com.pawbridge.backend.store.internal.catalogwrite.infrastructure.JpaCatalogOptions
 import com.pawbridge.backend.store.internal.catalogwrite.infrastructure.JpaCatalogProducts
@@ -69,7 +70,7 @@ class StoreCatalogWriteJpaContractTest : JpaContractBase() {
         assertThat(row("pawbridge_store.categories", "id", root.id!!).get("parent_id").isNull).isTrue()
         assertThat(row("pawbridge_store.categories", "id", child.id!!).get("parent_id").asLong()).isEqualTo(root.id)
         assertThat(child.parentId).isEqualTo(root.id)
-        assertThatThrownBy { category("고아", parent = 99_999_999L) }.isInstanceOf(IllegalArgumentException::class.java)
+        assertThatThrownBy { category("고아", parent = 99_999_999L) }.isInstanceOf(StoreInvalidRequestException::class.java)
         assertThat(sqlStateOf { category("사료 루트") }).`as`("Unique category name").isEqualTo(UNIQUE_VIOLATION)
         assertThat(count("SELECT count(*) FROM pawbridge_store.categories")).isEqualTo(2)
     }
@@ -88,9 +89,9 @@ class StoreCatalogWriteJpaContractTest : JpaContractBase() {
         assertThat(moved.name).isEqualTo("C2")
         assertThat(row("pawbridge_store.categories", "id", c.id!!).let { listOf(it.get("name").asText(), it.get("description").asText(), it.get("parent_id").asLong()) })
             .isEqualTo(listOf("C2", "새 설명", a.id))
-        assertThatThrownBy { categories.updateCategory(a.id, categoryUpdate("A", a.id)) }.isInstanceOf(IllegalArgumentException::class.java)
-        assertThatThrownBy { categories.updateCategory(a.id, categoryUpdate("A", b.id)) }.isInstanceOf(IllegalArgumentException::class.java)
-        assertThatThrownBy { categories.updateCategory(99_999_999L, categoryUpdate("X", null)) }.isInstanceOf(IllegalArgumentException::class.java)
+        assertThatThrownBy { categories.updateCategory(a.id, categoryUpdate("A", a.id)) }.isInstanceOf(StoreInvalidRequestException::class.java)
+        assertThatThrownBy { categories.updateCategory(a.id, categoryUpdate("A", b.id)) }.isInstanceOf(StoreInvalidRequestException::class.java)
+        assertThatThrownBy { categories.updateCategory(99_999_999L, categoryUpdate("X", null)) }.isInstanceOf(StoreInvalidRequestException::class.java)
         assertThat(row("pawbridge_store.categories", "id", a.id!!).get("parent_id").isNull).isTrue()
         categories.updateCategory(c.id, categoryUpdate("C3", null))
         assertThat(row("pawbridge_store.categories", "id", c.id!!).get("parent_id").isNull).`as`("A null parent moves it to the root").isTrue()
@@ -111,7 +112,7 @@ class StoreCatalogWriteJpaContractTest : JpaContractBase() {
         assertThat(count("SELECT count(*) FROM pawbridge_store.categories WHERE id = ?", leaf.id!!)).isZero()
         assertThatThrownBy { categories.deleteCategory(parent.id) }.isInstanceOf(IllegalStateException::class.java)
         assertThat(sqlStateOf { categories.deleteCategory(used.id) }).`as`("A product references it").isEqualTo(FOREIGN_KEY_VIOLATION)
-        assertThatThrownBy { categories.deleteCategory(99_999_999L) }.isInstanceOf(IllegalArgumentException::class.java)
+        assertThatThrownBy { categories.deleteCategory(99_999_999L) }.isInstanceOf(StoreInvalidRequestException::class.java)
         assertThat(count("SELECT count(*) FROM pawbridge_store.categories")).isEqualTo(2)
     }
 
@@ -145,8 +146,8 @@ class StoreCatalogWriteJpaContractTest : JpaContractBase() {
         // when
         // then
         assertThat(sqlStateOf { createProduct("중복", skus = listOf(skuSpec("DUP", 1_000, 1))) }).`as`("Unique SKU code").isEqualTo(UNIQUE_VIOLATION)
-        assertThatThrownBy { createProduct("옵션 없음", skus = listOf(skuSpec("NEW-1", 1_000, 1, 99_999_999L))) }.isInstanceOf(IllegalArgumentException::class.java)
-        assertThatThrownBy { createProduct("분류 없음", category = 99_999_999L, skus = listOf(skuSpec("NEW-2", 1_000, 1))) }.isInstanceOf(IllegalArgumentException::class.java)
+        assertThatThrownBy { createProduct("옵션 없음", skus = listOf(skuSpec("NEW-1", 1_000, 1, 99_999_999L))) }.isInstanceOf(StoreInvalidRequestException::class.java)
+        assertThatThrownBy { createProduct("분류 없음", category = 99_999_999L, skus = listOf(skuSpec("NEW-2", 1_000, 1))) }.isInstanceOf(StoreInvalidRequestException::class.java)
         assertThat(ContractPostgres.snapshot()).isEqualTo(before)
     }
 
@@ -182,7 +183,7 @@ class StoreCatalogWriteJpaContractTest : JpaContractBase() {
         assertThat(row("pawbridge_store.product_skus", "id", sku).let { it.get("price").asLong() to it.get("stock_quantity").asInt() }).isEqualTo(1500L to 9)
         assertThat(scalar("SELECT source_name FROM pawbridge_store.product_search_documents WHERE product_id = ?", created.id!!)).isEqualTo("바뀐 이름")
         assertThatThrownBy { products.updateProduct(99_999_999L, request(ProductUpdateRequest::class.java, """{"name":"x"}""")) }
-            .isInstanceOf(IllegalArgumentException::class.java)
+            .isInstanceOf(StoreInvalidRequestException::class.java)
     }
 
     @Test
@@ -205,7 +206,7 @@ class StoreCatalogWriteJpaContractTest : JpaContractBase() {
         assertThatThrownBy { products.deleteProduct(free.id) }.isInstanceOf(IllegalStateException::class.java)
         assertThatThrownBy { products.deleteProduct(carted.id) }.isInstanceOf(IllegalStateException::class.java)
         assertThat(row("pawbridge_store.products", "id", carted.id!!).get("status").asText()).isEqualTo("ACTIVE")
-        assertThatThrownBy { products.deleteProduct(99_999_999L) }.isInstanceOf(IllegalArgumentException::class.java)
+        assertThatThrownBy { products.deleteProduct(99_999_999L) }.isInstanceOf(StoreInvalidRequestException::class.java)
     }
 
     @Test
@@ -225,7 +226,7 @@ class StoreCatalogWriteJpaContractTest : JpaContractBase() {
         assertThat(afterValue).isEqualTo("크기: 특대")
         assertThat(searchOption(product.id!!)).isEqualTo("사이즈: 특대")
         assertThatThrownBy { options.updateOptionGroup(99_999_999L, request(OptionGroupRequest::class.java, """{"name":"x"}""")) }
-            .isInstanceOf(IllegalArgumentException::class.java)
+            .isInstanceOf(StoreInvalidRequestException::class.java)
     }
 
     @Test

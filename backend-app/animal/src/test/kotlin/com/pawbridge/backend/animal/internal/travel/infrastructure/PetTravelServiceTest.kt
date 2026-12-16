@@ -112,6 +112,43 @@ class PetTravelServiceTest {
     }
 
     @ParameterizedTest
+    @CsvSource(
+        nullValues = ["NULL"],
+        value = [
+            "전구역 동반가능,전 견종 동반 가능,ALL,ALL_BREEDS",
+            "일부구역 동반가능,소형견만 동반 가능,PARTIAL,CONDITIONAL",
+            "' 일부 구역 동반 가능 ','전견종 동반가능',PARTIAL,ALL_BREEDS",
+            "전구역 동반가능,'전 견종 동반 가능(맹견 제외)',ALL,CONDITIONAL",
+            "NULL,NULL,NULL,NULL",
+            "'   ','  ',NULL,NULL",
+            "동반 불가,NULL,NULL,NULL",
+        ],
+    )
+    fun `반려동물 동반 정보가 주어졌을 때__목록을 조회하면__동반 구역과 견종 조건으로 나눈다`(
+        areas: String?,
+        allowedAnimals: String?,
+        companionArea: String?,
+        breedRule: String?,
+    ) {
+        // given
+        every { catalog.regions() } returns listOf(PostgresqlTravelCatalog.Region("11", "서울", now, now))
+        every { catalog.collectionState() } returns PostgresqlTravelCatalog.CollectionState("HIDDEN", 1, null, now)
+        every { catalog.countPlaces(any()) } returns 1L
+        val pet = buildMap {
+            if (areas != null) put("acmpyTypeCd", areas)
+            if (allowedAnimals != null) put("acmpyPsblCpam", allowedAnimals)
+        }
+        every { catalog.places(any(), any()) } returns listOf(PostgresqlTravelCatalog.Place(row(), pet, now))
+
+        // when
+        val item = service.places("11").items.single()
+
+        // then
+        assertThat(item.companionArea).isEqualTo(companionArea)
+        assertThat(item.breedRule).isEqualTo(breedRule)
+    }
+
+    @ParameterizedTest
     @CsvSource("false,false,PREPARING", "false,true,FAILED", "true,false,READY", "true,true,STALE")
     fun `수집 상태가 주어졌을 때__조회하면__가용성을 구분한다`(completed: Boolean, failed: Boolean, expected: String) {
         // given

@@ -2,6 +2,7 @@ package com.pawbridge.backend.contract
 
 import com.pawbridge.backend.store.api.StoreMemberReads.Order
 import com.pawbridge.backend.store.api.StoreMemberReads.Request
+import com.pawbridge.backend.store.internal.application.StoreInvalidRequestException
 import com.pawbridge.backend.store.internal.directorder.application.DirectOrders
 import com.pawbridge.backend.store.internal.directorder.application.OrderActorRejectedException
 import com.pawbridge.backend.store.internal.directorder.infrastructure.PostgresqlRollbackCharsetViolation
@@ -56,8 +57,8 @@ class StoreOrderJpaContractTest : JpaContractBase() {
         // then
         assertThatThrownBy { orders.create(ME, purchase(quantity = 4)) }.isInstanceOf(IllegalStateException::class.java)
         assertThatThrownBy { orders.create(ME, purchase(HIDDEN_SKU)) }.isInstanceOf(IllegalStateException::class.java)
-        assertThatThrownBy { orders.create(ME, purchase(99_999_999L)) }.isInstanceOf(IllegalArgumentException::class.java)
-        assertThatThrownBy { orders.create(ME, purchase(quantity = 0)) }.isInstanceOf(IllegalArgumentException::class.java)
+        assertThatThrownBy { orders.create(ME, purchase(99_999_999L)) }.isInstanceOf(StoreInvalidRequestException::class.java)
+        assertThatThrownBy { orders.create(ME, purchase(quantity = 0)) }.isInstanceOf(StoreInvalidRequestException::class.java)
         assertThat(count("SELECT count(*) FROM pawbridge_store.orders")).isZero()
         assertThat(stockOf(SKU)).isEqualTo(3)
         assertThat(stockOf(HIDDEN_SKU)).isEqualTo(5)
@@ -70,7 +71,7 @@ class StoreOrderJpaContractTest : JpaContractBase() {
 
         // when
         // then
-        assertThatThrownBy { orders.create(ME, purchase(quantity = 2)) }.isInstanceOf(IllegalArgumentException::class.java)
+        assertThatThrownBy { orders.create(ME, purchase(quantity = 2)) }.isInstanceOf(StoreInvalidRequestException::class.java)
         assertThat(stockOf(SKU)).isEqualTo(3)
         assertThat(count("SELECT count(*) FROM pawbridge_store.orders")).isZero()
     }
@@ -111,8 +112,8 @@ class StoreOrderJpaContractTest : JpaContractBase() {
 
         // when
         // then
-        assertThatThrownBy { orders.get(ME, others.orderId!!) }.isInstanceOf(IllegalArgumentException::class.java)
-        assertThatThrownBy { orders.get(ME, 99_999_999L) }.isInstanceOf(IllegalArgumentException::class.java)
+        assertThatThrownBy { orders.get(ME, others.orderId!!) }.isInstanceOf(StoreInvalidRequestException::class.java)
+        assertThatThrownBy { orders.get(ME, 99_999_999L) }.isInstanceOf(StoreInvalidRequestException::class.java)
     }
 
     @Test
@@ -145,7 +146,7 @@ class StoreOrderJpaContractTest : JpaContractBase() {
         assertThat(orders.list(OTHER, null, page()).content.map { it.orderId }).isEqualTo(listOf(7_200_004L))
         assertThatThrownBy { orders.list(ME, "NOT_A_STATUS", page()) }.isInstanceOf(IllegalArgumentException::class.java)
         assertThatThrownBy { orders.list(ME, null, Request(0, 10, listOf(Order("password", true, false)))) }
-            .isInstanceOf(IllegalArgumentException::class.java)
+            .isInstanceOf(StoreInvalidRequestException::class.java)
     }
 
     private fun catchThrowable(action: () -> Unit): Throwable? = runCatching(action).exceptionOrNull()

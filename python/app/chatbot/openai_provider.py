@@ -17,6 +17,7 @@ from app.chatbot.provider import (
     ChatbotProviderTruncatedError,
     ChatbotProviderUpstreamError,
 )
+from app.chatbot.tracing import record_tokens, traced_llm
 from app.settings import ChatbotSettings
 
 logger = logging.getLogger("uvicorn.error")
@@ -64,6 +65,7 @@ class OpenAIChatbotProvider(ChatbotProvider):
         self.model = settings.openai_model.strip() or ChatbotSettings.model_fields["openai_model"].default
         self.timeout_seconds = settings.openai_timeout_seconds
 
+    @traced_llm("openai")
     async def generate_answer(self, prompt: str, json_output: bool = False, timeout: float | None = None) -> str:
         payload = {
             "model": self.model,
@@ -134,6 +136,7 @@ class OpenAIChatbotProvider(ChatbotProvider):
     @staticmethod
     def _log_response_metadata(response_body: dict) -> None:
         usage = response_body.get("usage") or {}
+        record_tokens(usage.get("input_tokens"), usage.get("output_tokens"))
         logger.info(
             "OpenAI response metadata: status=%s inputTokens=%s outputTokens=%s totalTokens=%s",
             response_body.get("status"),

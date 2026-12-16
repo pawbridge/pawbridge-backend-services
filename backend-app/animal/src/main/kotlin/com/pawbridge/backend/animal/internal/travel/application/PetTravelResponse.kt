@@ -15,8 +15,17 @@ class PetTravelResponse private constructor() {
 
     // imageUrl is a provider-hosted Type1/Type3 photo or null; consumers must show
     // attribution and preserve the complete image without cropping or modification.
+    // companionArea is ALL or PARTIAL (pet-allowed areas), breedRule is ALL_BREEDS or CONDITIONAL;
+    // both are null when the provider gave no or unrecognized pet information.
     @JvmRecord
-    data class Place(val contentId: String?, val title: String?, val address: String?, val imageUrl: String?)
+    data class Place(
+        val contentId: String?,
+        val title: String?,
+        val address: String?,
+        val imageUrl: String?,
+        val companionArea: String? = null,
+        val breedRule: String? = null,
+    )
 
     // previewOnly is retained for older clients; paged clients use the page metadata.
     @JvmRecord

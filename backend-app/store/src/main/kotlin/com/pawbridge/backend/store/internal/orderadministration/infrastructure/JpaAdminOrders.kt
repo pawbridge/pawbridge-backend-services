@@ -1,6 +1,7 @@
 package com.pawbridge.backend.store.internal.orderadministration.infrastructure
 
 import com.pawbridge.backend.store.api.StoreOrderAdministrators
+import com.pawbridge.backend.store.internal.application.StoreInvalidRequestException
 import com.pawbridge.backend.store.internal.directorder.application.DirectOrders
 import com.pawbridge.backend.store.internal.directorder.infrastructure.jpa.projection.OrderResponse
 import com.pawbridge.backend.store.internal.directorder.infrastructure.jpa.repository.OrderRepository
@@ -45,7 +46,7 @@ class JpaAdminOrders internal constructor(
     override fun list(verifiedAdministratorId: Long, query: AdminOrders.Query): AdminOrders.Page {
         val sortBy = query.sortBy
         if (query.page < 0 || query.size < 1 || query.size > 100 || sortBy == null || !SORTS.contains(sortBy)) {
-            throw IllegalArgumentException("Admin order query is not supported")
+            throw StoreInvalidRequestException("Admin order query is not supported")
         }
         val status = if (query.status == null) null else OrderStatus.valueOf(query.status)
         val delivery = if (query.deliveryStatus == null) null else DeliveryStatus.valueOf(query.deliveryStatus)
@@ -120,7 +121,7 @@ class JpaAdminOrders internal constructor(
             actor(verifiedAdministratorId, administrators.currentForWrite(verifiedAdministratorId))
             val order = em.find(Order::class.java, orderId, LockModeType.PESSIMISTIC_WRITE)
             if (order == null) {
-                throw IllegalArgumentException("Order not found")
+                throw StoreInvalidRequestException("Order not found")
             }
             if (delivery == null) {
                 throw IllegalStateException("Delivery status cannot be stored")
@@ -142,7 +143,7 @@ class JpaAdminOrders internal constructor(
             actor(verifiedAdministratorId, administrators.currentForWrite(verifiedAdministratorId))
             val order = em.find(Order::class.java, orderId, LockModeType.PESSIMISTIC_WRITE)
             if (order == null) {
-                throw IllegalArgumentException("Order not found")
+                throw StoreInvalidRequestException("Order not found")
             }
             if (value == null) {
                 throw IllegalStateException("Order status cannot be stored")

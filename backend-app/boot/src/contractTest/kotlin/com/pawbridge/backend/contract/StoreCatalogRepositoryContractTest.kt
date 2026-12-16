@@ -1,5 +1,6 @@
 package com.pawbridge.backend.contract
 
+import com.pawbridge.backend.store.internal.application.StoreInvalidRequestException
 import com.pawbridge.backend.store.internal.catalog.application.CatalogSearchUnavailableException
 import com.pawbridge.backend.store.internal.catalog.application.StoreCatalog
 import com.pawbridge.backend.store.internal.catalog.application.StoreCatalog.Search
@@ -96,7 +97,7 @@ class StoreCatalogRepositoryContractTest : StoreRepositoryContractBase() {
             { search(page = -1) }, { search(size = 0) }, { search(size = 101) }, { search(min = -1) }, { search(min = 5, max = 1) },
             { search(sortBy = "password") }, { search(sortOrder = "sideways") },
         )) {
-            assertThatThrownBy { bad() }.isInstanceOf(IllegalArgumentException::class.java)
+            assertThatThrownBy { bad() }.isInstanceOf(StoreInvalidRequestException::class.java)
         }
     }
 
@@ -144,7 +145,7 @@ class StoreCatalogRepositoryContractTest : StoreRepositoryContractBase() {
             mapOf(100L to mapOf("맛" to "닭", "크기" to "대"), 101L to mapOf("맛" to "연어")),
         )
         assertThat(catalog.product(14).skus).isEmpty()
-        assertThatThrownBy { catalog.product(999) }.isInstanceOf(IllegalArgumentException::class.java)
+        assertThatThrownBy { catalog.product(999) }.isInstanceOf(StoreInvalidRequestException::class.java)
     }
 
     @Test
@@ -164,6 +165,6 @@ class StoreCatalogRepositoryContractTest : StoreRepositoryContractBase() {
         assertThat(categories.single().children!!.map { it.name to it.parentId }).isEqualTo(listOf("간식" to 1L))
         assertThat(groups.single { it.id == 8L }.values).isEmpty()
         assertThat(color.values!!.map { it.name }.toSet()).isEqualTo(setOf("빨강", "파랑"))
-        assertThatThrownBy { catalog.optionGroup(999) }.isInstanceOf(IllegalArgumentException::class.java)
+        assertThatThrownBy { catalog.optionGroup(999) }.isInstanceOf(StoreInvalidRequestException::class.java)
     }
 }

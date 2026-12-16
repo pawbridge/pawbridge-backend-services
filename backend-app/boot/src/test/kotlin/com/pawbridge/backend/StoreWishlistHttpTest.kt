@@ -2,9 +2,9 @@ package com.pawbridge.backend
 
 import com.ninjasquad.springmockk.MockkBean
 import com.pawbridge.backend.boot.configuration.ReadSecurityConfiguration
+import com.pawbridge.backend.boot.web.CommonExceptionHandler
 import com.pawbridge.backend.store.internal.wishlist.application.WishlistCommands
 import com.pawbridge.backend.store.internal.wishlist.web.WishlistCommandController
-import com.pawbridge.backend.store.internal.wishlist.web.WishlistCommandExceptionHandler
 import io.mockk.confirmVerified
 import io.mockk.every
 import io.mockk.justRun
@@ -31,7 +31,7 @@ import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 @ContextConfiguration(
     classes = [
         WishlistCommandController::class,
-        WishlistCommandExceptionHandler::class,
+        CommonExceptionHandler::class,
         ReadSecurityConfiguration::class,
         F3TestInputs.SecurityInputs::class,
     ],

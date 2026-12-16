@@ -1,5 +1,6 @@
 package com.pawbridge.backend.store.internal.catalogwrite.infrastructure
 
+import com.pawbridge.backend.store.internal.application.StoreInvalidRequestException
 import com.pawbridge.backend.store.internal.catalogwrite.infrastructure.jpa.repository.CategoryRepository
 import com.pawbridge.backend.store.internal.catalogwrite.web.CategoryCreateRequest
 import com.pawbridge.backend.store.internal.catalogwrite.web.CategoryResponse
@@ -27,7 +28,7 @@ class JpaCatalogCategories internal constructor(
             val parentId = request.parentId
             if (parentId != null) {
                 parent = categories.findById(parentId)
-                    .orElseThrow { IllegalArgumentException("Parent category not found") }
+                    .orElseThrow { StoreInvalidRequestException("Parent category not found") }
             }
             val category = Category.builder()
                 .name(request.name)
@@ -42,9 +43,9 @@ class JpaCatalogCategories internal constructor(
         writes.executeWithoutResult {
             JpaCatalogProducts.requireWriter()
             val category = categories.findById(
-                categoryId ?: throw IllegalArgumentException("The given id must not be null"),
+                categoryId ?: throw StoreInvalidRequestException("The given id must not be null"),
             )
-                .orElseThrow { IllegalArgumentException("Category not found: $categoryId") }
+                .orElseThrow { StoreInvalidRequestException("Category not found: $categoryId") }
             if (category.children.isNotEmpty()) {
                 throw IllegalStateException("하위 카테고리가 있어 삭제할 수 없습니다.")
             }
@@ -56,19 +57,19 @@ class JpaCatalogCategories internal constructor(
         writes.execute {
             JpaCatalogProducts.requireWriter()
             val category = categories.findById(
-                categoryId ?: throw IllegalArgumentException("The given id must not be null"),
+                categoryId ?: throw StoreInvalidRequestException("The given id must not be null"),
             )
-                .orElseThrow { IllegalArgumentException("Category not found: $categoryId") }
+                .orElseThrow { StoreInvalidRequestException("Category not found: $categoryId") }
             var newParent: Category? = null
             val parentId = request.parentId
             if (parentId != null) {
                 if (parentId == categoryId) {
-                    throw IllegalArgumentException("카테고리는 자기 자신을 부모로 가질 수 없습니다.")
+                    throw StoreInvalidRequestException("카테고리는 자기 자신을 부모로 가질 수 없습니다.")
                 }
                 newParent = categories.findById(parentId)
-                    .orElseThrow { IllegalArgumentException("Parent category not found: $parentId") }
+                    .orElseThrow { StoreInvalidRequestException("Parent category not found: $parentId") }
                 if (isDescendant(category, newParent)) {
-                    throw IllegalArgumentException("자신의 하위 카테고리를 부모로 지정할 수 없습니다.")
+                    throw StoreInvalidRequestException("자신의 하위 카테고리를 부모로 지정할 수 없습니다.")
                 }
             }
             category.update(request.name, request.description, newParent)

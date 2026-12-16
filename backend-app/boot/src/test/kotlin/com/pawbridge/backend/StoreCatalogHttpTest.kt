@@ -2,9 +2,9 @@ package com.pawbridge.backend
 
 import com.ninjasquad.springmockk.MockkBean
 import com.pawbridge.backend.boot.configuration.ReadSecurityConfiguration
+import com.pawbridge.backend.boot.web.CommonExceptionHandler
 import com.pawbridge.backend.store.internal.catalog.application.StoreCatalog
 import com.pawbridge.backend.store.internal.catalog.web.StoreCatalogController
-import com.pawbridge.backend.store.internal.catalog.web.StoreCatalogExceptionHandler
 import io.mockk.confirmVerified
 import io.mockk.every
 import io.mockk.verify
@@ -29,7 +29,7 @@ import java.util.stream.Stream
 @ContextConfiguration(
     classes = [
         StoreCatalogController::class,
-        StoreCatalogExceptionHandler::class,
+        CommonExceptionHandler::class,
         ReadSecurityConfiguration::class,
         F3TestInputs.SecurityInputs::class,
     ],

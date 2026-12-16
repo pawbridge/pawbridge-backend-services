@@ -2,7 +2,6 @@ package com.pawbridge.backend.boot.configuration
 
 import com.pawbridge.backend.store.api.StorePaymentEvents
 import com.pawbridge.backend.store.internal.payment.web.MockOrderPaymentController
-import com.pawbridge.backend.store.internal.payment.web.MockOrderPaymentExceptionHandler
 import com.pawbridge.backend.support.javaLong
 import io.mockk.justRun
 import io.mockk.mockk
@@ -36,7 +35,6 @@ class StoreMockPaymentConfigurationTest {
             // then
             assertThat(context).hasNotFailed()
                 .doesNotHaveBean(MockOrderPaymentController::class.java)
-                .doesNotHaveBean(MockOrderPaymentExceptionHandler::class.java)
         }
     }
 
@@ -54,7 +52,6 @@ class StoreMockPaymentConfigurationTest {
                 // then
                 assertThat(context).hasNotFailed()
                     .hasSingleBean(MockOrderPaymentController::class.java)
-                    .hasSingleBean(MockOrderPaymentExceptionHandler::class.java)
                     .hasSingleBean(StorePaymentEvents::class.java)
                 context.getBean(MockOrderPaymentController::class.java).processPayment(javaLong(12L))
                 verify(exactly = 1) { payments.processPayment(12L) }

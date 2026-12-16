@@ -80,6 +80,7 @@ from app.chatbot.service import (
     log_health_answer,
     provider_or_500,
 )
+from app.chatbot.tracing import GUARDRAIL, INPUT, OUTPUT, record, trace_id, traced
 
 logger = logging.getLogger("uvicorn.error")
 
@@ -288,6 +289,7 @@ def backup_provider():
         return None
 
 
+@traced("check_answer", GUARDRAIL)
 def finish_agent_answer(
     provider_name: str,
     run: AgentRun,
@@ -302,6 +304,7 @@ def finish_agent_answer(
     # 답이 없는 루프는 멈춘 이유를 남겨 여기까지 오지 않는다.
     if raw is None:
         raise RuntimeError("agent run reached answer checks without an answer")
+    record(**{INPUT: raw})
     evidence = run.evidence
     if evidence:
         checked = check_answer(raw, evidence, expect_json=True)
@@ -336,7 +339,9 @@ def finish_agent_answer(
     # 비슷한 동물 목록은 검사를 모두 통과한 답에만 붙인다. 대체 답에는 붙이지 않는다.
     if not checked.fallback:
         answer = with_similar_list(answer, list(similar_lines))
-    return chatbot_response(provider_name, answer, sources, cards, internals_fallback)
+    response = chatbot_response(provider_name, answer, sources, cards, internals_fallback)
+    record(**{OUTPUT: response["answer"]})
+    return response
 
 
 def log_agent_run(
@@ -348,10 +353,19 @@ def log_agent_run(
 
     토큰은 루프 안 모델 호출의 합이다(고정 흐름으로 넘어간 호출은 Gemini 응답 로그에 따로 남는다).
     error는 상류 장애와 우리 코드 문제를 로그에서 나누려고 오류 종류 이름만 남긴다.
+    trace는 이 질문의 추적 기록 번호다(추적이 꺼져 있으면 "-"). 같은 번호로 Phoenix에서 기록을 찾는다.
     """
+    # 요청 기록에도 어떻게 끝났는지 적는다. 예비로 넘기기 전의 시도는 따로 적어 마지막 결과가 덮어쓰지 않게 한다.
+    if path in (PATH_SWITCH, PATH_SKIP):
+        record(**{"chatbot.switch": path, "chatbot.switch.stop": stop, "chatbot.switch.provider": model_provider,
+                  "chatbot.switch.error": _error_name(error)})
+    else:
+        record(**{"chatbot.path": path, "chatbot.stop": stop or "-", "chatbot.provider": model_provider,
+                  "chatbot.error": _error_name(error), "chatbot.model_calls": ledger.model_calls,
+                  "chatbot.tool_calls": ledger.tool_calls})
     logger.info(
         "Chatbot agent: path=%s stop=%s error=%s model_calls=%d tool_calls=%d tool_errors=%d "
-        "input_tokens=%d output_tokens=%d reasoning_tokens=%d reasoning=%s elapsed_ms=%d provider=%s",
+        "input_tokens=%d output_tokens=%d reasoning_tokens=%d reasoning=%s elapsed_ms=%d trace=%s provider=%s",
         path,
         stop or "-",
         _error_name(error),
@@ -363,6 +377,7 @@ def log_agent_run(
         ledger.reasoning_tokens,
         reasoning_level(),
         (time.monotonic() - started) * 1000,
+        trace_id(),
         model_provider,
     )
 

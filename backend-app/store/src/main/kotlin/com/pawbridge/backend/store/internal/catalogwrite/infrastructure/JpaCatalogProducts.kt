@@ -1,5 +1,6 @@
 package com.pawbridge.backend.store.internal.catalogwrite.infrastructure
 
+import com.pawbridge.backend.store.internal.application.StoreInvalidRequestException
 import com.pawbridge.backend.store.internal.catalog.infrastructure.KoreanSearchTerms
 import com.pawbridge.backend.store.internal.catalogwrite.infrastructure.jpa.repository.CartItemRepository
 import com.pawbridge.backend.store.internal.catalogwrite.infrastructure.jpa.repository.CategoryRepository
@@ -79,7 +80,7 @@ class JpaCatalogProducts internal constructor(
             if (categoryId != null) {
                 product.assignCategory(
                     categories.findById(categoryId)
-                        .orElseThrow { IllegalArgumentException("Category not found: $categoryId") },
+                        .orElseThrow { StoreInvalidRequestException("Category not found: $categoryId") },
                 )
             }
             product = products.save(product)
@@ -95,7 +96,7 @@ class JpaCatalogProducts internal constructor(
         writes.execute {
             requireWriter()
             val product = products.findByIdWithLock(productId)
-                .orElseThrow { IllegalArgumentException("Product not found: $productId") }
+                .orElseThrow { StoreInvalidRequestException("Product not found: $productId") }
             skus.findAllByProductIdWithLock(productId)
             val name = request.name
             if (name != null) {
@@ -118,7 +119,7 @@ class JpaCatalogProducts internal constructor(
             if (categoryId != null) {
                 product.assignCategory(
                     categories.findById(categoryId)
-                        .orElseThrow { IllegalArgumentException("Category not found: $categoryId") },
+                        .orElseThrow { StoreInvalidRequestException("Category not found: $categoryId") },
                 )
             }
             val requestedSkus = request.skus
@@ -154,7 +155,7 @@ class JpaCatalogProducts internal constructor(
         writes.executeWithoutResult {
             requireWriter()
             val product = products.findByIdWithLock(productId)
-                .orElseThrow { IllegalArgumentException("Product not found: $productId") }
+                .orElseThrow { StoreInvalidRequestException("Product not found: $productId") }
             skus.findAllByProductIdWithLock(productId)
             if (product.status == ProductStatus.DELETED) {
                 throw IllegalStateException("이미 삭제된 상품입니다. 상품 ID: $productId")

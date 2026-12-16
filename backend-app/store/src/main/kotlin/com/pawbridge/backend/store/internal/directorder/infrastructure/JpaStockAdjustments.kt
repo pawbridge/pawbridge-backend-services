@@ -1,5 +1,6 @@
 package com.pawbridge.backend.store.internal.directorder.infrastructure
 
+import com.pawbridge.backend.store.internal.application.StoreInvalidRequestException
 import com.pawbridge.backend.store.internal.directorder.infrastructure.jpa.repository.ProductRepository
 import com.pawbridge.backend.store.internal.directorder.infrastructure.jpa.repository.ProductSKURepository
 import com.pawbridge.backend.store.internal.memberread.infrastructure.jpa.model.ProductSKU
@@ -27,12 +28,12 @@ class JpaStockAdjustments(
         }
         for ((id, quantity) in quantities) {
             if (id == null || quantity == null || quantity <= 0) {
-                throw IllegalArgumentException("SKU ID and quantity must be positive")
+                throw rejected("SKU ID and quantity must be positive", decrease)
             }
         }
         val references = skus.findProductIdsBySkuIdIn(quantities.keys)
         if (references.size != quantities.size) {
-            throw IllegalArgumentException("A requested SKU does not exist")
+            throw rejected("A requested SKU does not exist", decrease)
         }
         val byProduct = HashMap<Long?, MutableList<Long?>>()
         for (reference in references) {
@@ -42,6 +43,15 @@ class JpaStockAdjustments(
         byProduct.entries
             .sortedWith { first, second -> first.key!!.compareTo(second.key!!) }
             .forEach { entry -> adjustProductStocks(entry.key, entry.value, quantities, decrease) }
+    }
+
+    // 줄이기는 주문 요청 값으로 오므로 입력 오류다. 되돌리기는 저장된 주문 항목으로 오므로(결제 거절 보상)
+    // 여기서 걸리면 데이터 결함이라, 로그와 경보가 남는 내부 오류로 둔다.
+    private fun rejected(reason: String, decrease: Boolean): RuntimeException {
+        if (decrease) {
+            return StoreInvalidRequestException(reason)
+        }
+        return IllegalStateException(reason)
     }
 
     private fun adjustProductStocks(
