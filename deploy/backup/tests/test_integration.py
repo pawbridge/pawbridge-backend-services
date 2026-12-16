@@ -1,6 +1,7 @@
 """운영·인터넷과 분리된 컨테이너에서 실제 PostgreSQL/age 백업·복원을 검증한다."""
 import contextlib
 import dataclasses
+import hashlib
 import io
 import json
 import os
@@ -10,8 +11,10 @@ import shutil
 import uuid
 import tempfile
 import unittest
+from unittest.mock import patch
 
-from backup import BackupError, Config, PREFIX, run_backup, database_proof
+import backup
+from backup import BackupError, Config, EXTRA_FILE, FILES, PREFIX, run_backup, database_proof
 from restore import restore_bundle, verify_inputs, verify_restored
 from tests.fakes import MemoryS3
 
@@ -95,6 +98,17 @@ class PostgreSQLRoundtripTests(unittest.TestCase):
             c.execute('GRANT SELECT ON pawbridge_animal.animals, pawbridge_store.products TO pawbridge_app')
         with cls.cfg.connect(autocommit=True) as c:
             c.execute('CREATE TABLE pawbridge_store.admin_only(id bigint PRIMARY KEY)')
+        # 관측 도구 Phoenix처럼, 같은 서버의 다른 데이터베이스를 자기 계정으로만 쓰는 경우
+        with dataclasses.replace(cls.cfg, database='postgres').connect(autocommit=True) as c:
+            c.execute("CREATE ROLE phoenix LOGIN PASSWORD 'synthetic-phoenix-password' CONNECTION LIMIT 20")
+            c.execute('CREATE DATABASE phoenix OWNER phoenix')
+            c.execute('REVOKE CONNECT ON DATABASE phoenix FROM PUBLIC')
+        with dataclasses.replace(cls.cfg, database='phoenix').connect(autocommit=True) as c:
+            c.execute('SET ROLE phoenix')
+            c.execute('CREATE TABLE traces(id bigint PRIMARY KEY, trace_id text)')
+            c.execute('CREATE TABLE spans(id bigint PRIMARY KEY, trace_rowid bigint REFERENCES traces(id), attributes jsonb)')
+            c.execute("INSERT INTO traces VALUES (1,'0af7651916cd43dd8448eb211c80319c')")
+            c.execute('''INSERT INTO spans VALUES (1,1,'{"input.value":"질문"}'),(2,1,'{"output.value":"답"}')''')
         cls.client = MemoryS3()
         with contextlib.redirect_stdout(io.StringIO()):
             cls.marker = run_backup(cls.cfg, cls.client)
@@ -143,11 +157,13 @@ class PostgreSQLRoundtripTests(unittest.TestCase):
         (self.target_dir / 'drill-final.json').write_text(json.dumps(report))
         print(json.dumps({'isolated_roundtrip': report}))
 
-    def app_passwords(self, wrong=()):
+    def app_passwords(self, wrong=(), phoenix=None):
         passwords = self.target_dir / 'app-passwords'
         passwords.mkdir()
         for role in APP_ROLES:
             (passwords / role).write_text('wrong-synthetic-password' if role in wrong else 'synthetic-app-password')
+        if phoenix:
+            (passwords / 'phoenix').write_text(phoenix)
         return passwords
 
     def manifest(self):
@@ -155,19 +171,37 @@ class PostgreSQLRoundtripTests(unittest.TestCase):
 
     def test_backup_records_schema_qualified_reads_for_every_login_role(self):
         reads = self.manifest()['proof']['role_reads']
-        self.assertEqual(sorted(APP_ROLES), sorted(reads))
+        self.assertEqual(sorted(APP_ROLES + ['phoenix']), sorted(reads))
+        self.assertEqual([], reads['phoenix'])
         self.assertEqual([['pawbridge_animal','animals'],['pawbridge_store','products']], reads['pawbridge_app'])
         self.assertEqual([['pawbridge_store','flyway_schema_history'],['pawbridge_store','products']], reads['pawbridge_store_app'])
 
     def test_full_drill_verifies_every_recorded_application_role_after_restart(self):
         from drill import run_drill
-        passwords = self.app_passwords()
+        passwords = self.app_passwords(phoenix='synthetic-phoenix-password')
         with contextlib.redirect_stdout(io.StringIO()):
             evidence = run_drill(self.bundle,self.root/'identity',self.target_dir/'drill space',passwords,self.target_dir/'drill.json')
         self.assertTrue(evidence['restart_verified'])
         self.assertEqual(sorted(APP_ROLES),sorted(evidence['application_roles']))
         self.assertEqual(2,evidence['application_roles']['pawbridge_app']['readable_tables'])
         self.assertEqual(1,evidence['vector_columns_queried'])
+        self.assertEqual({'database':'phoenix','status':'restored','verified_tables':2,'owner_reads':'verified'},
+                         evidence['extra_database'])
+
+    def test_phoenix_credential_problems_never_fail_the_service_drill(self):
+        from drill import run_drill
+        for name, phoenix, expected in [('no file', None, 'unchecked'), ('wrong password', 'wrong-synthetic-password', 'failed')]:
+            with self.subTest(name):
+                work = self.target_dir / name
+                work.mkdir()
+                shutil.rmtree(self.target_dir / 'app-passwords', True)
+                passwords = self.app_passwords(phoenix=phoenix)
+                with contextlib.redirect_stdout(io.StringIO()):
+                    evidence = run_drill(self.bundle,self.root/'identity',work/'drill',passwords,work/'drill.json')
+                self.assertTrue(evidence['application_role_reads_verified'])
+                self.assertEqual(sorted(APP_ROLES),sorted(evidence['application_roles']))
+                self.assertEqual('restored',evidence['extra_database']['status'])
+                self.assertEqual(expected,evidence['extra_database']['owner_reads'])
 
     def test_drill_without_a_recorded_role_password_refuses_before_restoring(self):
         from drill import run_drill
@@ -202,6 +236,90 @@ class PostgreSQLRoundtripTests(unittest.TestCase):
         self.assertFalse(json.loads((drill_root/'restore-stage.json').read_text())['application_role_reads_verified'])
         status = subprocess.run(['pg_ctl','-D',str(drill_root/'data'),'status'],capture_output=True,timeout=10)
         self.assertEqual(3,status.returncode)
+
+    def test_backup_keeps_the_phoenix_database_as_a_separate_archive_with_its_row_counts(self):
+        self.assertEqual(FILES | {EXTRA_FILE}, set(self.marker['files']))
+        self.assertEqual({'phoenix': {'tables': {'public.spans': {'rows': 2}, 'public.traces': {'rows': 1}}}},
+                         self.manifest()['extra'])
+
+    def test_restore_brings_back_phoenix_for_its_own_account_only(self):
+        import psycopg
+        report = self.restore()
+        self.assertEqual(9, report['verified_tables'])
+        self.assertEqual({'database': 'phoenix', 'status': 'restored', 'verified_tables': 2}, report['extra_database'])
+        (self.root / 'phoenix-password').write_text('synthetic-phoenix-password')
+        (self.root / 'app-password').write_text('synthetic-app-password')
+        owner = dataclasses.replace(self.target, database='phoenix', user='phoenix', password_file=str(self.root / 'phoenix-password'))
+        with owner.connect() as c:
+            self.assertEqual('답', c.execute("SELECT attributes->>'output.value' FROM spans WHERE id=2").fetchone()[0])
+        with self.assertRaisesRegex(psycopg.OperationalError, 'permission denied for database'):
+            dataclasses.replace(owner, user='pawbridge_app', password_file=str(self.root / 'app-password')).connect()
+
+    def copy_bundle(self, name):
+        bundle = self.target_dir / name
+        bundle.mkdir()
+        for p in self.bundle.iterdir():
+            (bundle / p.name).write_bytes(p.read_bytes())
+        return bundle
+
+    def test_corrupt_phoenix_archive_fails_only_the_phoenix_part_of_the_restore(self):
+        bundle = self.copy_bundle('corrupt-phoenix')
+        with (bundle / EXTRA_FILE).open('ab') as out:
+            out.write(b'corrupted')
+        with contextlib.redirect_stdout(io.StringIO()):
+            report = restore_bundle(bundle, self.root / 'identity', self.target, self.target_dir / 'report.json')
+        self.assertEqual(9, report['verified_tables'])
+        self.assertEqual('failed', report['extra_database']['status'])
+        with dataclasses.replace(self.target, database='postgres').connect() as c:
+            self.assertEqual(0, c.execute("SELECT count(*) FROM pg_database WHERE datname='phoenix'").fetchone()[0])
+
+    def test_phoenix_row_count_mismatch_fails_only_the_phoenix_part_of_the_restore(self):
+        bundle = self.copy_bundle('mismatch')
+        manifest = self.manifest()
+        manifest['extra']['phoenix']['tables']['public.spans']['rows'] = 3
+        sealed = self.command(['age', '--encrypt', '--recipient', (self.root / 'recipient').read_text()],
+                              input=json.dumps(manifest).encode())
+        (bundle / 'manifest.json.age').write_bytes(sealed)
+        marker = json.loads((bundle / 'complete.json').read_text())
+        marker['files']['manifest.json.age'].update(size=len(sealed), sha256=hashlib.sha256(sealed).hexdigest())
+        (bundle / 'complete.json').write_text(json.dumps(marker))
+        with contextlib.redirect_stdout(io.StringIO()):
+            report = restore_bundle(bundle, self.root / 'identity', self.target, self.target_dir / 'report.json')
+        self.assertEqual(9, report['verified_tables'])
+        self.assertEqual('failed', report['extra_database']['status'])
+
+    def test_backup_taken_without_phoenix_restores_as_before(self):
+        client = MemoryS3()
+        with patch('backup.EXTRA_DATABASE', 'phoenix_not_installed'), contextlib.redirect_stdout(io.StringIO()):
+            marker = run_backup(self.cfg, client)
+        bundle = self.target_dir / 'plain'
+        bundle.mkdir()
+        for name in list(marker['files']) + ['complete.json']:
+            (bundle / name).write_bytes(client.objects[PREFIX + marker['run'] + '/' + name])
+        with contextlib.redirect_stdout(io.StringIO()):
+            report = restore_bundle(bundle, self.root / 'identity', self.target, self.target_dir / 'report.json')
+        self.assertEqual(9, report['verified_tables'])
+        self.assertEqual({'database': 'phoenix', 'status': 'absent'}, report['extra_database'])
+
+    def test_phoenix_export_never_decides_whether_the_service_backup_is_published(self):
+        real = backup.encrypt_command
+
+        def refuse_phoenix(command, recipient, output, *args):
+            if '--dbname=phoenix' in command:
+                # 실제 실패처럼 반쯤 쓴 파일을 남긴다. 이 파일이 올라가면 안 된다.
+                Path(output).write_bytes(b'partial')
+                raise BackupError('dump or encryption failed')
+            return real(command, recipient, output, *args)
+
+        cases = [('export fails', patch('backup.encrypt_command', refuse_phoenix), True),
+                 ('no such database', patch('backup.EXTRA_DATABASE', 'phoenix_not_installed'), False)]
+        for name, change, reported in cases:
+            with self.subTest(name):
+                out = io.StringIO()
+                with change, contextlib.redirect_stdout(out):
+                    marker = run_backup(self.cfg, MemoryS3())
+                self.assertEqual(FILES, set(marker['files']))
+                self.assertEqual(reported, 'backup_extra_failed' in out.getvalue())
 
     def test_wrong_identity_leaves_the_target_without_the_recovered_database(self):
         other = self.root / 'wrong-identity'

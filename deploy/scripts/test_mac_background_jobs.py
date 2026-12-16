@@ -11,6 +11,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 import mac_background_jobs as jobs
 import mac_backup_job as backup
+from backup import EXTRA_FILE  # mac_backup_job이 백업 라이브러리 경로를 잡아 준다
 
 
 class ScheduledJobsTest(unittest.TestCase):
@@ -165,6 +166,38 @@ class MonitorHeartbeatTest(unittest.TestCase):
             self.assertEqual(jobs.monitor_health(path,now=110),'ok')
             self.assertEqual(jobs.monitor_health(path,now=281),'monitor-stale')
             self.assertEqual(jobs.monitor_health(path,now=99),'monitor-stale')
+
+
+class BackupPhoenixArchiveTest(unittest.TestCase):
+    def upload(self, refuse_phoenix):
+        import contextlib
+        objects = {}; calls = []
+        class Client:
+            def put_object(self, **kw):
+                if refuse_phoenix and kw['Key'].endswith(EXTRA_FILE):
+                    raise OSError('storage refused the object')
+                objects[kw['Key']] = kw['Body'].read(); calls.append(kw['Key'])
+            def get_object(self, **kw):
+                data = objects[kw['Key']]
+                return {'ContentLength': len(data), 'Body': io.BytesIO(data)}
+        out = io.StringIO()
+        with tempfile.TemporaryDirectory() as d, contextlib.redirect_stdout(out):
+            root = Path(d)
+            for name in backup.FILES | {EXTRA_FILE}: (root/name).write_bytes(b'encrypted-fixture')
+            cfg = SimpleNamespace(prefix='postgresql/v1/', bucket='pawbridge-backups')
+            marker = backup.upload_new(Client(), cfg, '20261016T000000Z-' + 'a'*32, root)
+        return marker, calls, out.getvalue()
+
+    def test_phoenix_archive_is_uploaded_before_the_completion_marker(self):
+        marker, calls, _ = self.upload(refuse_phoenix=False)
+        self.assertEqual(set(marker['files']), backup.FILES | {EXTRA_FILE})
+        self.assertEqual(len(calls), 5); self.assertTrue(calls[-1].endswith('complete.json'))
+
+    def test_refused_phoenix_upload_is_reported_and_the_service_backup_still_completes(self):
+        marker, calls, printed = self.upload(refuse_phoenix=True)
+        self.assertEqual(set(marker['files']), backup.FILES)
+        self.assertTrue(calls[-1].endswith('complete.json'))
+        self.assertIn('extra-skipped', printed)
 
 
 class BackupDiskGuardTest(unittest.TestCase):

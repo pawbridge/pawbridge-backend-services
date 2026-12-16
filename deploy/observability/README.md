@@ -208,8 +208,8 @@ Prometheus/Loki/Alloy 는 호스트로 포트를 열지 않았으므로 컨테�
 
 ### 알아 둘 것
 
-- **백업 대상이 아니다.** R2 백업은 `pawbridge` 데이터베이스만 내보낸다. 운영 DB 를 복원하면 `phoenix` 계정은 돌아오지만(계정은 서버 전체를 내보낸다) `phoenix` 데이터베이스는 없으므로 위 2번의 `CREATE DATABASE` 를 다시 한다. 기록은 비어서 시작한다.
-- **복원 연습(`deploy/backup/drill.py`)에 `phoenix` 비밀번호 파일이 필요해진다.** 백업은 서버의 로그인 계정을 모두 적어 두고, 복원 연습은 그 계정마다 비밀번호 파일을 요구한다(`deploy/backup/README.md`).
+- **백업된다.** R2 백업이 서비스 덤프 뒤에 `phoenix` 데이터베이스를 따로 내보낸다(`phoenix.dump.age`, `deploy/backup/README.md`). 이 내보내기가 실패해도 서비스 백업은 완료되므로, 빠졌는지는 백업 로그의 `backup_extra_failed`, `extra-skipped` 로 본다(알림은 아직 없다). 지운 기록도 그 전에 뜬 백업에는 버킷 보관 기간 동안 남는다(서비스 DB 백업과 같다).
+- **복원 연습(`deploy/backup/drill.py`)의 `phoenix` 비밀번호 파일은 선택이다.** 두면 복원한 `phoenix` 데이터베이스를 그 계정으로 읽어 보고, 없으면 "확인 안 함"으로 적고 서비스 연습은 그대로 진행한다.
 - 마감 시각에 끊긴 모델 호출은 그 호출의 LLM 기록이 남지 않는다(계측기가 닫지 못한다). 그 위의 `model`, `LangGraph`, `chatbot.request` 는 남아서 어디서 얼마나 걸려 멈췄는지는 보인다.
 - 여러 질문이 한 대화로 묶여 보이지 않는다(백엔드가 챗봇에 대화 번호를 넘기지 않는다).
 - 자료가 불어나는지 본다: `SELECT pg_size_pretty(pg_database_size('phoenix'));`. 보관 정책으로 지워도 공간이 회수되지 않았다는 사례가 Phoenix 커뮤니티에 있다.
