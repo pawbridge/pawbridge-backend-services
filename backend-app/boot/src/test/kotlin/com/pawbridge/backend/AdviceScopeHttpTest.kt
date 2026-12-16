@@ -3,6 +3,13 @@ package com.pawbridge.backend
 import com.pawbridge.backend.community.internal.note.application.ReadBlockedAuthors
 import com.pawbridge.backend.community.internal.post.application.PostNotFoundException
 import com.pawbridge.backend.community.internal.post.application.ReadPost
+import com.pawbridge.backend.store.internal.cart.application.CartActorRejectedException
+import com.pawbridge.backend.store.internal.cart.application.Carts
+import com.pawbridge.backend.store.internal.directorder.application.DirectOrders
+import com.pawbridge.backend.store.internal.directorder.application.OrderActorRejectedException
+import com.pawbridge.backend.store.internal.orderadministration.application.AdminOrderNotFoundException
+import com.pawbridge.backend.store.internal.orderadministration.application.AdminOrders
+import com.pawbridge.backend.store.internal.orderadministration.application.AdministratorRejectedException
 import com.pawbridge.backend.user.internal.profile.application.UserNotFoundException
 import com.pawbridge.backend.user.internal.profile.application.UserProfileQuery
 import com.pawbridge.backend.user.internal.statistics.application.TotalUserCountQuery
@@ -102,6 +109,23 @@ class AdviceScopeHttpTest {
                 "회원 없음", "/api/v1/users/me", user, 404,
                 "{\"code\":404,\"errorCode\":\"USER_NOT_FOUND\",\"message\":\"존재하지 않는 회원입니다.\",\"data\":null}",
             ) { every { RelaxedBeans.mock<UserProfileQuery>().require(any()) } throws UserNotFoundException() },
+            // 상점 업무 거절도 예외가 정한 상태와 오류 코드로 공통 어드바이스가 응답한다.
+            Row(
+                "주문을 볼 수 없는 회원", "/api/v1/orders/42", admin, 403,
+                "{\"code\":403,\"errorCode\":\"STORE_ACCESS_DENIED\",\"message\":\"접근 권한이 없습니다.\",\"data\":null}",
+            ) { every { RelaxedBeans.mock<DirectOrders>().get(any(), any()) } throws OrderActorRejectedException() },
+            Row(
+                "장바구니를 쓸 수 없는 회원", "/api/v1/carts", admin, 403,
+                "{\"code\":403,\"errorCode\":\"STORE_ACCESS_DENIED\",\"message\":\"접근 권한이 없습니다.\",\"data\":null}",
+            ) { every { RelaxedBeans.mock<Carts>().get(any()) } throws CartActorRejectedException() },
+            Row(
+                "주문을 관리할 수 없는 회원", "/api/v1/admin/orders/42", admin, 403,
+                "{\"code\":403,\"errorCode\":\"STORE_ACCESS_DENIED\",\"message\":\"접근 권한이 없습니다.\",\"data\":null}",
+            ) { every { RelaxedBeans.mock<AdminOrders>().get(any(), any()) } throws AdministratorRejectedException() },
+            Row(
+                "관리할 주문 없음", "/api/v1/admin/orders/42", admin, 404,
+                "{\"code\":404,\"errorCode\":\"ORDER_NOT_FOUND\",\"message\":\"주문을 찾을 수 없습니다.\",\"data\":null}",
+            ) { every { RelaxedBeans.mock<AdminOrders>().get(any(), any()) } throws AdminOrderNotFoundException() },
         )
     }
 }

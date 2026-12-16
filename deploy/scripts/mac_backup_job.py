@@ -14,7 +14,7 @@ import shutil
 # Installed beside the repository; alternatively BACKUP_LIBRARY points to its pinned copy.
 LIBRARY = Path(os.environ.get('BACKUP_LIBRARY', str(Path(__file__).resolve().parents[1] / 'backup')))
 sys.path.insert(0, str(LIBRARY))
-from backup import Config, FILES, digest, capture, parse_run, validate_marker
+from backup import Config, FILES, OPTIONAL_FILES, digest, capture, parse_run, validate_marker
 
 
 def upload_new(client, cfg, run, directory, *, production_snapshot=False):
@@ -47,6 +47,14 @@ def upload_new(client, cfg, run, directory, *, production_snapshot=False):
     if not re.fullmatch(r'\d{8}T\d{6}Z-[a-f0-9]{32}', run):
         raise ValueError('Invalid run identity')
     files = {name: publish(name) for name in sorted(FILES)}
+    for name in sorted(OPTIONAL_FILES):
+        if not (directory / name).is_file():
+            continue
+        try:
+            files[name] = publish(name)
+        except Exception as error:
+            # Observability records must never keep the service backup from being marked complete.
+            print(json.dumps({'backup': 'extra-skipped', 'file': name, 'errorType': type(error).__name__}), flush=True)
     marker = {'format': 1, 'run': run, 'created_at': parse_run(run).isoformat(),
               'files': files, 'productionSnapshot': production_snapshot,
               'purpose': 'scheduled-production' if production_snapshot else 'isolated-schedule-verification'}

@@ -7,38 +7,31 @@ import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule
 import com.pawbridge.backend.store.internal.directorder.application.CartOrders
 import com.pawbridge.backend.store.internal.directorder.application.DirectOrders
 import com.pawbridge.backend.store.internal.directorder.application.OrderActorRejectedException
+import com.pawbridge.backend.store.internal.rejection
 import io.mockk.confirmVerified
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertInstanceOf
+import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
-import org.junit.jupiter.params.provider.Arguments
-import org.junit.jupiter.params.provider.MethodSource
 import org.junit.jupiter.params.provider.ValueSource
-import org.postgresql.util.PSQLException
-import org.postgresql.util.ServerErrorMessage
-import org.springframework.dao.DataAccessResourceFailureException
-import org.springframework.dao.DataIntegrityViolationException
 import org.springframework.http.MediaType
 import org.springframework.http.converter.json.MappingJackson2HttpMessageConverter
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken
+import org.springframework.security.core.AuthenticationException
 import org.springframework.security.core.GrantedAuthority
 import org.springframework.security.core.context.SecurityContextHolder
 import org.springframework.security.web.method.annotation.AuthenticationPrincipalArgumentResolver
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
-import org.springframework.test.web.servlet.result.MockMvcResultMatchers.content
-import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 import org.springframework.test.web.servlet.setup.MockMvcBuilders
-import org.springframework.transaction.TransactionSystemException
 import java.time.LocalDateTime
-import java.util.stream.Stream
 
 class CartOrderControllerTest {
     val orders = mockk<CartOrders>()
@@ -60,7 +53,6 @@ class CartOrderControllerTest {
     fun setup() {
         SecurityContextHolder.clearContext()
         mvc = MockMvcBuilders.standaloneSetup(CartOrderController(orders))
-            .setControllerAdvice(DirectOrderExceptionHandler())
             .setCustomArgumentResolvers(AuthenticationPrincipalArgumentResolver())
             .setMessageConverters(MappingJackson2HttpMessageConverter(json)).build()
     }
@@ -118,77 +110,36 @@ class CartOrderControllerTest {
 
     @ParameterizedTest
     @ValueSource(strings = ["missing", "text"])
-    fun `주체가 없거나 Long이 아닐 때__장바구니를 주문하면__애플리케이션 호출 전에 401을 돌려준다`(kind: String) {
+    fun `주체가 없거나 Long이 아닐 때__장바구니를 주문하면__애플리케이션 호출 전에 인증 예외로 멈춘다`(kind: String) {
         // given
         if (kind == "text") {
             current("99")
         }
 
         // when
-        val result = mvc.perform(
+        val rejection = mvc.rejection(
             post("/api/v1/orders").header("X-User-Id", "99").contentType(MediaType.APPLICATION_JSON).content(request),
         )
 
         // then
-        result.andExpect(status().isUnauthorized()).andExpect(content().string(""))
-        confirmVerified(orders)
-    }
-
-    @ParameterizedTest
-    @MethodSource("failures")
-    fun `행위자 검증이나 영속화 실패가 나면__장바구니를 주문하면__개인 정보 없이 기존 범위 오류 계약을 지킨다`(
-        failure: RuntimeException,
-        statusCode: Int,
-        code: String,
-    ) {
-        // given
-        current(7L)
-
-        every { orders.create(any(), any()) } throws failure
-
-        // when
-        val body = mvc.perform(post("/api/v1/orders").contentType(MediaType.APPLICATION_JSON).content(request))
-            .andExpect(status().`is`(statusCode))
-            .andExpect(jsonPath("\$.code").value(code))
-            .andExpect(jsonPath("\$.errors").isEmpty()).andReturn().response.contentAsString
-
-        // then
-        assertFalse(body.contains("private"))
-        verify(exactly = 1) { orders.create(7, command) }
+        assertInstanceOf(AuthenticationException::class.java, rejection)
         confirmVerified(orders)
     }
 
     @Test
-    fun `주문 문자셋 제약을 어길 때__장바구니 주문을 flush하면__행이나 SQL 상세 없이 기존 C007을 돌려준다`() {
+    fun `주문 행위자가 거부될 때__장바구니를 주문하면__그 거부 예외를 그대로 전파한다`() {
         // given
         current(7L)
-        val sql = PSQLException(
-            ServerErrorMessage(
-                "SERROR\u0000C23514\u0000Mprivate_fixture\u0000Dprivate_row\u0000spawbridge_store\u0000nck_rollback_charset_orders\u0000",
-            ),
-        )
+        val failure = OrderActorRejectedException()
 
-        every { orders.create(any(), any()) } throws DataIntegrityViolationException("private SQL", sql)
+        every { orders.create(any(), any()) } throws failure
 
         // when
-        val body = mvc.perform(post("/api/v1/orders").contentType(MediaType.APPLICATION_JSON).content(request))
-            .andExpect(status().isBadRequest())
-            .andExpect(jsonPath("\$.code").value("C007")).andReturn().response.contentAsString
+        val rejection = mvc.rejection(post("/api/v1/orders").contentType(MediaType.APPLICATION_JSON).content(request))
 
         // then
-        assertFalse(body.contains("private"))
-        assertFalse(body.contains("ck_rollback_charset_"))
+        assertSame(failure, rejection)
         verify(exactly = 1) { orders.create(7, command) }
         confirmVerified(orders)
-    }
-
-    companion object {
-        @JvmStatic
-        fun failures(): Stream<Arguments> = Stream.of(
-            Arguments.of(OrderActorRejectedException(), 403, "C006"),
-            Arguments.of(IllegalArgumentException("private empty or overflow"), 400, "C001"),
-            Arguments.of(DataAccessResourceFailureException("private SQL"), 500, "C004"),
-            Arguments.of(TransactionSystemException("private commit"), 500, "C004"),
-        )
     }
 }

@@ -1,5 +1,6 @@
 package com.pawbridge.backend.store.internal.catalog.infrastructure
 
+import com.pawbridge.backend.store.internal.application.StoreInvalidRequestException
 import org.apache.lucene.analysis.ko.KoreanAnalyzer
 import org.apache.lucene.analysis.tokenattributes.CharTermAttribute
 import java.io.IOException
@@ -16,11 +17,11 @@ class KoreanSearchTerms : AutoCloseable {
             return ""
         }
         if (text.length > 200 || text.indexOf('\u0000') >= 0) {
-            throw IllegalArgumentException("검색어는 200자 이내여야 합니다.")
+            throw StoreInvalidRequestException("검색어는 200자 이내여야 합니다.")
         }
         val terms = ArrayList(LinkedHashSet(tokens(text)))
         if (terms.size > 32) {
-            throw IllegalArgumentException("검색 단어가 너무 많습니다.")
+            throw StoreInvalidRequestException("검색 단어가 너무 많습니다.")
         }
         // Match any analyzed term, as the existing ES multi_match default does.
         return terms

@@ -3,7 +3,6 @@ package com.pawbridge.backend.boot.configuration
 import com.pawbridge.backend.store.internal.catalog.application.StoreCatalog
 import com.pawbridge.backend.store.internal.catalog.infrastructure.JdbcStoreCatalog
 import com.pawbridge.backend.store.internal.catalog.web.StoreCatalogController
-import com.pawbridge.backend.store.internal.catalog.web.StoreCatalogExceptionHandler
 import javax.sql.DataSource
 import org.springframework.beans.factory.annotation.Qualifier
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty
@@ -45,10 +44,5 @@ class StoreCatalogConfiguration {
     @Bean
     fun storeCatalogController(catalog: StoreCatalog): StoreCatalogController {
         return StoreCatalogController(catalog)
-    }
-
-    @Bean
-    fun storeCatalogExceptionHandler(): StoreCatalogExceptionHandler {
-        return StoreCatalogExceptionHandler()
     }
 }

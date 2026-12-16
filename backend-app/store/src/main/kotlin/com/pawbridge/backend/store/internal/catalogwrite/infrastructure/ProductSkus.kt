@@ -1,5 +1,6 @@
 package com.pawbridge.backend.store.internal.catalogwrite.infrastructure
 
+import com.pawbridge.backend.store.internal.application.StoreInvalidRequestException
 import com.pawbridge.backend.store.internal.catalogwrite.infrastructure.jpa.repository.OptionValueRepository
 import com.pawbridge.backend.store.internal.catalogwrite.infrastructure.jpa.repository.SKUValueRepository
 import com.pawbridge.backend.store.internal.catalogwrite.web.SkuCreateDto
@@ -38,7 +39,7 @@ internal class ProductSkus internal constructor(
                 .collect(Collectors.toMap<OptionValue, Long?, OptionValue>({ it.id }, Function.identity()))
         }
         if (optionValuesById.size != optionValueIds.size) {
-            throw IllegalArgumentException("존재하지 않는 옵션 값이 포함되어 있습니다.")
+            throw StoreInvalidRequestException("존재하지 않는 옵션 값이 포함되어 있습니다.")
         }
 
         for (skuDto in skuDtos) {
