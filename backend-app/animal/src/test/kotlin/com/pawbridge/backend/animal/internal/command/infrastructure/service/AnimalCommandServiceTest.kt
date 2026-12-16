@@ -44,8 +44,11 @@ import org.springframework.transaction.TransactionDefinition
 import org.springframework.transaction.TransactionStatus
 import org.springframework.transaction.support.TransactionSynchronizationManager
 import org.springframework.transaction.support.TransactionTemplate
+import java.time.Clock
+import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.ZoneId
 import java.util.Optional
 import java.util.stream.Stream
 import javax.sql.DataSource
@@ -114,8 +117,8 @@ class AnimalCommandServiceTest {
 
     private fun createService(photos: AnimalPhotoStore? = null): AnimalCommandService {
         return AnimalCommandService(
-            search, animals, shelters, AnimalMapper(),
-            NoticeNumberGenerator(animals), actors, manager, photos,
+            search, animals, shelters, AnimalMapper(SEOUL_CLOCK),
+            NoticeNumberGenerator(animals, SEOUL_CLOCK), actors, manager, photos,
         )
     }
 
@@ -266,8 +269,8 @@ class AnimalCommandServiceTest {
         val request = request()
         request.apiSource = source
         request.apmsNoticeNo = notice
-        val mapping = spyk(AnimalMapper())
-        val numbers = spyk(NoticeNumberGenerator(animals))
+        val mapping = spyk(AnimalMapper(SEOUL_CLOCK))
+        val numbers = spyk(NoticeNumberGenerator(animals, SEOUL_CLOCK))
 
         every { manager.dataSource } returns writerSource
         every { search.dataSource() } returns writerSource
@@ -387,7 +390,7 @@ class AnimalCommandServiceTest {
     @Test
     fun `flush가 실패할 때__상태를 수정하면__롤백하고 매핑이나 성공 응답 없이 실패를 전파한다`() {
         // given
-        val mapping = spyk(AnimalMapper())
+        val mapping = spyk(AnimalMapper(SEOUL_CLOCK))
         val failure = DataIntegrityViolationException("synthetic flush failure")
         val request = UpdateAnimalStatusRequest()
         request.newStatus = AnimalStatus.ADOPTED
@@ -402,7 +405,7 @@ class AnimalCommandServiceTest {
 
         val command = AnimalCommandService(
             search, animals, shelters, mapping,
-            NoticeNumberGenerator(animals), actors, manager,
+            NoticeNumberGenerator(animals, SEOUL_CLOCK), actors, manager,
         )
 
         // when
@@ -784,6 +787,24 @@ class AnimalCommandServiceTest {
     }
 
     @Test
+    fun `UTC로는 전날이고 한국 시각으로는 새해 첫날일 때__공고번호를 생성하면__한국 날짜로 번호를 만든다`() {
+        // given
+        every { manager.getTransaction(any()) } answers { enterTransaction(firstArg()) }
+        every { manager.commit(any()) } answers { clearMockTransactionMetadata() }
+        every { animals.lockManualNoticePrefix(any(), any()) } returns 1
+        every { animals.findMaxManualNoticeSuffix(any(), any()) } returns 0
+        val newYearInSeoul = Clock.fixed(Instant.parse("2029-12-31T15:30:00Z"), ZoneId.of("Asia/Seoul"))
+
+        // when
+        val number = transactionWithIsolation(TransactionDefinition.ISOLATION_READ_COMMITTED)
+            .execute { status -> NoticeNumberGenerator(animals, newYearInSeoul).generate() }
+
+        // then
+        assertThat(number).isEqualTo("MAN-300101-000001")
+        verify(exactly = 1) { animals.lockManualNoticePrefix(any(), 300101) }
+    }
+
+    @Test
     fun `최대 순번이 3일 때__공고번호를 생성하면__같은 날 advisory lock을 먼저 잡고 실시간 최대값 다음 번호를 돌려준다`() {
         // given
         every { manager.getTransaction(any()) } answers { enterTransaction(firstArg()) }
@@ -793,7 +814,7 @@ class AnimalCommandServiceTest {
 
         // when
         val number = transactionWithIsolation(TransactionDefinition.ISOLATION_READ_COMMITTED)
-            .execute { status -> NoticeNumberGenerator(animals).generate() }
+            .execute { status -> NoticeNumberGenerator(animals, SEOUL_CLOCK).generate() }
 
         // then
         assertThat(number).matches("MAN-\\d{6}-000004")
@@ -820,7 +841,7 @@ class AnimalCommandServiceTest {
         // when
         val thrown = assertThatThrownBy {
             transactionWithIsolation(TransactionDefinition.ISOLATION_READ_COMMITTED)
-                .execute { status -> NoticeNumberGenerator(animals).generate() }
+                .execute { status -> NoticeNumberGenerator(animals, SEOUL_CLOCK).generate() }
         }
 
         // then
@@ -837,7 +858,7 @@ class AnimalCommandServiceTest {
         // given
 
         // when
-        val thrown = assertThatThrownBy { NoticeNumberGenerator(animals).generate() }
+        val thrown = assertThatThrownBy { NoticeNumberGenerator(animals, SEOUL_CLOCK).generate() }
 
         // then
         thrown.isInstanceOf(IllegalStateException::class.java)
@@ -855,7 +876,7 @@ class AnimalCommandServiceTest {
 
         // when
         val thrown = assertThatThrownBy {
-            transactionWithIsolation(isolation).execute { status -> NoticeNumberGenerator(animals).generate() }
+            transactionWithIsolation(isolation).execute { status -> NoticeNumberGenerator(animals, SEOUL_CLOCK).generate() }
         }
 
         // then
@@ -877,7 +898,7 @@ class AnimalCommandServiceTest {
         every { manager.rollback(any()) } answers { clearMockTransactionMetadata() }
 
         // when
-        val thrown = assertThatThrownBy { template.execute { status -> NoticeNumberGenerator(animals).generate() } }
+        val thrown = assertThatThrownBy { template.execute { status -> NoticeNumberGenerator(animals, SEOUL_CLOCK).generate() } }
 
         // then
         thrown.isInstanceOf(IllegalStateException::class.java)
@@ -1179,6 +1200,8 @@ class AnimalCommandServiceTest {
     }
 
     companion object {
+        private val SEOUL_CLOCK: Clock = Clock.system(ZoneId.of("Asia/Seoul"))
+
         private const val UPLOADED = "https://assets.invalid/animals/"
         private const val PHOTO_A = UPLOADED + "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa.png"
         private const val PHOTO_B = UPLOADED + "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb.png"

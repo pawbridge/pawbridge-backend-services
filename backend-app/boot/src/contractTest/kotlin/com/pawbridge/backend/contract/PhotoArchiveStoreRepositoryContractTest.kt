@@ -4,10 +4,12 @@ import com.pawbridge.backend.animal.internal.photoarchive.infrastructure.Archive
 import com.pawbridge.backend.animal.internal.photoarchive.infrastructure.PhotoArchiveStore
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import org.springframework.jdbc.core.JdbcTemplate
 
 /** The APMS photo archive queue on the real tables: discovery, lease claims with SKIP LOCKED, completion and retry. */
+@Tag("timezone-sensitive")
 class PhotoArchiveStoreRepositoryContractTest : AnimalRepositoryContractBase() {
     private lateinit var store: PhotoArchiveStore
 
@@ -78,16 +80,16 @@ class PhotoArchiveStoreRepositoryContractTest : AnimalRepositoryContractBase() {
         apms(10, "https://fixture.invalid/a.jpg", "https://fixture.invalid/b.jpg")
         apms(11, "https://fixture.invalid/c.jpg")
         store.discover(10)
-        execute("UPDATE pawbridge_animal.apms_photo_archive SET next_attempt_at = now() - interval '1 hour'")
-        execute("UPDATE pawbridge_animal.apms_photo_archive SET next_attempt_at = now() + interval '1 hour' WHERE animal_id = 10 AND slot = 1")
-        execute("UPDATE pawbridge_animal.apms_photo_archive SET next_attempt_at = now() - interval '3 hour' WHERE animal_id = 10 AND slot = 2")
-        execute("UPDATE pawbridge_animal.apms_photo_archive SET next_attempt_at = now() - interval '2 hour' WHERE animal_id = 11")
+        execute("UPDATE pawbridge_animal.apms_photo_archive SET next_attempt_at = $SERVICE_NOW - interval '1 hour'")
+        execute("UPDATE pawbridge_animal.apms_photo_archive SET next_attempt_at = $SERVICE_NOW + interval '1 hour' WHERE animal_id = 10 AND slot = 1")
+        execute("UPDATE pawbridge_animal.apms_photo_archive SET next_attempt_at = $SERVICE_NOW - interval '3 hour' WHERE animal_id = 10 AND slot = 2")
+        execute("UPDATE pawbridge_animal.apms_photo_archive SET next_attempt_at = $SERVICE_NOW - interval '2 hour' WHERE animal_id = 11")
 
         // when
         val first = store.claim(60).get()
         val second = store.claim(60).get()
         val none = store.claim(60)
-        execute("UPDATE pawbridge_animal.apms_photo_archive SET lease_until = now() - interval '1 second' WHERE animal_id = 11")
+        execute("UPDATE pawbridge_animal.apms_photo_archive SET lease_until = $SERVICE_NOW - interval '1 second' WHERE animal_id = 11")
         val reclaimed = store.claim(60).get()
         val reclaimedAgain = store.claim(60)
 
@@ -107,7 +109,7 @@ class PhotoArchiveStoreRepositoryContractTest : AnimalRepositoryContractBase() {
         apms(10, "https://fixture.invalid/a.jpg")
         apms(11, "https://fixture.invalid/b.jpg")
         store.discover(10)
-        execute("UPDATE pawbridge_animal.apms_photo_archive SET next_attempt_at = now() - interval '1 hour'")
+        execute("UPDATE pawbridge_animal.apms_photo_archive SET next_attempt_at = $SERVICE_NOW - interval '1 hour'")
 
         // when
         val claimed = ContractPostgres.adminConnection { other ->
@@ -127,7 +129,7 @@ class PhotoArchiveStoreRepositoryContractTest : AnimalRepositoryContractBase() {
         // given
         apms(10, "https://fixture.invalid/a.jpg")
         store.discover(10)
-        execute("UPDATE pawbridge_animal.apms_photo_archive SET next_attempt_at = now() - interval '1 hour'")
+        execute("UPDATE pawbridge_animal.apms_photo_archive SET next_attempt_at = $SERVICE_NOW - interval '1 hour'")
         val claim = store.claim(60).get()
         val photo = ArchivedPhoto(ByteArray(4), "a".repeat(64), "b".repeat(64), "image/webp", 10, 20, "recipe-v1")
 
@@ -137,9 +139,9 @@ class PhotoArchiveStoreRepositoryContractTest : AnimalRepositoryContractBase() {
         execute("UPDATE pawbridge_animal.animals SET image_url = 'https://fixture.invalid/changed.jpg' WHERE id = 10")
         val sourceChanged = store.complete(claim, photo, 3600)
         execute("UPDATE pawbridge_animal.animals SET image_url = 'https://fixture.invalid/a.jpg' WHERE id = 10")
-        execute("UPDATE pawbridge_animal.apms_photo_archive SET lease_until = now() - interval '1 second' WHERE animal_id = 10")
+        execute("UPDATE pawbridge_animal.apms_photo_archive SET lease_until = $SERVICE_NOW - interval '1 second' WHERE animal_id = 10")
         val leaseExpired = store.complete(claim, photo, 3600)
-        execute("UPDATE pawbridge_animal.apms_photo_archive SET lease_until = now() + interval '1 hour' WHERE animal_id = 10")
+        execute("UPDATE pawbridge_animal.apms_photo_archive SET lease_until = $SERVICE_NOW + interval '1 hour' WHERE animal_id = 10")
         val done = store.complete(claim, photo, 3600)
 
         // then
@@ -156,7 +158,7 @@ class PhotoArchiveStoreRepositoryContractTest : AnimalRepositoryContractBase() {
         // given
         apms(10, "https://fixture.invalid/a.jpg")
         store.discover(10)
-        execute("UPDATE pawbridge_animal.apms_photo_archive SET next_attempt_at = now() - interval '1 hour'")
+        execute("UPDATE pawbridge_animal.apms_photo_archive SET next_attempt_at = $SERVICE_NOW - interval '1 hour'")
         val claim = store.claim(60).get()
 
         // when
@@ -169,7 +171,7 @@ class PhotoArchiveStoreRepositoryContractTest : AnimalRepositoryContractBase() {
         assertThat(retried).isTrue()
         assertThat(again).isFalse()
         assertThat(archive(10, 1)).isEqualTo("RETRY|1|1|https://fixture.invalid/a.jpg")
-        assertThat(scalar("SELECT error_code || '|' || (next_attempt_at > now()) FROM pawbridge_animal.apms_photo_archive WHERE animal_id = 10")).isEqualTo("TIMEOUT|true")
+        assertThat(scalar("SELECT error_code || '|' || (next_attempt_at > $SERVICE_NOW) FROM pawbridge_animal.apms_photo_archive WHERE animal_id = 10")).isEqualTo("TIMEOUT|true")
     }
 
     @Test
@@ -177,7 +179,7 @@ class PhotoArchiveStoreRepositoryContractTest : AnimalRepositoryContractBase() {
         // given
         apms(10, "https://fixture.invalid/a.jpg", "https://fixture.invalid/b.jpg")
         store.discover(10)
-        execute("UPDATE pawbridge_animal.apms_photo_archive SET next_attempt_at = now() - interval '1 hour', attempts = 2")
+        execute("UPDATE pawbridge_animal.apms_photo_archive SET next_attempt_at = $SERVICE_NOW - interval '1 hour', attempts = 2")
         val first = store.claim(60).get()
         val second = store.claim(60).get()
         val (missingClaim, rejectedClaim) = if (first.slot == 1) first to second else second to first
@@ -194,7 +196,7 @@ class PhotoArchiveStoreRepositoryContractTest : AnimalRepositoryContractBase() {
         assertThat(listOf(missing, rejected)).containsOnly(true)
         assertThat(archive(10, 1)).isEqualTo("MISSING|1|3|https://fixture.invalid/a.jpg")
         assertThat(archive(10, 2)).isEqualTo("REJECTED|1|3|https://fixture.invalid/b.jpg")
-        assertThat(scalar("SELECT error_code || '|' || (next_attempt_at > now() + interval '1 day') || '|' || (lease_token IS NULL) FROM pawbridge_animal.apms_photo_archive WHERE animal_id = 10 AND slot = 1"))
+        assertThat(scalar("SELECT error_code || '|' || (next_attempt_at > $SERVICE_NOW + interval '1 day') || '|' || (lease_token IS NULL) FROM pawbridge_animal.apms_photo_archive WHERE animal_id = 10 AND slot = 1"))
             .isEqualTo("SOURCE_HTTP_404|true|true")
         assertThat(scalar("SELECT error_code || '|' || (lease_token IS NULL) FROM pawbridge_animal.apms_photo_archive WHERE animal_id = 10 AND slot = 2"))
             .isEqualTo("OPTIMIZER_HTTP_422|true")
@@ -210,8 +212,8 @@ class PhotoArchiveStoreRepositoryContractTest : AnimalRepositoryContractBase() {
         execute("UPDATE pawbridge_animal.animals SET status = 'ADOPTED' WHERE id = 11")
         execute("UPDATE pawbridge_animal.animals SET status = 'NOTICE' WHERE id = 13")
         store.discover(10)
-        execute("UPDATE pawbridge_animal.apms_photo_archive SET state = 'MISSING', next_attempt_at = now() - interval '1 hour' WHERE animal_id IN (10, 11, 13)")
-        execute("UPDATE pawbridge_animal.apms_photo_archive SET state = 'REJECTED', next_attempt_at = now() - interval '2 hour' WHERE animal_id = 12")
+        execute("UPDATE pawbridge_animal.apms_photo_archive SET state = 'MISSING', next_attempt_at = $SERVICE_NOW - interval '1 hour' WHERE animal_id IN (10, 11, 13)")
+        execute("UPDATE pawbridge_animal.apms_photo_archive SET state = 'REJECTED', next_attempt_at = $SERVICE_NOW - interval '2 hour' WHERE animal_id = 12")
 
         // when
         val claimed = listOf(store.claim(60, false), store.claim(60, true)).map { it.map { claim -> claim.animalId }.orElse(null) }
@@ -220,5 +222,11 @@ class PhotoArchiveStoreRepositoryContractTest : AnimalRepositoryContractBase() {
         // then
         assertThat(claimed).containsExactlyInAnyOrder(10L, 13L)
         assertThat(rest).`as`("A departed animal's missing photo and a rejected photo are not retried").isEmpty
+    }
+
+    private companion object {
+        // The store compares these columns with the database clock of the application session, which is Korean
+        // time whatever zone the JVM runs in. The seeding connection follows the JVM zone, so it says the zone.
+        const val SERVICE_NOW = "(now() AT TIME ZONE 'Asia/Seoul')"
     }
 }
