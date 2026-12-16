@@ -1,6 +1,5 @@
-package com.pawbridge.backend.animal.internal.chatbot.infrastructure.dto
+package com.pawbridge.backend.animal.internal.shelter.domain
 
-import com.pawbridge.backend.animal.internal.command.infrastructure.repository.ShelterRegistration
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.Arguments

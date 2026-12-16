@@ -1,6 +1,7 @@
 package com.pawbridge.backend.animal.internal.shelter.application
 
 import java.time.LocalDate
+import com.pawbridge.backend.animal.internal.shelter.domain.ShelterHours
 import java.time.LocalDateTime
 import java.time.OffsetDateTime
 
@@ -126,6 +127,7 @@ interface ShelterReads {
         val createdAt: LocalDateTime?,
         val updatedAt: LocalDateTime?,
         val publicInformation: PublicInformation?,
+        val publicHours: ShelterHours?,
     )
 
     @JvmRecord

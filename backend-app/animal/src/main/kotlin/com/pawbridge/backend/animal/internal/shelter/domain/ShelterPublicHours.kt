@@ -1,10 +1,10 @@
-package com.pawbridge.backend.animal.internal.chatbot.infrastructure.dto
+package com.pawbridge.backend.animal.internal.shelter.domain
 
 /**
  * 보호소 정보 수집기(shelterDirectoryJob)가 공공데이터에서 모은 한 등록 건의 운영시간과 휴무일.
  *
  * 값은 공공데이터 원문 그대로라 빈 값이나 뜻을 알 수 없는 값(휴무일 "0", 시각 ":")이 섞여 있다.
- * 같은 시설이 계약한 시마다 따로 등록돼 등록 건끼리 값이 다르기도 하다. 챗봇에 넣을 글은 [describe]가 거르고 모아서 만든다.
+ * 같은 시설이 계약한 시마다 따로 등록돼 등록 건끼리 값이 다르기도 하다. 챗봇에 넣을 글은 [describe]가, 보호소 상세 화면에 줄 칸은 [assemble]이 거르고 모아서 만든다.
  */
 data class ShelterPublicHours(
     val weekdayOpen: String?,
@@ -25,6 +25,24 @@ data class ShelterPublicHours(
          * 방문자가 보는 글이라 공공데이터 출처와 기준일은 적지 않고 전화 확인 안내만 붙인다.
          */
         fun describe(registrations: List<ShelterPublicHours>): String? {
+            val hours = assemble(registrations) ?: return null
+            val parts = ArrayList<String>()
+            if (hours.weekdayOpen != null) {
+                parts.add("평일 ${hours.weekdayOpen}~${hours.weekdayClose}")
+            }
+            if (hours.weekendOpen != null) {
+                parts.add("주말 ${hours.weekendOpen}~${hours.weekendClose}")
+            }
+            if (hours.closedDays.isNotEmpty()) {
+                parts.add("휴무 " + hours.closedDays.joinToString(", "))
+            } else if (hours.yearRound) {
+                parts.add(NO_HOLIDAY)
+            }
+            return parts.joinToString(", ") + " (방문 전 전화 확인 필요)"
+        }
+
+        /** [describe]와 같은 규칙으로 정한 시간과 휴무일을 칸으로 돌려준다. 보호소 상세 화면이 쓴다. 쓸 수 있는 값이 없으면 null이다. */
+        fun assemble(registrations: List<ShelterPublicHours>): ShelterHours? {
             val weekday = agreedRange(registrations.map { hours -> timeRange(hours.weekdayOpen, hours.weekdayClose) })
             var weekend = agreedRange(registrations.map { hours -> timeRange(hours.weekendOpen, hours.weekendClose) })
 
@@ -39,24 +57,12 @@ data class ShelterPublicHours(
             if (SATURDAY in closed && SUNDAY in closed) {
                 weekend = null
             }
-
-            val parts = ArrayList<String>()
-            if (weekday != null) {
-                parts.add("평일 ${weekday.first}~${weekday.second}")
-            }
-            if (weekend != null) {
-                parts.add("주말 ${weekend.first}~${weekend.second}")
-            }
-            if (closed.isNotEmpty()) {
-                parts.add("휴무 " + closed.joinToString(", "))
-            } else if (noHoliday) {
-                parts.add(NO_HOLIDAY)
-            }
-            if (parts.isEmpty()) {
+            if (weekday == null && weekend == null && closed.isEmpty() && !noHoliday) {
                 return null
             }
-            return parts.joinToString(", ") + " (방문 전 전화 확인 필요)"
+            return ShelterHours(weekday?.first, weekday?.second, weekend?.first, weekend?.second, closed, noHoliday)
         }
+
 
         /**
          * 공공정보 details(jsonb를 읽은 Map)에서 운영시간 칸만 꺼낸다. details가 없으면 null.
