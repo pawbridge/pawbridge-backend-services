@@ -3,9 +3,10 @@ package com.pawbridge.backend
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.ninjasquad.springmockk.MockkBean
 import com.pawbridge.backend.boot.configuration.ReadSecurityConfiguration
+import com.pawbridge.backend.boot.web.CommonExceptionHandler
 import com.pawbridge.backend.store.api.StorePaymentEvents
+import com.pawbridge.backend.store.internal.application.StoreInvalidRequestException
 import com.pawbridge.backend.store.internal.payment.web.MockOrderPaymentController
-import com.pawbridge.backend.store.internal.payment.web.MockOrderPaymentExceptionHandler
 import io.mockk.confirmVerified
 import io.mockk.every
 import io.mockk.justRun
@@ -31,7 +32,7 @@ import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 @ContextConfiguration(
     classes = [
         MockOrderPaymentController::class,
-        MockOrderPaymentExceptionHandler::class,
+        CommonExceptionHandler::class,
         ReadSecurityConfiguration::class,
         F3TestInputs.SecurityInputs::class,
     ],
@@ -70,9 +71,9 @@ class StoreMockPaymentHttpTest {
     }
 
     @Test
-    fun `주문이 없을 때__결제하면__기존 잘못된 인자 예외를 C001로 변환한다`() {
+    fun `주문이 없을 때__결제하면__상점 입력 오류 400을 공통 모양으로 준다`() {
         // given
-        every { payments.processPayment(any()) } throws IllegalArgumentException("Order not found: 41")
+        every { payments.processPayment(any()) } throws StoreInvalidRequestException("Order not found: 41")
 
         // when
         val result = mvc.perform(verified("POST", "/api/v1/orders/41/payment"))
@@ -84,15 +85,16 @@ class StoreMockPaymentHttpTest {
                 .andReturn().response.contentAsByteArray,
         )
         verify(exactly = 1) { payments.processPayment(41L) }
-        assertThat(json.path("message").asText()).isEqualTo("입력값이 올바르지 않습니다.")
-        assertThat(json.path("code").asText()).isEqualTo("C001")
-        assertThat(json.path("errors").isArray).isTrue()
-        assertThat(json.path("errors")).isEmpty()
+        assertThat(json).isEqualTo(
+            mapper.readTree(
+                "{\"code\":400,\"errorCode\":\"INVALID_REQUEST\",\"message\":\"입력값이 올바르지 않습니다.\",\"data\":null}",
+            ),
+        )
     }
 
     @ParameterizedTest
     @ValueSource(strings = ["state", "runtime"])
-    fun `대기 상태가 아닌 주문이거나 이벤트가 실패했을 때__결제하면__기존 서버 오류로 변환한다`(
+    fun `대기 상태가 아닌 주문이거나 이벤트가 실패했을 때__결제하면__내부 정보 없이 공통 서버 오류를 준다`(
         failure: String,
     ) {
         // given
@@ -114,9 +116,11 @@ class StoreMockPaymentHttpTest {
                 .andReturn().response.contentAsByteArray,
         )
         verify(exactly = 1) { payments.processPayment(41L) }
-        assertThat(json.path("message").asText()).isEqualTo("서버 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.")
-        assertThat(json.path("code").asText()).isEqualTo("C004")
-        assertThat(json.toString()).doesNotContain("PENDING").doesNotContain("publish")
+        assertThat(json).isEqualTo(
+            mapper.readTree(
+                "{\"code\":500,\"errorCode\":\"INTERNAL_SERVER_ERROR\",\"message\":\"서버 내부 오류가 발생했습니다.\",\"data\":null}",
+            ),
+        )
     }
 
     companion object {

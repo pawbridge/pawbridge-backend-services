@@ -1,6 +1,7 @@
 package com.pawbridge.backend.boot.configuration
 
 import com.pawbridge.backend.store.api.StoreOrderActors
+import com.pawbridge.backend.store.internal.infrastructure.StoreRollbackCharsetTranslator
 import com.pawbridge.backend.user.internal.storeorder.infrastructure.JdbcStoreOrderActors
 import jakarta.persistence.EntityManager
 import jakarta.persistence.EntityManagerFactory
@@ -21,6 +22,12 @@ import org.springframework.transaction.support.TransactionTemplate
 @Configuration(proxyBeanMethods = false)
 @Import(JpaAuditingConfiguration::class)
 class StoreJpaWriterConfiguration {
+    // 상점 쓰기 기능이 켜졌을 때만 상점 문자셋 제약 위반을 400으로 바꾼다.
+    @Bean
+    fun storeRollbackCharsetTranslator(): StoreRollbackCharsetTranslator {
+        return StoreRollbackCharsetTranslator()
+    }
+
     @Bean
     fun storeDirectOrderEntityManagerFactory(
         @Qualifier("writeDataSource") source: DataSource,

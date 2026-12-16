@@ -63,13 +63,10 @@
     "request" : "DELETE /api/v1/carts/items/abc",
     "status" : 400,
     "body" : {
-      "message" : "요청 값의 형식이 올바르지 않습니다.",
-      "code" : "C005",
-      "errors" : [ {
-        "field" : "skuId",
-        "value" : "abc",
-        "reason" : "typeMismatch"
-      } ]
+      "code" : 400,
+      "errorCode" : "BAD_REQUEST",
+      "message" : "요청 값 'skuId'의 형식이 올바르지 않습니다.",
+      "data" : null
     }
   },
   "DELETE /api/v1/carts/items/{skuId} | 기본" : {
@@ -80,22 +77,20 @@
     "request" : "DELETE /api/v1/categories/abc",
     "status" : 400,
     "body" : {
-      "message" : "요청 값의 형식이 올바르지 않습니다.",
-      "code" : "C005",
-      "errors" : [ {
-        "field" : "categoryId",
-        "value" : "abc",
-        "reason" : "typeMismatch"
-      } ]
+      "code" : 400,
+      "errorCode" : "BAD_REQUEST",
+      "message" : "요청 값 'categoryId'의 형식이 올바르지 않습니다.",
+      "data" : null
     }
   },
   "DELETE /api/v1/categories/{categoryId} | 기본" : {
     "request" : "DELETE /api/v1/categories/999999999",
     "status" : 400,
     "body" : {
+      "code" : 400,
+      "errorCode" : "INVALID_REQUEST",
       "message" : "입력값이 올바르지 않습니다.",
-      "code" : "C001",
-      "errors" : [ ]
+      "data" : null
     }
   },
   "DELETE /api/v1/chats/{room:[0-9a-fA-F-]{36}}/visibility | 경로 값 형식 오류" : {
@@ -195,44 +190,40 @@
     "request" : "DELETE /api/v1/option-groups/values/abc",
     "status" : 400,
     "body" : {
-      "message" : "요청 값의 형식이 올바르지 않습니다.",
-      "code" : "C005",
-      "errors" : [ {
-        "field" : "valueId",
-        "value" : "abc",
-        "reason" : "typeMismatch"
-      } ]
+      "code" : 400,
+      "errorCode" : "BAD_REQUEST",
+      "message" : "요청 값 'valueId'의 형식이 올바르지 않습니다.",
+      "data" : null
     }
   },
   "DELETE /api/v1/option-groups/values/{valueId} | 기본" : {
     "request" : "DELETE /api/v1/option-groups/values/999999999",
     "status" : 400,
     "body" : {
+      "code" : 400,
+      "errorCode" : "INVALID_REQUEST",
       "message" : "입력값이 올바르지 않습니다.",
-      "code" : "C001",
-      "errors" : [ ]
+      "data" : null
     }
   },
   "DELETE /api/v1/option-groups/{groupId} | 경로 값 형식 오류" : {
     "request" : "DELETE /api/v1/option-groups/abc",
     "status" : 400,
     "body" : {
-      "message" : "요청 값의 형식이 올바르지 않습니다.",
-      "code" : "C005",
-      "errors" : [ {
-        "field" : "groupId",
-        "value" : "abc",
-        "reason" : "typeMismatch"
-      } ]
+      "code" : 400,
+      "errorCode" : "BAD_REQUEST",
+      "message" : "요청 값 'groupId'의 형식이 올바르지 않습니다.",
+      "data" : null
     }
   },
   "DELETE /api/v1/option-groups/{groupId} | 기본" : {
     "request" : "DELETE /api/v1/option-groups/999999999",
     "status" : 400,
     "body" : {
+      "code" : 400,
+      "errorCode" : "INVALID_REQUEST",
       "message" : "입력값이 올바르지 않습니다.",
-      "code" : "C001",
-      "errors" : [ ]
+      "data" : null
     }
   },
   "DELETE /api/v1/posts/{postId} | 경로 값 형식 오류" : {
@@ -259,22 +250,20 @@
     "request" : "DELETE /api/v1/products/abc",
     "status" : 400,
     "body" : {
-      "message" : "요청 값의 형식이 올바르지 않습니다.",
-      "code" : "C005",
-      "errors" : [ {
-        "field" : "productId",
-        "value" : "abc",
-        "reason" : "typeMismatch"
-      } ]
+      "code" : 400,
+      "errorCode" : "BAD_REQUEST",
+      "message" : "요청 값 'productId'의 형식이 올바르지 않습니다.",
+      "data" : null
     }
   },
   "DELETE /api/v1/products/{productId} | 기본" : {
     "request" : "DELETE /api/v1/products/999999999",
     "status" : 400,
     "body" : {
+      "code" : 400,
+      "errorCode" : "INVALID_REQUEST",
       "message" : "입력값이 올바르지 않습니다.",
-      "code" : "C001",
-      "errors" : [ ]
+      "data" : null
     }
   },
   "DELETE /api/v1/reports/{reportId} | 경로 값 형식 오류" : {
@@ -319,37 +308,32 @@
   },
   "DELETE /api/v1/wishlists | 기본" : {
     "request" : "DELETE /api/v1/wishlists",
-    "status" : 500,
+    "status" : 400,
     "body" : {
-      "message" : "서버 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.",
-      "code" : "C004",
-      "errors" : [ ]
+      "code" : 400,
+      "errorCode" : "BAD_REQUEST",
+      "message" : "필수 요청 파라미터 'skuId'(이)가 누락되었습니다.",
+      "data" : null
     }
   },
   "DELETE /api/v1/wishlists | 쿼리 값 형식 오류" : {
     "request" : "DELETE /api/v1/wishlists?skuId=abc",
     "status" : 400,
     "body" : {
-      "message" : "요청 값의 형식이 올바르지 않습니다.",
-      "code" : "C005",
-      "errors" : [ {
-        "field" : "skuId",
-        "value" : "abc",
-        "reason" : "typeMismatch"
-      } ]
+      "code" : 400,
+      "errorCode" : "BAD_REQUEST",
+      "message" : "요청 값 'skuId'의 형식이 올바르지 않습니다.",
+      "data" : null
     }
   },
   "DELETE /api/v1/wishlists/{wishlistId} | 경로 값 형식 오류" : {
     "request" : "DELETE /api/v1/wishlists/abc",
     "status" : 400,
     "body" : {
-      "message" : "요청 값의 형식이 올바르지 않습니다.",
-      "code" : "C005",
-      "errors" : [ {
-        "field" : "wishlistId",
-        "value" : "abc",
-        "reason" : "typeMismatch"
-      } ]
+      "code" : 400,
+      "errorCode" : "BAD_REQUEST",
+      "message" : "요청 값 'wishlistId'의 형식이 올바르지 않습니다.",
+      "data" : null
     }
   },
   "DELETE /api/v1/wishlists/{wishlistId} | 기본" : {
@@ -364,35 +348,30 @@
     "request" : "GET /api/v1/admin/orders?deliveryStatus=abc&status=abc&userId=abc",
     "status" : 400,
     "body" : {
-      "message" : "요청 값의 형식이 올바르지 않습니다.",
-      "code" : "C005",
-      "errors" : [ {
-        "field" : "status",
-        "value" : "abc",
-        "reason" : "typeMismatch"
-      } ]
+      "code" : 400,
+      "errorCode" : "BAD_REQUEST",
+      "message" : "요청 값 'status'의 형식이 올바르지 않습니다.",
+      "data" : null
     }
   },
   "GET /api/v1/admin/orders/{orderId} | 경로 값 형식 오류" : {
     "request" : "GET /api/v1/admin/orders/abc",
     "status" : 400,
     "body" : {
-      "message" : "요청 값의 형식이 올바르지 않습니다.",
-      "code" : "C005",
-      "errors" : [ {
-        "field" : "orderId",
-        "value" : "abc",
-        "reason" : "typeMismatch"
-      } ]
+      "code" : 400,
+      "errorCode" : "BAD_REQUEST",
+      "message" : "요청 값 'orderId'의 형식이 올바르지 않습니다.",
+      "data" : null
     }
   },
   "GET /api/v1/admin/orders/{orderId} | 기본" : {
     "request" : "GET /api/v1/admin/orders/999999999",
     "status" : 404,
     "body" : {
+      "code" : 404,
+      "errorCode" : "ORDER_NOT_FOUND",
       "message" : "주문을 찾을 수 없습니다.",
-      "code" : "O001",
-      "errors" : [ ]
+      "data" : null
     }
   },
   "GET /api/v1/admin/posts | 기본" : {
@@ -954,22 +933,20 @@
     "request" : "GET /api/v1/option-groups/abc",
     "status" : 400,
     "body" : {
-      "message" : "요청 값의 형식이 올바르지 않습니다.",
-      "code" : "C005",
-      "errors" : [ {
-        "field" : "groupId",
-        "value" : "abc",
-        "reason" : "typeMismatch"
-      } ]
+      "code" : 400,
+      "errorCode" : "BAD_REQUEST",
+      "message" : "요청 값 'groupId'의 형식이 올바르지 않습니다.",
+      "data" : null
     }
   },
   "GET /api/v1/option-groups/{groupId} | 기본" : {
     "request" : "GET /api/v1/option-groups/999999999",
     "status" : 400,
     "body" : {
+      "code" : 400,
+      "errorCode" : "INVALID_REQUEST",
       "message" : "입력값이 올바르지 않습니다.",
-      "code" : "C001",
-      "errors" : [ ]
+      "data" : null
     }
   },
   "GET /api/v1/orders | 기본" : {
@@ -980,35 +957,30 @@
     "request" : "GET /api/v1/orders?status=abc",
     "status" : 400,
     "body" : {
-      "message" : "요청 값의 형식이 올바르지 않습니다.",
-      "code" : "C005",
-      "errors" : [ {
-        "field" : "status",
-        "value" : "abc",
-        "reason" : "typeMismatch"
-      } ]
+      "code" : 400,
+      "errorCode" : "BAD_REQUEST",
+      "message" : "요청 값 'status'의 형식이 올바르지 않습니다.",
+      "data" : null
     }
   },
   "GET /api/v1/orders/{orderId} | 경로 값 형식 오류" : {
     "request" : "GET /api/v1/orders/abc",
     "status" : 400,
     "body" : {
-      "message" : "요청 값의 형식이 올바르지 않습니다.",
-      "code" : "C005",
-      "errors" : [ {
-        "field" : "orderId",
-        "value" : "abc",
-        "reason" : "typeMismatch"
-      } ]
+      "code" : 400,
+      "errorCode" : "BAD_REQUEST",
+      "message" : "요청 값 'orderId'의 형식이 올바르지 않습니다.",
+      "data" : null
     }
   },
   "GET /api/v1/orders/{orderId} | 기본" : {
     "request" : "GET /api/v1/orders/999999999",
     "status" : 400,
     "body" : {
+      "code" : 400,
+      "errorCode" : "INVALID_REQUEST",
       "message" : "입력값이 올바르지 않습니다.",
-      "code" : "C001",
-      "errors" : [ ]
+      "data" : null
     }
   },
   "GET /api/v1/places | 기본" : {
@@ -1078,35 +1050,30 @@
     "request" : "GET /api/v1/products?categoryId=abc&inStockOnly=abc&maxPrice=abc&minPrice=abc&page=abc&size=abc",
     "status" : 400,
     "body" : {
-      "message" : "요청 값의 형식이 올바르지 않습니다.",
-      "code" : "C005",
-      "errors" : [ {
-        "field" : "minPrice",
-        "value" : "abc",
-        "reason" : "typeMismatch"
-      } ]
+      "code" : 400,
+      "errorCode" : "BAD_REQUEST",
+      "message" : "요청 값 'minPrice'의 형식이 올바르지 않습니다.",
+      "data" : null
     }
   },
   "GET /api/v1/products/{productId} | 경로 값 형식 오류" : {
     "request" : "GET /api/v1/products/abc",
     "status" : 400,
     "body" : {
-      "message" : "요청 값의 형식이 올바르지 않습니다.",
-      "code" : "C005",
-      "errors" : [ {
-        "field" : "productId",
-        "value" : "abc",
-        "reason" : "typeMismatch"
-      } ]
+      "code" : 400,
+      "errorCode" : "BAD_REQUEST",
+      "message" : "요청 값 'productId'의 형식이 올바르지 않습니다.",
+      "data" : null
     }
   },
   "GET /api/v1/products/{productId} | 기본" : {
     "request" : "GET /api/v1/products/999999999",
     "status" : 400,
     "body" : {
+      "code" : 400,
+      "errorCode" : "INVALID_REQUEST",
       "message" : "입력값이 올바르지 않습니다.",
-      "code" : "C001",
-      "errors" : [ ]
+      "data" : null
     }
   },
   "GET /api/v1/reports | 기본" : {
@@ -1269,62 +1236,60 @@
     "request" : "PATCH /api/v1/admin/orders/abc/delivery-status",
     "status" : 400,
     "body" : {
-      "message" : "요청 값의 형식이 올바르지 않습니다.",
-      "code" : "C005",
-      "errors" : [ {
-        "field" : "orderId",
-        "value" : "abc",
-        "reason" : "typeMismatch"
-      } ]
+      "code" : 400,
+      "errorCode" : "BAD_REQUEST",
+      "message" : "요청 값 'orderId'의 형식이 올바르지 않습니다.",
+      "data" : null
     }
   },
   "PATCH /api/v1/admin/orders/{orderId}/delivery-status | 기본" : {
     "request" : "PATCH /api/v1/admin/orders/999999999/delivery-status",
-    "status" : 500,
+    "status" : 400,
     "body" : {
-      "message" : "서버 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.",
-      "code" : "C004",
-      "errors" : [ ]
+      "code" : 400,
+      "errorCode" : "BAD_REQUEST",
+      "message" : "요청 본문 형식이 올바르지 않습니다.",
+      "data" : null
     }
   },
   "PATCH /api/v1/admin/orders/{orderId}/delivery-status | 본문 깨짐" : {
     "request" : "PATCH /api/v1/admin/orders/999999999/delivery-status body={",
-    "status" : 500,
+    "status" : 400,
     "body" : {
-      "message" : "서버 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.",
-      "code" : "C004",
-      "errors" : [ ]
+      "code" : 400,
+      "errorCode" : "BAD_REQUEST",
+      "message" : "요청 본문 형식이 올바르지 않습니다.",
+      "data" : null
     }
   },
   "PATCH /api/v1/admin/orders/{orderId}/status | 경로 값 형식 오류" : {
     "request" : "PATCH /api/v1/admin/orders/abc/status",
     "status" : 400,
     "body" : {
-      "message" : "요청 값의 형식이 올바르지 않습니다.",
-      "code" : "C005",
-      "errors" : [ {
-        "field" : "orderId",
-        "value" : "abc",
-        "reason" : "typeMismatch"
-      } ]
+      "code" : 400,
+      "errorCode" : "BAD_REQUEST",
+      "message" : "요청 값 'orderId'의 형식이 올바르지 않습니다.",
+      "data" : null
     }
   },
   "PATCH /api/v1/admin/orders/{orderId}/status | 기본" : {
     "request" : "PATCH /api/v1/admin/orders/999999999/status",
-    "status" : 500,
+    "status" : 400,
     "body" : {
-      "message" : "서버 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.",
-      "code" : "C004",
-      "errors" : [ ]
+      "code" : 400,
+      "errorCode" : "BAD_REQUEST",
+      "message" : "요청 본문 형식이 올바르지 않습니다.",
+      "data" : null
     }
   },
   "PATCH /api/v1/admin/orders/{orderId}/status | 본문 깨짐" : {
     "request" : "PATCH /api/v1/admin/orders/999999999/status body={",
-    "status" : 500,
+    "status" : 400,
     "body" : {
-      "message" : "서버 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.",
-      "code" : "C004",
-      "errors" : [ ]
+      "code" : 400,
+      "errorCode" : "BAD_REQUEST",
+      "message" : "요청 본문 형식이 올바르지 않습니다.",
+      "data" : null
     }
   },
   "PATCH /api/v1/animals/{id}/description | 경로 값 형식 오류" : {
@@ -1391,66 +1356,60 @@
     "request" : "PATCH /api/v1/carts/items/abc",
     "status" : 400,
     "body" : {
-      "message" : "요청 값의 형식이 올바르지 않습니다.",
-      "code" : "C005",
-      "errors" : [ {
-        "field" : "skuId",
-        "value" : "abc",
-        "reason" : "typeMismatch"
-      } ]
+      "code" : 400,
+      "errorCode" : "BAD_REQUEST",
+      "message" : "요청 값 'skuId'의 형식이 올바르지 않습니다.",
+      "data" : null
     }
   },
   "PATCH /api/v1/carts/items/{skuId} | 기본" : {
     "request" : "PATCH /api/v1/carts/items/999999999",
     "status" : 400,
     "body" : {
-      "message" : "입력값이 올바르지 않습니다.",
-      "code" : "C001",
-      "errors" : [ ]
+      "code" : 400,
+      "errorCode" : "BAD_REQUEST",
+      "message" : "필수 요청 파라미터 'quantity'(이)가 누락되었습니다.",
+      "data" : null
     }
   },
   "PATCH /api/v1/carts/items/{skuId} | 쿼리 값 형식 오류" : {
     "request" : "PATCH /api/v1/carts/items/999999999?quantity=abc",
     "status" : 400,
     "body" : {
-      "message" : "요청 값의 형식이 올바르지 않습니다.",
-      "code" : "C005",
-      "errors" : [ {
-        "field" : "quantity",
-        "value" : "abc",
-        "reason" : "typeMismatch"
-      } ]
+      "code" : 400,
+      "errorCode" : "BAD_REQUEST",
+      "message" : "요청 값 'quantity'의 형식이 올바르지 않습니다.",
+      "data" : null
     }
   },
   "PATCH /api/v1/products/{productId} | 경로 값 형식 오류" : {
     "request" : "PATCH /api/v1/products/abc",
     "status" : 400,
     "body" : {
-      "message" : "요청 값의 형식이 올바르지 않습니다.",
-      "code" : "C005",
-      "errors" : [ {
-        "field" : "productId",
-        "value" : "abc",
-        "reason" : "typeMismatch"
-      } ]
+      "code" : 400,
+      "errorCode" : "BAD_REQUEST",
+      "message" : "요청 값 'productId'의 형식이 올바르지 않습니다.",
+      "data" : null
     }
   },
   "PATCH /api/v1/products/{productId} | 기본" : {
     "request" : "PATCH /api/v1/products/999999999",
-    "status" : 500,
+    "status" : 400,
     "body" : {
-      "message" : "서버 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.",
-      "code" : "C004",
-      "errors" : [ ]
+      "code" : 400,
+      "errorCode" : "BAD_REQUEST",
+      "message" : "요청 본문 형식이 올바르지 않습니다.",
+      "data" : null
     }
   },
   "PATCH /api/v1/products/{productId} | 본문 깨짐" : {
     "request" : "PATCH /api/v1/products/999999999 body={",
-    "status" : 500,
+    "status" : 400,
     "body" : {
-      "message" : "서버 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.",
-      "code" : "C004",
-      "errors" : [ ]
+      "code" : 400,
+      "errorCode" : "BAD_REQUEST",
+      "message" : "요청 본문 형식이 올바르지 않습니다.",
+      "data" : null
     }
   },
   "POST /api/v1/admin/users/shelter-applications/{id}/approve | 경로 값 형식 오류" : {
@@ -1661,36 +1620,40 @@
     "request" : "POST /api/v1/carts/items",
     "status" : 400,
     "body" : {
-      "message" : "입력값이 올바르지 않습니다.",
-      "code" : "C001",
-      "errors" : [ ]
+      "code" : 400,
+      "errorCode" : "BAD_REQUEST",
+      "message" : "요청 본문 형식이 올바르지 않습니다.",
+      "data" : null
     }
   },
   "POST /api/v1/carts/items | 본문 깨짐" : {
     "request" : "POST /api/v1/carts/items body={",
     "status" : 400,
     "body" : {
-      "message" : "입력값이 올바르지 않습니다.",
-      "code" : "C001",
-      "errors" : [ ]
+      "code" : 400,
+      "errorCode" : "BAD_REQUEST",
+      "message" : "요청 본문 형식이 올바르지 않습니다.",
+      "data" : null
     }
   },
   "POST /api/v1/categories | 기본" : {
     "request" : "POST /api/v1/categories",
-    "status" : 500,
+    "status" : 400,
     "body" : {
-      "message" : "서버 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.",
-      "code" : "C004",
-      "errors" : [ ]
+      "code" : 400,
+      "errorCode" : "BAD_REQUEST",
+      "message" : "요청 본문 형식이 올바르지 않습니다.",
+      "data" : null
     }
   },
   "POST /api/v1/categories | 본문 깨짐" : {
     "request" : "POST /api/v1/categories body={",
-    "status" : 500,
+    "status" : 400,
     "body" : {
-      "message" : "서버 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.",
-      "code" : "C004",
-      "errors" : [ ]
+      "code" : 400,
+      "errorCode" : "BAD_REQUEST",
+      "message" : "요청 본문 형식이 올바르지 않습니다.",
+      "data" : null
     }
   },
   "POST /api/v1/chat/messages | 기본" : {
@@ -1767,9 +1730,10 @@
     "request" : "POST /api/v1/images",
     "status" : 500,
     "body" : {
-      "message" : "서버 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.",
-      "code" : "C004",
-      "errors" : [ ]
+      "code" : 500,
+      "errorCode" : "INTERNAL_SERVER_ERROR",
+      "message" : "서버 내부 오류가 발생했습니다.",
+      "data" : null
     }
   },
   "POST /api/v1/notes | 기본" : {
@@ -1794,109 +1758,112 @@
   },
   "POST /api/v1/option-groups | 기본" : {
     "request" : "POST /api/v1/option-groups",
-    "status" : 500,
+    "status" : 400,
     "body" : {
-      "message" : "서버 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.",
-      "code" : "C004",
-      "errors" : [ ]
+      "code" : 400,
+      "errorCode" : "BAD_REQUEST",
+      "message" : "요청 본문 형식이 올바르지 않습니다.",
+      "data" : null
     }
   },
   "POST /api/v1/option-groups | 본문 깨짐" : {
     "request" : "POST /api/v1/option-groups body={",
-    "status" : 500,
+    "status" : 400,
     "body" : {
-      "message" : "서버 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.",
-      "code" : "C004",
-      "errors" : [ ]
+      "code" : 400,
+      "errorCode" : "BAD_REQUEST",
+      "message" : "요청 본문 형식이 올바르지 않습니다.",
+      "data" : null
     }
   },
   "POST /api/v1/option-groups/{groupId}/values | 경로 값 형식 오류" : {
     "request" : "POST /api/v1/option-groups/abc/values",
     "status" : 400,
     "body" : {
-      "message" : "요청 값의 형식이 올바르지 않습니다.",
-      "code" : "C005",
-      "errors" : [ {
-        "field" : "groupId",
-        "value" : "abc",
-        "reason" : "typeMismatch"
-      } ]
+      "code" : 400,
+      "errorCode" : "BAD_REQUEST",
+      "message" : "요청 값 'groupId'의 형식이 올바르지 않습니다.",
+      "data" : null
     }
   },
   "POST /api/v1/option-groups/{groupId}/values | 기본" : {
     "request" : "POST /api/v1/option-groups/999999999/values",
-    "status" : 500,
+    "status" : 400,
     "body" : {
-      "message" : "서버 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.",
-      "code" : "C004",
-      "errors" : [ ]
+      "code" : 400,
+      "errorCode" : "BAD_REQUEST",
+      "message" : "요청 본문 형식이 올바르지 않습니다.",
+      "data" : null
     }
   },
   "POST /api/v1/option-groups/{groupId}/values | 본문 깨짐" : {
     "request" : "POST /api/v1/option-groups/999999999/values body={",
-    "status" : 500,
+    "status" : 400,
     "body" : {
-      "message" : "서버 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.",
-      "code" : "C004",
-      "errors" : [ ]
+      "code" : 400,
+      "errorCode" : "BAD_REQUEST",
+      "message" : "요청 본문 형식이 올바르지 않습니다.",
+      "data" : null
     }
   },
   "POST /api/v1/orders | 기본" : {
     "request" : "POST /api/v1/orders",
-    "status" : 500,
+    "status" : 400,
     "body" : {
-      "message" : "서버 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.",
-      "code" : "C004",
-      "errors" : [ ]
+      "code" : 400,
+      "errorCode" : "BAD_REQUEST",
+      "message" : "요청 본문 형식이 올바르지 않습니다.",
+      "data" : null
     }
   },
   "POST /api/v1/orders | 본문 깨짐" : {
     "request" : "POST /api/v1/orders body={",
-    "status" : 500,
+    "status" : 400,
     "body" : {
-      "message" : "서버 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.",
-      "code" : "C004",
-      "errors" : [ ]
+      "code" : 400,
+      "errorCode" : "BAD_REQUEST",
+      "message" : "요청 본문 형식이 올바르지 않습니다.",
+      "data" : null
     }
   },
   "POST /api/v1/orders/direct | 기본" : {
     "request" : "POST /api/v1/orders/direct",
-    "status" : 500,
+    "status" : 400,
     "body" : {
-      "message" : "서버 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.",
-      "code" : "C004",
-      "errors" : [ ]
+      "code" : 400,
+      "errorCode" : "BAD_REQUEST",
+      "message" : "요청 본문 형식이 올바르지 않습니다.",
+      "data" : null
     }
   },
   "POST /api/v1/orders/direct | 본문 깨짐" : {
     "request" : "POST /api/v1/orders/direct body={",
-    "status" : 500,
+    "status" : 400,
     "body" : {
-      "message" : "서버 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.",
-      "code" : "C004",
-      "errors" : [ ]
+      "code" : 400,
+      "errorCode" : "BAD_REQUEST",
+      "message" : "요청 본문 형식이 올바르지 않습니다.",
+      "data" : null
     }
   },
   "POST /api/v1/orders/{orderId}/payment | 경로 값 형식 오류" : {
     "request" : "POST /api/v1/orders/abc/payment",
     "status" : 400,
     "body" : {
-      "message" : "요청 값의 형식이 올바르지 않습니다.",
-      "code" : "C005",
-      "errors" : [ {
-        "field" : "orderId",
-        "value" : "abc",
-        "reason" : "typeMismatch"
-      } ]
+      "code" : 400,
+      "errorCode" : "BAD_REQUEST",
+      "message" : "요청 값 'orderId'의 형식이 올바르지 않습니다.",
+      "data" : null
     }
   },
   "POST /api/v1/orders/{orderId}/payment | 기본" : {
     "request" : "POST /api/v1/orders/999999999/payment",
     "status" : 400,
     "body" : {
+      "code" : 400,
+      "errorCode" : "INVALID_REQUEST",
       "message" : "입력값이 올바르지 않습니다.",
-      "code" : "C001",
-      "errors" : [ ]
+      "data" : null
     }
   },
   "POST /api/v1/payments/confirm | 기본" : {
@@ -1941,20 +1908,22 @@
   },
   "POST /api/v1/products | 기본" : {
     "request" : "POST /api/v1/products",
-    "status" : 500,
+    "status" : 400,
     "body" : {
-      "message" : "서버 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.",
-      "code" : "C004",
-      "errors" : [ ]
+      "code" : 400,
+      "errorCode" : "BAD_REQUEST",
+      "message" : "요청 본문 형식이 올바르지 않습니다.",
+      "data" : null
     }
   },
   "POST /api/v1/products | 본문 깨짐" : {
     "request" : "POST /api/v1/products body={",
-    "status" : 500,
+    "status" : 400,
     "body" : {
-      "message" : "서버 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.",
-      "code" : "C004",
-      "errors" : [ ]
+      "code" : 400,
+      "errorCode" : "BAD_REQUEST",
+      "message" : "요청 본문 형식이 올바르지 않습니다.",
+      "data" : null
     }
   },
   "POST /api/v1/reports | 기본" : {
@@ -2009,20 +1978,22 @@
   },
   "POST /api/v1/wishlists | 기본" : {
     "request" : "POST /api/v1/wishlists",
-    "status" : 500,
+    "status" : 400,
     "body" : {
-      "message" : "서버 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.",
-      "code" : "C004",
-      "errors" : [ ]
+      "code" : 400,
+      "errorCode" : "BAD_REQUEST",
+      "message" : "요청 본문 형식이 올바르지 않습니다.",
+      "data" : null
     }
   },
   "POST /api/v1/wishlists | 본문 깨짐" : {
     "request" : "POST /api/v1/wishlists body={",
-    "status" : 500,
+    "status" : 400,
     "body" : {
-      "message" : "서버 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.",
-      "code" : "C004",
-      "errors" : [ ]
+      "code" : 400,
+      "errorCode" : "BAD_REQUEST",
+      "message" : "요청 본문 형식이 올바르지 않습니다.",
+      "data" : null
     }
   },
   "PUT /api/v1/admin/posts/{postId} | 경로 값 형식 오류" : {
@@ -2189,31 +2160,30 @@
     "request" : "PUT /api/v1/categories/abc",
     "status" : 400,
     "body" : {
-      "message" : "요청 값의 형식이 올바르지 않습니다.",
-      "code" : "C005",
-      "errors" : [ {
-        "field" : "categoryId",
-        "value" : "abc",
-        "reason" : "typeMismatch"
-      } ]
+      "code" : 400,
+      "errorCode" : "BAD_REQUEST",
+      "message" : "요청 값 'categoryId'의 형식이 올바르지 않습니다.",
+      "data" : null
     }
   },
   "PUT /api/v1/categories/{categoryId} | 기본" : {
     "request" : "PUT /api/v1/categories/999999999",
-    "status" : 500,
+    "status" : 400,
     "body" : {
-      "message" : "서버 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.",
-      "code" : "C004",
-      "errors" : [ ]
+      "code" : 400,
+      "errorCode" : "BAD_REQUEST",
+      "message" : "요청 본문 형식이 올바르지 않습니다.",
+      "data" : null
     }
   },
   "PUT /api/v1/categories/{categoryId} | 본문 깨짐" : {
     "request" : "PUT /api/v1/categories/999999999 body={",
-    "status" : 500,
+    "status" : 400,
     "body" : {
-      "message" : "서버 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.",
-      "code" : "C004",
-      "errors" : [ ]
+      "code" : 400,
+      "errorCode" : "BAD_REQUEST",
+      "message" : "요청 본문 형식이 올바르지 않습니다.",
+      "data" : null
     }
   },
   "PUT /api/v1/chats/{room:[0-9a-fA-F-]{36}}/read | 경로 값 형식 오류" : {
@@ -2349,62 +2319,60 @@
     "request" : "PUT /api/v1/option-groups/values/abc",
     "status" : 400,
     "body" : {
-      "message" : "요청 값의 형식이 올바르지 않습니다.",
-      "code" : "C005",
-      "errors" : [ {
-        "field" : "valueId",
-        "value" : "abc",
-        "reason" : "typeMismatch"
-      } ]
+      "code" : 400,
+      "errorCode" : "BAD_REQUEST",
+      "message" : "요청 값 'valueId'의 형식이 올바르지 않습니다.",
+      "data" : null
     }
   },
   "PUT /api/v1/option-groups/values/{valueId} | 기본" : {
     "request" : "PUT /api/v1/option-groups/values/999999999",
-    "status" : 500,
+    "status" : 400,
     "body" : {
-      "message" : "서버 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.",
-      "code" : "C004",
-      "errors" : [ ]
+      "code" : 400,
+      "errorCode" : "BAD_REQUEST",
+      "message" : "요청 본문 형식이 올바르지 않습니다.",
+      "data" : null
     }
   },
   "PUT /api/v1/option-groups/values/{valueId} | 본문 깨짐" : {
     "request" : "PUT /api/v1/option-groups/values/999999999 body={",
-    "status" : 500,
+    "status" : 400,
     "body" : {
-      "message" : "서버 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.",
-      "code" : "C004",
-      "errors" : [ ]
+      "code" : 400,
+      "errorCode" : "BAD_REQUEST",
+      "message" : "요청 본문 형식이 올바르지 않습니다.",
+      "data" : null
     }
   },
   "PUT /api/v1/option-groups/{groupId} | 경로 값 형식 오류" : {
     "request" : "PUT /api/v1/option-groups/abc",
     "status" : 400,
     "body" : {
-      "message" : "요청 값의 형식이 올바르지 않습니다.",
-      "code" : "C005",
-      "errors" : [ {
-        "field" : "groupId",
-        "value" : "abc",
-        "reason" : "typeMismatch"
-      } ]
+      "code" : 400,
+      "errorCode" : "BAD_REQUEST",
+      "message" : "요청 값 'groupId'의 형식이 올바르지 않습니다.",
+      "data" : null
     }
   },
   "PUT /api/v1/option-groups/{groupId} | 기본" : {
     "request" : "PUT /api/v1/option-groups/999999999",
-    "status" : 500,
+    "status" : 400,
     "body" : {
-      "message" : "서버 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.",
-      "code" : "C004",
-      "errors" : [ ]
+      "code" : 400,
+      "errorCode" : "BAD_REQUEST",
+      "message" : "요청 본문 형식이 올바르지 않습니다.",
+      "data" : null
     }
   },
   "PUT /api/v1/option-groups/{groupId} | 본문 깨짐" : {
     "request" : "PUT /api/v1/option-groups/999999999 body={",
-    "status" : 500,
+    "status" : 400,
     "body" : {
-      "message" : "서버 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.",
-      "code" : "C004",
-      "errors" : [ ]
+      "code" : 400,
+      "errorCode" : "BAD_REQUEST",
+      "message" : "요청 본문 형식이 올바르지 않습니다.",
+      "data" : null
     }
   },
   "PUT /api/v1/posts/{postId} | 경로 값 형식 오류" : {

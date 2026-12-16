@@ -2,7 +2,6 @@ package com.pawbridge.backend.boot.configuration
 
 import com.pawbridge.backend.store.api.StorePaymentEvents
 import com.pawbridge.backend.store.internal.payment.web.MockOrderPaymentController
-import com.pawbridge.backend.store.internal.payment.web.MockOrderPaymentExceptionHandler
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
@@ -17,10 +16,5 @@ class StoreMockPaymentConfiguration {
     @Bean
     fun mockOrderPaymentController(payments: StorePaymentEvents): MockOrderPaymentController {
         return MockOrderPaymentController(payments)
-    }
-
-    @Bean
-    fun mockOrderPaymentExceptionHandler(): MockOrderPaymentExceptionHandler {
-        return MockOrderPaymentExceptionHandler()
     }
 }

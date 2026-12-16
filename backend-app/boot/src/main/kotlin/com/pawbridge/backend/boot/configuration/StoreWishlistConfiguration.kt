@@ -3,7 +3,6 @@ package com.pawbridge.backend.boot.configuration
 import com.pawbridge.backend.store.internal.wishlist.application.WishlistCommands
 import com.pawbridge.backend.store.internal.wishlist.infrastructure.JdbcWishlistCommands
 import com.pawbridge.backend.store.internal.wishlist.web.WishlistCommandController
-import com.pawbridge.backend.store.internal.wishlist.web.WishlistCommandExceptionHandler
 import com.zaxxer.hikari.HikariDataSource
 import java.time.Clock
 import org.springframework.beans.factory.annotation.Qualifier
@@ -61,10 +60,5 @@ class StoreWishlistConfiguration {
     @Bean
     fun wishlistCommandController(commands: WishlistCommands): WishlistCommandController {
         return WishlistCommandController(commands)
-    }
-
-    @Bean
-    fun wishlistCommandExceptionHandler(): WishlistCommandExceptionHandler {
-        return WishlistCommandExceptionHandler()
     }
 }

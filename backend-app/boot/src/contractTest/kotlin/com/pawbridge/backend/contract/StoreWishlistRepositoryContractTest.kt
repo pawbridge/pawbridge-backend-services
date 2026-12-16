@@ -1,5 +1,6 @@
 package com.pawbridge.backend.contract
 
+import com.pawbridge.backend.store.internal.application.StoreInvalidRequestException
 import com.pawbridge.backend.store.internal.wishlist.infrastructure.JdbcWishlistCommands
 import java.time.Clock
 import java.time.Instant
@@ -52,8 +53,8 @@ class StoreWishlistRepositoryContractTest : StoreRepositoryContractBase() {
         // when
         // then
         assertThatThrownBy { wishlists.add(ME, 100) }.isInstanceOf(IllegalStateException::class.java).hasMessage("이미 찜한 상품입니다.")
-        assertThatThrownBy { wishlists.add(ME, 999) }.isInstanceOf(IllegalArgumentException::class.java)
-        assertThatThrownBy { wishlists.add(ME, null) }.isInstanceOf(IllegalArgumentException::class.java)
+        assertThatThrownBy { wishlists.add(ME, 999) }.isInstanceOf(StoreInvalidRequestException::class.java)
+        assertThatThrownBy { wishlists.add(ME, null) }.isInstanceOf(StoreInvalidRequestException::class.java)
         assertThat(rows(ME)).isOne()
         wishlists.add(OTHER, 100)
         assertThat(rows(OTHER)).isOne()
@@ -73,7 +74,7 @@ class StoreWishlistRepositoryContractTest : StoreRepositoryContractBase() {
         // then
         assertThat(rows(ME)).isZero()
         assertThat(rows(OTHER)).isEqualTo(3)
-        assertThatThrownBy { wishlists.removeByMemberAndSku(ME, 100) }.isInstanceOf(IllegalArgumentException::class.java)
+        assertThatThrownBy { wishlists.removeByMemberAndSku(ME, 100) }.isInstanceOf(StoreInvalidRequestException::class.java)
         assertThatThrownBy { wishlists.removeByMemberAndSku(OTHER, 110) }.isInstanceOf(IllegalStateException::class.java)
         assertThat(rows(OTHER)).`as`("Duplicate rows are never silently deleted").isEqualTo(3)
     }
