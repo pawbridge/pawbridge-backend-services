@@ -49,6 +49,7 @@ class HealthNotesTest(unittest.TestCase):
     def test_text_starts_at_the_beginning_of_the_word(self):
         self.assert_notes({
             "좌측 뒷다리 절단, 순함": [("뒷다리 절단", ["amputation"])],
+            "중성화완료한순한피부병": [("피부병", ["skin-disease"])],
             "사상충음성파보양성": [("파보양성", ["parvovirus-positive"]), ("사상충음성", ["heartworm-negative"])],
         })
 
@@ -105,6 +106,15 @@ class HealthNotesTest(unittest.TestCase):
                 ("종합백신 1차 접종", ["vaccination-notation-dog"]),
             ],
         })
+
+    def test_note_has_only_sentences_for_the_species(self):
+        entry = make_entry("skin-disease", ["피부병"], "any", species=("dog", "cat"))
+        for species in ("dog", "cat"):
+            entry.summary.append(entry.summary[0].model_copy(update={"text": f"{species} 문장", "species": [species]}))
+
+        [expression] = health_notes(RuleHealthRetriever([entry]), "피부병", "CAT")
+
+        self.assertEqual(expression["notes"][0]["summary"], ["일반 정보입니다.", "cat 문장"])
 
     def test_nothing_to_explain(self):
         self.assert_notes({None: [], "": [], "순하고 사람을 좋아함": [], "피부병 없음": [], "사상충 검사": []})
