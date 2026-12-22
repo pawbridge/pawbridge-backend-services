@@ -610,7 +610,7 @@ Store의 non-2xx 응답은 본문 변환 전에 세 조회에서 모두 거부�
 
 ### Animal 목록·상세·추천 조회 편입
 
-Animal 업무 모듈은 목록/필터 검색·상세와 비슷한 동물 추천을 소유합니다. `pawbridge.animal-discovery.enabled`와 `pawbridge.animal-recommendations.enabled`는 각각 기본 false입니다. 명시 활성화된 기능의 정확한 GET 목록·숫자 ID 상세·숫자 ID 추천만 공개하고, 임의 nested·쓰기·기존 Gateway alias는 등록하지 않습니다. 실제 라우팅/프로젝터/worker 소유권 인계는 포함하지 않습니다.
+Animal 업무 모듈은 목록/필터 검색·상세와 비슷한 동물 추천, 공고 건강 표현 풀이를 소유합니다. `pawbridge.animal-discovery.enabled`와 `pawbridge.animal-recommendations.enabled`는 각각 기본 false입니다. 공고에 적힌 건강 표현과 풀이(`GET /api/v1/animals/{id}/health-notes`)는 자기 설정 없이 `pawbridge.animal-discovery.enabled`와 `pawbridge.animal-chatbot.enabled`가 모두 켜져 있을 때 열리고, Python 서비스가 실패하면 503을 돌려줍니다. 명시 활성화된 기능의 정확한 GET 목록·숫자 ID 상세·숫자 ID 추천·숫자 ID 건강 표현 풀이만 공개하고, 임의 nested·쓰기·기존 Gateway alias는 등록하지 않습니다. 실제 라우팅/프로젝터/worker 소유권 인계는 포함하지 않습니다.
 
 기존 PG/Nori 검색의 필터·정렬·준비 상태 오류와 Page/DTO를 재사용합니다. 검색은 TX 진입 뒤 검증하고 count/content를 같은 읽기 REPEATABLE_READ/query5·TX5에서 처리합니다. 추천은 원본 조회가 끝난 뒤 Python을 TX 밖에서 호출하고, 다시 짧은 읽기 TX에서 후보를 검증합니다. 원격 순서/최대6 ID/자신·중복·없는 데이터·다른 종·상태 필터와 실패503을 유지합니다.
 
