@@ -9,32 +9,26 @@ import unicodedata
 from dataclasses import dataclass, field
 
 from app.chatbot.health.answer import build_evidence, health_cards, sources_for
+from app.chatbot.health.context import NEGATIVE_WORDS, POSITIVE_RESULT, POSITIVE_WORDS, VACCINE_WORDS, closing_parenthesis
 from app.chatbot.health.retriever import (
-    ABSENT_WORDS,
     CONTEXT_ORDER,
-    CONTEXT_WINDOW,
-    NEGATIVE_WORDS,
-    POSITIVE_WORDS,
-    SEPARATORS,
-    VACCINE_WORDS,
     HealthMatch,
     NoticeAliasMatch,
     RuleHealthRetriever,
-    inside_vaccine_list,
     normalize_text,
 )
 
-RESULT_WORDS = {"negative": NEGATIVE_WORDS, "positive": POSITIVE_WORDS, "vaccination": VACCINE_WORDS}
 # 낱말 앞에 붙은 글자('뒷다리 절단'의 '뒷')를 함께 보여 줄 최대 길이. 더 길면 띄어쓰기 없이 이어 쓴 다른 말로 본다.
 MAX_WORD_PREFIX = 4
 WORD_PREFIX = re.compile(r"[0-9a-z가-힣]*$")
-OTHER_RESULT = re.compile("|".join(words.pattern for words in (*RESULT_WORDS.values(), ABSENT_WORDS)))
+OTHER_RESULT = re.compile("|".join(words.pattern for words in (NEGATIVE_WORDS, POSITIVE_WORDS, VACCINE_WORDS)) + "|없[음슴다고]")
+CONFIRMED = re.compile(POSITIVE_RESULT.pattern + "|확진")
 # '기력이 없', '예후가 좋지'처럼 말 중간에서 끝나는 사전 낱말과, 그 뒤에 이어 보여 줄 나머지 말
 UNFINISHED = re.compile(r" .*[없못절옇러좋지라봐]$")
 REST_OF_WORD = re.compile(r"[가-힣]{0,4}")
 REST_OF_PHRASE = re.compile(r"[가-힣]{0,4}(?: ?(?:않|못|함)[가-힣]{0,3})?")
 # 풀이가 같은 이웃 표현을 한 표현으로 묶는 간격('파보(-) 코로나(-)')
-NEIGHBOUR_GAP = re.compile(r"^[\s,&+/·]{1,3}$")
+NEIGHBOUR_GAP = re.compile(r"^[\s,&+/·]{0,3}$")
 
 
 @dataclass
@@ -50,18 +44,16 @@ def health_notes(retriever: RuleHealthRetriever, notice_text: str | None, specie
     """공고에 적힌 표현마다 글자(text)와 풀이(notes)를 돌려준다.
 
     순서는 병이나 증상, 음성, 접종이고 같은 등급은 글 순서다. 챗봇 검색과 달리 개수를 자르지 않는다.
-    앞 표현에서 이미 보여 준 풀이만 남은 표현은 뺀다.
+    같은 풀이는 한 번만 보여 준다. 여러 표현에 걸리면 확진된 표현에, 없으면 먼저 나온 표현에 붙인다.
     """
     text = normalize_text(notice_text)
     expressions = _join_same_notes(text, _expressions(text, retriever.notice_alias_matches(notice_text, species)))
 
     shown: set[str] = set()
-    kept = []
-    for expression in expressions:
-        if set(expression.entry_ids) <= shown:
-            continue
+    for expression in sorted(expressions, key=lambda item: not CONFIRMED.search(text, item.start, item.end)):
+        expression.entry_ids = [name for name in expression.entry_ids if name not in shown]
         shown.update(expression.entry_ids)
-        kept.append(expression)
+    kept = [expression for expression in expressions if expression.entry_ids]
     kept.sort(key=lambda item: min(CONTEXT_ORDER[retriever.entry(name).match.context] for name in item.entry_ids))
 
     written = _WrittenText(notice_text or "")
@@ -83,16 +75,16 @@ def _note(retriever: RuleHealthRetriever, entry_id: str, species: str | None) ->
 
 def _expressions(text: str, hits: list[NoticeAliasMatch]) -> list[_Expression]:
     """낱말마다 보여 줄 자리를 정하고, 자리가 겹치는 것은 한 표현으로 합친다."""
-    spans: list[tuple[int, int]] = [(0, 0)] * len(hits)
-    # 뒤에서부터 정한다. '사상충, 파보 음성'의 사상충은 파보의 자리(음성까지)를 이어받는다.
-    for index in range(len(hits) - 1, -1, -1):
-        following = spans[index + 1] if index + 1 < len(hits) else None
+    found = []
+    for index, hit in enumerate(hits):
+        if not hit.entry_ids:
+            continue
         floor = hits[index - 1].end if index > 0 else 0
         limit = hits[index + 1].start if index + 1 < len(hits) else len(text)
-        spans[index] = _span(text, hits[index], floor, limit, following)
-
-    found = [_Expression(*span, list(hit.entry_ids)) for span, hit in zip(spans, hits) if hit.entry_ids]
-    found += _parentheses(text, hits, [item.end for item in found])
+        start = _word_start(text, hit.phrase_start, floor if hit.phrase_start == hit.start else 0)
+        end = max(hit.phrase_end, _alias_end(text, hit, limit))
+        found.append(_Expression(*_whole_parentheses(text, start, end), list(hit.entry_ids)))
+    found += _explaining_parentheses(text, hits, [item.end for item in found])
 
     merged: list[_Expression] = []
     for item in sorted(found, key=lambda item: (item.start, item.end)):
@@ -103,31 +95,7 @@ def _expressions(text: str, hits: list[NoticeAliasMatch]) -> list[_Expression]:
     return merged
 
 
-def _span(
-    text: str, hit: NoticeAliasMatch, floor: int, limit: int, following: tuple[int, int] | None
-) -> tuple[int, int]:
-    """낱말이 시작하는 곳부터, 그 낱말의 문맥을 정한 말(양성, (-), 접종)이 끝나는 곳까지."""
-    start = _word_start(text, hit.start, floor)
-    end = _phrase_end(text, hit, limit)
-    words = RESULT_WORDS.get(hit.context or "")
-    if words is None or inside_vaccine_list(text, hit.start):
-        return start, end
-
-    window_end = hit.end + CONTEXT_WINDOW
-    if hit.context != "vaccination":
-        window_end = min(window_end, limit)
-    window = SEPARATORS.split(text[hit.end:window_end])[0]
-    result = words.search(window)
-    if result:
-        return start, hit.end + result.end()
-    if hit.context != "vaccination":
-        # 자기 결과가 없으면 나열된 다음 낱말의 결과를 함께 쓴 것이다.
-        return start, following[1] if following else hit.end
-    before = VACCINE_WORDS.search(text, max(0, hit.start - 4), hit.start)
-    return (_word_start(text, before.start(), 0) if before else start), hit.end
-
-
-def _phrase_end(text: str, hit: NoticeAliasMatch, limit: int) -> int:
+def _alias_end(text: str, hit: NoticeAliasMatch, limit: int) -> int:
     if not UNFINISHED.search(hit.alias):
         return hit.end
     rest = REST_OF_PHRASE if hit.alias.endswith(("지", "봐")) else REST_OF_WORD
@@ -135,31 +103,39 @@ def _phrase_end(text: str, hit: NoticeAliasMatch, limit: int) -> int:
     return found.end() if found else hit.end
 
 
-def _parentheses(text: str, hits: list[NoticeAliasMatch], expression_ends: list[int]) -> list[_Expression]:
-    """괄호 안을 앞말과 한 표현으로 묶을 자리.
+def _whole_parentheses(text: str, start: int, end: int) -> tuple[int, int]:
+    """'사상충(음성', '파보,홍역) 음성'처럼 괄호 한쪽만 들어간 자리를 짝까지 넓힌다."""
+    unmatched_open, unmatched_close = [], False
+    for index in range(start, end):
+        if text[index] == "(":
+            unmatched_open.append(index)
+        elif text[index] == ")":
+            if unmatched_open:
+                unmatched_open.pop()
+            else:
+                unmatched_close = True
+    if unmatched_open:
+        close_index = closing_parenthesis(text, unmatched_open[0])
+        end = close_index + 1 if close_index < len(text) else end
+    if unmatched_close:
+        open_index = text.rfind("(", 0, start)
+        start = _word_start(text, open_index, 0) if open_index >= 0 else start
+    return start, end
 
-    '접종(종합백신/광견병)'에서 '광견병'만 떼면 병에 걸린 것처럼 읽히고, '허피스 증상(눈곱,콧물)'의 괄호는
-    앞 표현을 풀어 쓴 것이다. '순함(피부병 있음)'처럼 앞말이 건강 표현이 아니면 묶지 않는다.
+
+def _explaining_parentheses(text: str, hits: list[NoticeAliasMatch], expression_ends: list[int]) -> list[_Expression]:
+    """앞 표현을 풀어 쓴 괄호('허피스 증상(눈곱,콧물)')를 앞 표현과 한 표현으로 묶을 자리.
+
+    '순함(피부병 있음)'처럼 앞말이 건강 표현이 아니면 묶지 않는다.
     """
     groups = []
-    for opening in re.finditer(r"\(", text):
-        open_index = opening.start()
-        close_index = text.find(")", open_index)
-        inside = [
-            hit for hit in hits
-            if hit.entry_ids and hit.start > open_index and (close_index < 0 or hit.start < close_index)
-        ]
-        # 닫는 괄호가 없으면 괄호 안에서 찾은 마지막 낱말까지만 본다.
-        in_vaccine_list = [hit for hit in inside if inside_vaccine_list(text, hit.start)]
-        if in_vaccine_list:
-            vaccine = VACCINE_WORDS.search(text, max(0, open_index - 6), open_index)
-            start = _word_start(text, vaccine.start(), 0) if vaccine else open_index
-        elif inside and open_index in expression_ends:
-            start = open_index - 1
-        else:
+    for open_index in set(expression_ends):
+        if text[open_index:open_index + 1] != "(":
             continue
-        end = close_index + 1 if close_index >= 0 else inside[-1].end
-        groups.append(_Expression(start, end))
+        close_index = closing_parenthesis(text, open_index)
+        inside = [hit for hit in hits if hit.entry_ids and open_index < hit.start < close_index]
+        if inside:
+            groups.append(_Expression(open_index - 1, close_index + 1 if close_index < len(text) else inside[-1].end))
     return groups
 
 

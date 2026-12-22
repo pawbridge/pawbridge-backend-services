@@ -97,8 +97,8 @@ class ChatbotMessageResponse(BaseModel):
 
 
 class HealthNotesRequest(BaseModel):
-    # 공고의 특이사항 원문
-    notice: str | None = None
+    # 공고의 특이사항 원문. 공고 칸은 1,000자이고, 넉넉히 두 배까지만 받는다.
+    notice: str | None = Field(default=None, max_length=2000)
     species: str | None = None
 
 

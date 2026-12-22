@@ -1,7 +1,8 @@
 import unittest
 
+from app.chatbot.health.context import read_context
 from app.chatbot.health.knowledge import HealthEntry
-from app.chatbot.health.retriever import RuleHealthRetriever, detect_context
+from app.chatbot.health.retriever import RuleHealthRetriever
 
 SOURCE = {
     "src": {
@@ -52,21 +53,21 @@ def ids(matches):
 class DetectContextTest(unittest.TestCase):
     def test_negative_after_term(self):
         text = "심장사상충&파보 음성, 종합&광견"
-        self.assertEqual(detect_context(text, 0, 5), "negative")
-        self.assertEqual(detect_context(text, 6, 8), "negative")
+        self.assertEqual(read_context(text, 0, 5).context, "negative")
+        self.assertEqual(read_context(text, 6, 8).context, "negative")
 
     def test_positive_with_hyphen(self):
         text = "사상충-양성, 접종(종합백신/코로나장염/광견병)"
-        self.assertEqual(detect_context(text, 0, 3), "positive")
+        self.assertEqual(read_context(text, 0, 3).context, "positive")
 
     def test_inside_vaccine_parentheses(self):
         text = "사상충-양성, 접종(종합백신/코로나장염/광견병)"
         start = text.index("코로나장염")
-        self.assertEqual(detect_context(text, start, start + 5), "vaccination")
+        self.assertEqual(read_context(text, start, start + 5).context, "vaccination")
 
     def test_separator_stops_context(self):
         text = "파보, 심장사상충 양성"
-        self.assertIsNone(detect_context(text, 0, 2))
+        self.assertIsNone(read_context(text, 0, 2).context)
 
 
 class RuleHealthRetrieverTest(unittest.TestCase):
@@ -191,6 +192,17 @@ class RuleHealthRetrieverTest(unittest.TestCase):
         for notice, expected in cases.items():
             with self.subTest(notice=notice):
                 self.assertEqual(ids(self.retriever.search(notice, None, "dog")), expected)
+
+    def test_question_about_a_listed_vaccine_is_not_this_animals_disease(self):
+        retriever = RuleHealthRetriever(ENTRIES + [make_entry("panleukopenia", ["범백"], "any", species=("cat",))])
+        notice, question = "종합백신, 범백 접종", "범백 걸렸나요?"
+        self.assertNotIn("panleukopenia", ids(retriever.search(notice, question, "cat")))
+        self.assertIn("panleukopenia", retriever.blocked_entry_ids(notice, question, "cat"))
+
+    def test_question_words_do_not_deny_the_condition(self):
+        for question in ("피부병 없나요?", "피부병 없는지 궁금해요", "피부병 검사했나요?"):
+            with self.subTest(question=question):
+                self.assertEqual(ids(self.retriever.search(None, question, "dog")), ["skin-disease"])
 
     def test_absent_after_positive_word(self):
         self.assertEqual(ids(self.retriever.search("파보 의심 없음, 피부병 증상 없음", None, "DOG")), [])

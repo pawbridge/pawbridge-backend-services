@@ -9,37 +9,14 @@ import unicodedata
 from dataclasses import dataclass
 from typing import Protocol
 
+from app.chatbot.health.context import Hit, Reading, read_context, read_together
 from app.chatbot.health.knowledge import HealthEntry
 
 MAX_RESULTS = 3
 
-# 용어 뒤에서 문맥을 읽는 범위. 쉼표, 마침표 같은 구분자가 나오면 거기서 멈춘다.
-CONTEXT_WINDOW = 14
-SEPARATORS = re.compile(r"[,./;\n·]")
-
-NEGATIVE_WORDS = re.compile(r"음성|\(-\)|negative")
-POSITIVE_WORDS = re.compile(r"양성|\(\+\)|감염|확진|의심|증상|소견|positive")
-# 예방약, 바르는 예방 처치도 접종처럼 "병이 있다"는 뜻이 아니다.
-VACCINE_WORDS = re.compile(r"접종|백신|예방주사|예방약|도포")
-# '외상없음'처럼 그 상태가 없다는 표현
-ABSENT_WORDS = re.compile(r"없음|없슴|없다|없고|아님|이상 ?없")
-ABSENT_WINDOW = 4
-
-# 나열된 용어가 결과 하나를 함께 쓰는 경우('파보, 코로나 음성')에 문맥을 이어받는 최대 간격
-LIST_GAP = re.compile(r"^[\s,&+/]{1,3}$")
 # 공고 결과 순서: 병이 있는 것(양성, 상태) → 음성 → 접종 표기. 같은 등급은 글 순서.
 CONTEXT_ORDER = {"positive": 0, "any": 0, "negative": 1, "vaccination": 2}
 HANGUL = re.compile(r"[가-힣]")
-
-
-@dataclass
-class _Hit:
-    """글 안에서 찾은 별칭 한 자리."""
-
-    start: int
-    end: int
-    alias: str
-    context: str | None
 
 
 @dataclass(frozen=True)
@@ -50,6 +27,9 @@ class NoticeAliasMatch:
     end: int
     alias: str
     context: str | None
+    # 문맥을 정한 말('양성', '(-)', '접종')까지 포함한 자리
+    phrase_start: int
+    phrase_end: int
     # 이 동물의 종에 붙는 해설 id
     entry_ids: tuple[str, ...]
     # 종을 가리지 않으면 붙는 해설 id. entry_ids가 비었는데 여기에 있으면 그 종의 해설만 없는 자리다.
@@ -70,11 +50,15 @@ class HealthRetriever(Protocol):
         ...
 
 
+# 모양만 다른 빼기, 더하기 기호. NFKC는 바꾸지 않는다.
+SIGNS = str.maketrans({"−": "-", "–": "-", "—": "-", "‒": "-", "⊖": "-", "⊕": "+"})
+
+
 def normalize_text(text: str | None) -> str:
     """전각 문자를 바꾸고 소문자로 맞춘다. 띄어쓰기는 문맥 판단에 쓰므로 남긴다."""
     if not text:
         return ""
-    return unicodedata.normalize("NFKC", text).lower()
+    return unicodedata.normalize("NFKC", text).lower().translate(SIGNS)
 
 
 OTHER_SPECIES = "other"
@@ -95,45 +79,62 @@ def normalize_species(species: str | None) -> str | None:
     return None
 
 
-def detect_context(text: str, start: int, end: int, limit: int | None = None) -> str | None:
-    """용어가 나온 자리의 문맥을 읽는다: vaccination, absent, negative, positive, 모르면 None.
+def _stands_alone(text: str, start: int, end: int) -> bool:
+    """한 글자 별칭('옴')이 '나옴'처럼 다른 낱말의 일부가 아닌지 본다."""
+    before = text[start - 1] if start > 0 else ""
+    after = text[end] if end < len(text) else ""
+    return not HANGUL.match(before) and not HANGUL.match(after)
 
-    limit은 다음 용어가 시작하는 자리다. '심장사상충 양성 파보 음성'처럼 띄어쓰기로만 나열되면
-    뒤 용어의 결과('음성')를 앞 용어의 것으로 읽지 않도록 거기서 창을 끊는다.
-    """
-    # '종합백신'처럼 용어 자체가 백신 이름이거나 접종 괄호 안이면 접종 표기다.
-    if VACCINE_WORDS.search(text[start:end]) or inside_vaccine_list(text, start):
-        return "vaccination"
 
-    # 접종 낱말은 다음 용어까지 포함해 읽는다('광견병 종합백신 접종'의 '광견병'은 접종 표기다).
-    full_window = text[end:end + CONTEXT_WINDOW]
-    separator = SEPARATORS.search(full_window)
-    if separator:
-        full_window = full_window[:separator.start()]
-    vaccine = VACCINE_WORDS.search(full_window)
+class RuleHealthRetriever:
+    """별칭 사전과 문맥 규칙으로 해설을 찾는다."""
 
-    # 결과 낱말(양성, 음성)은 다음 용어 앞까지만 읽는다.
-    cut = min(len(full_window), limit - end) if limit is not None else len(full_window)
-    after = full_window[:max(cut, 0)]
-    negative = NEGATIVE_WORDS.search(after)
-    positive = POSITIVE_WORDS.search(after)
-    # '외상없음', '피부병 없음'처럼 바로 뒤에 붙을 때만 부정으로 본다.
-    # '허피스로 기력이 없고'의 '없고'는 다른 말(기력)에 대한 것이다.
-    absent = ABSENT_WORDS.search(after[:ABSENT_WINDOW])
-    # '파보 의심 없음', '피부병 증상 없음'처럼 상태 낱말 바로 뒤의 '없음'은 그 상태가 없다는 뜻이다.
-    if positive and ABSENT_WORDS.match(after[positive.end():].lstrip()):
-        return "absent"
+    def __init__(self, entries: list[HealthEntry]):
+        self._entries = {entry.id: entry for entry in entries}
+        self._alias_map: dict[str, list[HealthEntry]] = {}
+        for entry in entries:
+            for alias in entry.match.aliases:
+                self._alias_map.setdefault(normalize_text(alias), []).append(entry)
+        # 긴 별칭을 먼저 찾아 '심장사상충' 안의 '사상충'을 두 번 세지 않는다.
+        self._aliases_longest_first = sorted(self._alias_map, key=len, reverse=True)
+        # 별칭이 다른 낱말(지명 등)의 일부로 나오는 표현. 어느 해설에 적혀 있든
+        # 이 표현이 차지한 자리에서는 아무 해설도 찾지 않는다.
+        self._excludes = sorted(
+            {normalize_text(phrase) for entry in entries for phrase in entry.match.exclude},
+            key=len,
+            reverse=True,
+        )
 
-    # 같은 창에 여러 낱말이 있으면 용어에 가장 가까운 것을 따른다.
-    candidates = ((vaccine, "vaccination"), (negative, "negative"), (positive, "positive"), (absent, "absent"))
-    found = [(match.start(), name) for match, name in candidates if match]
-    if found:
-        return min(found)[1]
-    # 앞의 접종 낱말('예방접종 광견병')은 용어에 자기 결과가 없고 쉼표 같은 구분자로 끊기지 않았을 때만 따른다.
-    # '종합백신 접종, 사상충 음성'의 '접종'은 사상충에 대한 말이 아니다.
-    before = SEPARATORS.split(text[max(0, start - 4):start])[-1]
-    if VACCINE_WORDS.search(before):
-        return "vaccination"
+    def search(self, notice_text: str | None, question: str | None, species: str | None) -> list[HealthMatch]:
+        ...
+
+
+# 모양만 다른 빼기, 더하기 기호. NFKC는 바꾸지 않는다.
+SIGNS = str.maketrans({"−": "-", "–": "-", "—": "-", "‒": "-", "⊖": "-", "⊕": "+"})
+
+
+def normalize_text(text: str | None) -> str:
+    """전각 문자를 바꾸고 소문자로 맞춘다. 띄어쓰기는 문맥 판단에 쓰므로 남긴다."""
+    if not text:
+        return ""
+    return unicodedata.normalize("NFKC", text).lower().translate(SIGNS)
+
+
+OTHER_SPECIES = "other"
+
+
+def normalize_species(species: str | None) -> str | None:
+    """dog, cat, 그 밖의 동물(other), 모르면 None."""
+    if not species:
+        return None
+    value = species.strip().lower()
+    if value in {"dog", "개", "강아지"}:
+        return "dog"
+    if value in {"cat", "고양이"}:
+        return "cat"
+    if value in {"etc", "기타"}:
+        # 거북이, 토끼 같은 동물에는 개, 고양이 해설을 붙이지 않는다.
+        return OTHER_SPECIES
     return None
 
 
@@ -142,35 +143,6 @@ def _stands_alone(text: str, start: int, end: int) -> bool:
     before = text[start - 1] if start > 0 else ""
     after = text[end] if end < len(text) else ""
     return not HANGUL.match(before) and not HANGUL.match(after)
-
-
-def _inherit_list_context(text: str, hits: list[_Hit], test_aliases: set[str]) -> None:
-    """'파보, 코로나 음성'처럼 나열된 검사 용어는 바로 뒤 검사 용어의 결과를 함께 쓴다.
-
-    '유선종양, 심장사상충 음성'처럼 검사 용어가 아닌 것은 이어받지 않는다.
-    """
-    for index in range(len(hits) - 2, -1, -1):
-        current = hits[index]
-        following = hits[index + 1]
-        if current.context is not None or following.context not in {"negative", "positive"}:
-            continue
-        if current.alias not in test_aliases or following.alias not in test_aliases:
-            continue
-        gap = text[current.end:following.start]
-        if LIST_GAP.match(gap):
-            current.context = following.context
-
-
-def inside_vaccine_list(text: str, position: int) -> bool:
-    """'접종(종합백신/코로나장염/광견병)'처럼 접종 괄호 안에 있는지 본다."""
-    open_index = text.rfind("(", 0, position)
-    if open_index < 0:
-        return False
-    close_index = text.find(")", open_index)
-    if 0 <= close_index < position:
-        return False
-    prefix = text[max(0, open_index - 6):open_index]
-    return VACCINE_WORDS.search(prefix) is not None
 
 
 class RuleHealthRetriever:
@@ -200,8 +172,8 @@ class RuleHealthRetriever:
 
     def search(self, notice_text: str | None, question: str | None, species: str | None) -> list[HealthMatch]:
         wanted_species = normalize_species(species)
-        notice_hits = self._find(normalize_text(notice_text))
-        question_hits = self._find(normalize_text(question))
+        notice_hits = self._find(normalize_text(notice_text), in_notice=True)
+        question_hits = self._find(normalize_text(question), in_notice=False)
 
         results: dict[str, HealthMatch] = {}
         # 사용자가 직접 물은 용어를 먼저 둔다. 문맥은 질문에 없으면 공고에서 가져온다.
@@ -234,8 +206,8 @@ class RuleHealthRetriever:
         """
         wanted_species = normalize_species(species)
         blocked = set()
-        for text in (notice_text, question):
-            for alias, context in self._find(normalize_text(text)):
+        for text, in_notice in ((notice_text, True), (question, False)):
+            for alias, context in self._find(normalize_text(text), in_notice):
                 if context not in {"absent", "negative", "vaccination"}:
                     continue
                 for entry in self._entries_for(alias):
@@ -253,7 +225,7 @@ class RuleHealthRetriever:
         """
         wanted_species = normalize_species(species)
         matches = []
-        for hit in self._locate(normalize_text(notice_text)):
+        for hit in self._locate(normalize_text(notice_text), in_notice=True):
             chosen = self._choose_entries(hit.alias, hit.context, wanted_species, allow_positive_fallback=False)
             chosen_any_species = self._choose_entries(hit.alias, hit.context, None, allow_positive_fallback=False)
             matches.append(
@@ -262,6 +234,8 @@ class RuleHealthRetriever:
                     end=hit.end,
                     alias=hit.alias,
                     context=hit.context,
+                    phrase_start=hit.reading.start,
+                    phrase_end=hit.reading.end,
                     entry_ids=tuple(entry.id for entry in chosen),
                     any_species_entry_ids=tuple(entry.id for entry in chosen_any_species),
                 )
@@ -271,13 +245,13 @@ class RuleHealthRetriever:
     def entry(self, entry_id: str) -> HealthEntry:
         return self._entries[entry_id]
 
-    def _find(self, text: str) -> list[tuple[str, str | None]]:
+    def _find(self, text: str, in_notice: bool) -> list[tuple[str, str | None]]:
         """글 속의 별칭과 그 자리의 문맥을 앞에서부터 순서대로 돌려준다."""
-        return [(hit.alias, hit.context) for hit in self._locate(text)]
+        return [(hit.alias, hit.context) for hit in self._locate(text, in_notice)]
 
-    def _locate(self, text: str) -> list[_Hit]:
+    def _locate(self, text: str, in_notice: bool) -> list[Hit]:
         """글 속의 별칭 자리와 문맥을 앞에서부터 순서대로 돌려준다. 이미 찾은 자리는 다시 쓰지 않는다."""
-        hits: list[_Hit] = []
+        hits: list[Hit] = []
         taken = [False] * len(text)
         for phrase in self._excludes:
             for found in re.finditer(re.escape(phrase), text):
@@ -292,13 +266,14 @@ class RuleHealthRetriever:
                     continue
                 for index in range(start, end):
                     taken[index] = True
-                hits.append(_Hit(start, end, alias, None))
+                entry_ids = frozenset(entry.id for entry in self._entries_for(alias))
+                hits.append(Hit(start, end, alias, Reading(None, start, end), entry_ids))
         hits.sort(key=lambda hit: hit.start)
         # 문맥은 다음 용어가 시작하는 자리까지만 읽는다(별칭을 다 찾은 뒤에 정해야 다음 자리를 안다).
         for index, hit in enumerate(hits):
             limit = hits[index + 1].start if index + 1 < len(hits) else None
-            hit.context = detect_context(text, hit.start, hit.end, limit)
-        _inherit_list_context(text, hits, self._test_aliases)
+            hit.reading = read_context(text, hit.start, hit.end, limit)
+        read_together(text, hits, in_notice)
         return hits
 
     def _same_topic_in_notice(self, alias: str, notice_hits: list[tuple[str, str | None]]) -> tuple[bool, str | None]:

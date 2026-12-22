@@ -4,6 +4,7 @@ from unittest.mock import patch
 
 from fastapi.testclient import TestClient
 
+from app.chatbot.health.knowledge import load_entries
 from app.chatbot.health.notes import health_notes
 from app.chatbot.health.retriever import RuleHealthRetriever
 from app.entrypoints.chatbot_api import app
@@ -82,6 +83,8 @@ class HealthNotesTest(unittest.TestCase):
                 ("사상충(-)", ["heartworm-negative"]),
                 ("파보(-) 코로나(-)", ["infection-test-negative"]),
             ],
+            "파보(-)코로나(-)": [("파보(-)코로나(-)", ["infection-test-negative"])],
+            "파보 및 코로나 음성": [("파보 및 코로나 음성", ["infection-test-negative"])],
         })
 
     def test_note_already_shown_is_not_repeated(self):
@@ -121,6 +124,125 @@ class HealthNotesTest(unittest.TestCase):
         self.assert_notes({"피부병": []}, species="ETC")
 
 
+class RealDictionaryTest(unittest.TestCase):
+    """실제 사전으로 본다. 같은 낱말이 병, 검사, 백신 이름으로 함께 등록돼 있을 때만 드러나는 경우다."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.retriever = RuleHealthRetriever(load_entries())
+
+    def assert_notes(self, cases, species="dog"):
+        for notice, expected in cases.items():
+            with self.subTest(notice=notice):
+                found = health_notes(self.retriever, notice, species)
+                self.assertEqual([(item["text"], [note["id"] for note in item["notes"]]) for item in found], expected)
+
+    def test_listed_vaccines_are_not_diseases(self):
+        dog, rabies = "vaccination-notation-dog", "rabies-vaccination"
+        self.assert_notes({
+            "종합백신, 켄넬코프, 코로나 접종": [("종합백신, 켄넬코프, 코로나 접종", [dog])],
+            "종합백신/켄넬코프/광견병 접종": [("종합백신/켄넬코프/광견병 접종", [dog, rabies])],
+            "종합백신, 광견병 완료": [("종합백신, 광견병 완료", [dog, rabies])],
+            "접종: 종합백신, 광견병, 켄넬코프": [("접종: 종합백신, 광견병, 켄넬코프", [dog, rabies])],
+            "예방접종: 종합, 코로나, 켄넬코프": [("예방접종: 종합, 코로나, 켄넬코프", [dog])],
+            "예방접종 1차 완료 (코로나, 켄넬코프)": [("예방접종 1차 완료 (코로나, 켄넬코프)", [dog])],
+            "예방접종/광견병": [("예방접종/광견병", [dog, rabies])],
+        })
+        cat = "vaccination-notation-cat"
+        self.assert_notes({
+            "종합백신, 범백, 백혈병 접종": [("종합백신, 범백, 백혈병 접종", [cat])],
+            "허피스, 칼리시, 범백 접종": [("허피스, 칼리시, 범백 접종", [cat])],
+        }, species="cat")
+
+    def test_disease_next_to_a_vaccine_record_stays(self):
+        dog, cat = "vaccination-notation-dog", "vaccination-notation-cat"
+        self.assert_notes({
+            "접종 완료 (사상충 양성)": [("사상충 양성", ["heartworm-positive"]), ("접종", [dog])],
+            "예방접종 완료 (피부병 치료중)": [("피부병", ["skin-disease"]), ("예방접종", [dog])],
+            "1차접종 탈모 심함": [("탈모", ["hair-loss"]), ("1차접종", [dog])],
+            "켄넬코프, 종합백신 접종": [("켄넬코프", ["dog-respiratory"]), ("종합백신 접종", [dog])],
+        })
+        self.assert_notes({
+            "종합백신 접종, 허피스 치료중": [("허피스", ["cat-upper-respiratory"]), ("종합백신 접종", [cat])],
+            "접종완료, 허피스": [("허피스", ["cat-upper-respiratory"]), ("접종완료", [cat])],
+        }, species="cat")
+
+    def test_vaccination_not_done_is_not_a_vaccine_record(self):
+        self.assert_notes({
+            text: [] for text in ("접종 안함", "광견병 접종 안함", "종합백신 미접종", "예방접종 미완료", "접종 이력 없음", "접종 예정",
+                              "예방접종 안되어 있음")
+        })
+
+    def test_negative_and_unknown_results_are_not_diseases(self):
+        negative = "infection-test-negative"
+        self.assert_notes({
+            "범백키트 음성": [("범백키트 음성", [negative])],
+            "범백(−)": [("범백(−)", [negative])],
+            "범백( - )": [("범백( - )", [negative])],
+            "범백-, 순함": [("범백-", [negative])],
+            "허피스, 칼리시 음성": [],
+            "FPV/FIV/FeLV 음성": [("FIV/FeLV 음성", [negative])],
+            "범백 검사 예정": [],
+            "범백 검사 결과 정상": [],
+            "범백 X": [],
+        }, species="cat")
+        self.assert_notes({
+            "심장사상충 감염여부 확인필요": [],
+            "임신 여부 확인 안됨": [],
+            # 항체는 접종이나 지나간 감염으로도 생겨 지금 병이 있다는 결과가 아니다.
+            "파보 항체 양성": [],
+            "홍역 항원 음성 항체 양성": [("홍역 항원 음성", [negative])],
+        })
+
+    def test_denied_conditions_are_not_shown(self):
+        self.assert_notes({text: [] for text in (
+            "파보 감염 이력 없음", "파보 감염 안됨", "파보 의심증상 없음", "파보 증상은 없음", "심장사상충 감염되지 않음",
+            "피부병 없는 건강한 아이", "피부병 발견되지 않음", "피부병(무)", "피부병 X", "설사 안함", "호흡기 이상 없음",
+            "슬개골 정상", "구토, 설사 없음", "피부병/외상/탈모 없음", "외상/질병 없음", "외상 및 질병 없음", "예후 좋음",
+        )})
+        self.assert_notes({
+            "외상은 없으나 파행": [("파행", ["lameness"])],
+            "파보 양성 증상 없음": [("파보 양성", ["parvovirus-positive"])],
+        })
+
+    def test_positive_results_are_found(self):
+        parvo, heartworm = ["parvovirus-positive"], ["heartworm-positive"]
+        self.assert_notes({
+            "파보키트 양성": [("파보키트 양성", parvo)],
+            "홍역키트 음성, 파보키트 양성": [("파보키트 양성", parvo), ("홍역키트 음성", ["infection-test-negative"])],
+            "파보+,홍역-": [("파보+", parvo), ("홍역-", ["infection-test-negative"])],
+            "사상충 1차 음성 2차 양성": [("사상충 1차 음성 2차 양성", heartworm)],
+            "사상충 1차 음성, 2차 양성": [("사상충 1차 음성, 2차 양성", heartworm)],
+            "사상충 음성에서 양성으로 전환": [("사상충 음성에서 양성", heartworm)],
+        })
+
+    def test_confirmed_expression_is_kept_when_the_note_is_the_same(self):
+        self.assert_notes({
+            "기침 있음, 켄넬코프 확진": [("켄넬코프 확진", ["dog-respiratory"])],
+            "파보 의심, 격리중, 파보 키트 양성": [
+                ("격리", ["shelter-infection-risk"]), ("파보 키트 양성", ["parvovirus-positive"]),
+            ],
+        })
+
+    def test_each_note_appears_once(self):
+        self.assert_notes({
+            "콧물, 눈곱": [("콧물", ["cat-upper-respiratory"]), ("눈곱", ["conjunctivitis"])],
+        }, species="cat")
+
+    def test_parentheses_are_not_cut(self):
+        self.assert_notes({
+            "사상충(음성)": [("사상충(음성)", ["heartworm-negative"])],
+            "심장사상충(양성3기)": [("심장사상충(양성3기)", ["heartworm-positive"])],
+            "키트검사(파보,홍역,코로나) 음성": [("키트검사(파보,홍역,코로나) 음성", ["infection-test-negative"])],
+            "접종 (종합백신, 사상충(-))": [
+                ("접종 (종합백신, 사상충(-))", ["vaccination-notation-dog", "heartworm-negative"]),
+            ],
+        })
+
+    def test_amputation_is_not_limping(self):
+        self.assert_notes({"골절로 다리를 절단": [("골절", ["fracture"]), ("다리를 절단", ["amputation"])]})
+
+
 @patch.dict(os.environ, {"INTERNAL_API_KEY": "test-key", "HEALTH_RAG_ENABLED": "true"})
 class HealthNotesApiTest(unittest.TestCase):
     URL = "/internal/chatbot/health-notes"
@@ -149,6 +271,10 @@ class HealthNotesApiTest(unittest.TestCase):
             response = self.post()
 
         self.assertEqual((response.status_code, response.json()), (200, []))
+
+    def test_too_long_notice_is_refused(self):
+        with patch.dict(self.BODY, {"notice": "피" * 2001}):
+            self.assertEqual(self.post().status_code, 422)
 
     def test_needs_the_internal_key(self):
         self.assertEqual(self.post(key="wrong").status_code, 401)
