@@ -219,13 +219,14 @@ class RuleHealthRetriever:
     def _same_topic_in_notice(self, alias: str, notice_hits: list[tuple[str, str | None]]) -> tuple[bool, str | None]:
         """질문의 별칭과 같은 해설을 가리키는 공고 별칭이 있는지, 있으면 그 문맥은 무엇인지."""
         topic = {entry.id for entry in self._entries_for(alias)}
-        in_notice = False
-        for notice_alias, context in notice_hits:
-            if topic & {entry.id for entry in self._entries_for(notice_alias)}:
-                in_notice = True
-                if context:
-                    return True, context
-        return in_notice, None
+        contexts = [
+            context for notice_alias, context in notice_hits
+            if topic & {entry.id for entry in self._entries_for(notice_alias)}
+        ]
+        # '범백 검사 완료, 범백 양성'처럼 상태가 정해진 자리가 따로 있으면 그것을 먼저 따른다.
+        settled = [context for context in contexts if context and context not in NOT_A_STATE]
+        unsettled = [context for context in contexts if context in NOT_A_STATE]
+        return bool(contexts), next(iter(settled + unsettled), None)
 
     def _choose_entries(
         self,

@@ -147,6 +147,12 @@ class RealDictionaryTest(unittest.TestCase):
             "예방접종: 종합, 코로나, 켄넬코프": [("예방접종: 종합, 코로나, 켄넬코프", [dog])],
             "예방접종 1차 완료 (코로나, 켄넬코프)": [("예방접종 1차 완료 (코로나, 켄넬코프)", [dog])],
             "예방접종/광견병": [("예방접종/광견병", [dog, rabies])],
+            "백신: 코로나 켄넬코프 광견병 온순": [("백신: 코로나 켄넬코프 광견병", [dog, rabies])],
+            "종합백신, 켄넬코프(1차), 코로나(1차)": [("종합백신, 켄넬코프(1차)", [dog])],
+            "종합백신, 켄넬코프 23.5.1 접종": [("종합백신, 켄넬코프", [dog])],
+            "종합백신, 켄넬코프 맞음": [("종합백신, 켄넬코프", [dog])],
+            "종합백신 1차 완료 2차 접종 예정": [("종합백신 1차 완료", [dog])],
+            "종합백신 완료 광견병 미접종": [("종합백신 완료", [dog])],
         })
         cat = "vaccination-notation-cat"
         self.assert_notes({
@@ -160,6 +166,10 @@ class RealDictionaryTest(unittest.TestCase):
             "접종 완료 (사상충 양성)": [("사상충 양성", ["heartworm-positive"]), ("접종", [dog])],
             "예방접종 완료 (피부병 치료중)": [("피부병", ["skin-disease"]), ("예방접종", [dog])],
             "1차접종 탈모 심함": [("탈모", ["hair-loss"]), ("1차접종", [dog])],
+            "접종 완료 켄넬코프": [("켄넬코프", ["dog-respiratory"]), ("접종", [dog])],
+            "접종 후 켄넬코프": [("켄넬코프", ["dog-respiratory"]), ("접종", [dog])],
+            "켄넬코프 치료 후 접종": [("켄넬코프", ["dog-respiratory"]), ("접종", [dog])],
+            "외부구충제 도포 완료 피부병": [("피부병", ["skin-disease"])],
             "켄넬코프, 종합백신 접종": [("켄넬코프", ["dog-respiratory"]), ("종합백신 접종", [dog])],
         })
         self.assert_notes({
@@ -207,6 +217,14 @@ class RealDictionaryTest(unittest.TestCase):
             "파보 양성 증상 없음": [("파보 양성", ["parvovirus-positive"])],
         })
 
+    def test_repeated_doses_do_not_stall_the_reader(self):
+        """되풀이된 차수에서 정규식이 되돌아가며 멈추지 않는다. 고치기 전에는 16번에 6초가 걸렸다."""
+        self.assert_notes({
+            "종합백신, 켄넬코프 " + "1차 " * 300 + "가": [
+                ("켄넬코프", ["dog-respiratory"]), ("종합백신", ["vaccination-notation-dog"]),
+            ],
+        })
+
     def test_condition_stays_when_only_the_next_item_is_denied(self):
         """쉼표나 빗금은 항목을 나누는 표시일 수 있다. 뜻이 둘로 읽히면 병이나 상태를 숨기지 않는다."""
         skin, senior = ("피부병", ["skin-disease"]), ("노령견", ["senior-animal"])
@@ -219,6 +237,9 @@ class RealDictionaryTest(unittest.TestCase):
             "피부병, 가려움 없음": [skin],
             "골절 X레이 확인": [("골절", ["fracture"])],
             "골절 x-ray 확인": [("골절", ["fracture"])],
+            "골절 X 레이 촬영 필요": [("골절", ["fracture"])],
+            "설사, 장염 없음": [("설사", ["diarrhea-vomiting"])],
+            "노령견 및 특이사항 없음": [senior],
             "골절 정상 치료": [("골절", ["fracture"])],
             "피부병 연고 도포중": [skin],
         })
@@ -230,6 +251,11 @@ class RealDictionaryTest(unittest.TestCase):
             "사상충(+) 에를리키아(-)": [("사상충(+)", positive)],
             "사상충 양성(자충 음성)": [("사상충 양성", positive)],
             "사상충 양성 치료 후 음성": [("사상충 양성 치료 후 음성", negative)],
+            "사상충 1차 양성, 2차 음성, 3차 양성": [("사상충 1차 양성, 2차 음성, 3차 양성", positive)],
+            "사상충 음성, 재검사 결과 양성": [("사상충 음성, 재검사 결과 양성", positive)],
+            "사상충 양성 → 음성": [("사상충 양성 → 음성", negative)],
+            "사상충 음성, 양성 종양": [("종양", ["lump-tumor"]), ("사상충 음성", negative)],
+            "사상충+ 치료중": [("사상충+", positive)],
         })
 
     def test_vaccine_record_does_not_take_a_disease_on_another_line(self):
@@ -243,7 +269,7 @@ class RealDictionaryTest(unittest.TestCase):
         self.assert_notes({
             "허피스/접종완료": [herpes, ("접종완료", [cat])],
             "허피스 / 종합백신 접종": [herpes, ("종합백신 접종", [cat])],
-            "종합백신 1차, 허피스": [herpes, ("종합백신", [cat])],
+            "종합백신 1차, 허피스": [herpes, ("종합백신 1차", [cat])],
             "종합백신 접종. 허피스": [herpes, ("종합백신 접종", [cat])],
             "종합백신 접종, 허피스 약먹는중": [herpes, ("종합백신 접종", [cat])],
         }, species="cat")

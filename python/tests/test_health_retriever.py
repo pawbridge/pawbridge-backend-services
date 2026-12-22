@@ -214,12 +214,33 @@ class RuleHealthRetrieverTest(unittest.TestCase):
             with self.subTest(question=question):
                 self.assertEqual(ids(self.retriever.search(None, question, "dog")), [expected])
 
+    def test_question_mentions_a_vaccine_before_a_disease(self):
+        cases = {
+            "접종해도 파보 걸리나요?": "parvovirus-positive",
+            "도포했는데 피부병 생겼어요": "skin-disease",
+        }
+        for question, expected in cases.items():
+            with self.subTest(question=question):
+                self.assertEqual(ids(self.retriever.search(None, question, "dog")), [expected])
+
+    def test_result_in_notice_wins_over_an_earlier_unsettled_mention(self):
+        retriever = RuleHealthRetriever(ENTRIES + [make_entry("panleukopenia", ["범백"], "any", species=("cat",))])
+        cases = {
+            ("범백 검사 완료, 범백 양성", "범백 걸렸나요?"): "panleukopenia",
+            ("광견병 2차 접종 예정, 광견병 1차 접종 완료", "광견병 맞았나요?"): "rabies-vaccination",
+        }
+        for (notice, question), expected in cases.items():
+            with self.subTest(notice=notice):
+                [match] = retriever.search(notice, question, "cat")
+                self.assertEqual((match.entry.id, match.basis), (expected, "notice"))
+
     def test_question_about_an_unsettled_term_gets_general_information(self):
         """공고에 '검사 예정', '미접종'만 있으면 이 동물의 상태는 아니지만, 그 낱말이 무엇인지는 답한다."""
         retriever = RuleHealthRetriever(ENTRIES + [make_entry("panleukopenia", ["범백"], "any", species=("cat",))])
         cases = {
             ("범백 검사 예정", "범백이 뭐예요?"): ("panleukopenia", "question"),
             ("광견병 미접종", "광견병이 뭐예요?"): ("rabies-vaccination", "question"),
+            (None, "범백 검사했나요?"): ("panleukopenia", "question"),
         }
         for (notice, question), expected in cases.items():
             with self.subTest(notice=notice):
