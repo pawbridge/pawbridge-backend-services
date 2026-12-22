@@ -9,6 +9,7 @@ import com.pawbridge.backend.boot.configuration.AnimalChatbotConfiguration
 import com.pawbridge.backend.boot.configuration.AnimalCommandConfiguration
 import com.pawbridge.backend.boot.configuration.AnimalDiscoveryConfiguration
 import com.pawbridge.backend.boot.configuration.AnimalGalleryFeedConfiguration
+import com.pawbridge.backend.boot.configuration.AnimalHealthNotesConfiguration
 import com.pawbridge.backend.boot.configuration.AnimalImageConfiguration
 import com.pawbridge.backend.boot.configuration.AnimalLostSearchConfiguration
 import com.pawbridge.backend.boot.configuration.AnimalPhotoArchiveConfiguration
@@ -141,6 +142,7 @@ import org.springframework.context.annotation.Import
     StoreDirectOrderConfiguration::class,
     StoreCartConfiguration::class,
     AnimalRecommendationsConfiguration::class,
+    AnimalHealthNotesConfiguration::class,
     StoreCatalogConfiguration::class,
     CommunityMaintenanceConfiguration::class,
     StoreMaintenanceConfiguration::class,

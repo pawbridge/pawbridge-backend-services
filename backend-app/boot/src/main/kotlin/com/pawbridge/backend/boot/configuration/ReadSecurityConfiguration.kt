@@ -162,6 +162,8 @@ class ReadSecurityConfiguration {
         val animalRecommendationsEnabled = RequestMatcher { animalRecommendationsEnabledFlag }
         val animalRecommendationReading = AndRequestMatcher(animalRecommendationsEnabled,
                 RegexRequestMatcher("^/api/v1/animals/[0-9]+/similar(?:\\?.*)?\$", "GET"))
+        val animalHealthNoteReading = AndRequestMatcher(chatbotEnabled, animalExtraDiscoveryEnabled,
+                RegexRequestMatcher("^/api/v1/animals/[0-9]+/health-notes(?:\\?.*)?\$", "GET"))
         val animalSheltersEnabled = RequestMatcher { animalSheltersEnabledFlag }
         val animalShelterReading = AndRequestMatcher(animalSheltersEnabled, OrRequestMatcher(
                 AntPathRequestMatcher("/api/v1/shelters", "GET"),
@@ -407,6 +409,7 @@ class ReadSecurityConfiguration {
                         animalDiscoveryReading,
                         animalExtraDiscoveryReading,
                         animalRecommendationReading,
+                        animalHealthNoteReading,
                         animalShelterReading,
                         animalShelterDiscoveryReading,
                         publicAnimalStatistics,
