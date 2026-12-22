@@ -1,8 +1,8 @@
 # PawBridge modular monolith runtime image (production). Built locally on the Mac mini and not pushed to a registry.
 # Build from a main commit after `./gradlew :boot:bootJar` (see README "운영 배포"):
 #   docker build --pull=false --build-arg GIT_SHA=$(git rev-parse HEAD) -t pawbridge-monolith:prod-<sha12> backend-app
-# eclipse-temurin:21-jre-noble (arm64), pinned by digest (JAVA_VERSION=jdk-21.0.12.1+1 at pull time).
-FROM eclipse-temurin:21-jre-noble@sha256:35501d3f93173b420ac9001658eb68157e813316b865087e345c187fca422c4c
+# eclipse-temurin:21-jre-noble, pinned by digest (JAVA_VERSION=jdk-21.0.13.1+2 at pull time).
+FROM eclipse-temurin:21-jre-noble@sha256:24993b031606539deb2743c4623a63285995177fcabbf8f99378a241dddab5f7
 
 ARG GIT_SHA=unknown
 LABEL org.opencontainers.image.title="pawbridge-monolith" \
