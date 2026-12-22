@@ -16,6 +16,8 @@ MAX_RESULTS = 3
 
 # 공고 결과 순서: 병이 있는 것(양성, 상태) → 음성 → 접종 표기. 같은 등급은 글 순서.
 CONTEXT_ORDER = {"positive": 0, "any": 0, "negative": 1, "vaccination": 2}
+# 공고에 낱말은 있지만 이 동물의 상태는 아닌 문맥과, 그 낱말의 일반 정보를 찾을 때 쓸 문맥
+NOT_A_STATE: dict[str, str | None] = {"unknown": None, "unvaccinated": "vaccination"}
 HANGUL = re.compile(r"[가-힣]")
 
 
@@ -115,13 +117,15 @@ class RuleHealthRetriever:
         for alias, context in question_hits:
             # 질문의 '사상충'과 공고의 '심장사상충'처럼 별칭이 달라도 같은 해설을 가리키면 공고의 문맥을 따른다.
             in_notice, notice_context = self._same_topic_in_notice(alias, notice_hits)
-            used_context = context or notice_context
+            # 공고에 '검사 예정', '미접종'만 있으면 이 동물의 상태로 답하지 않고 그 낱말의 일반 정보로 답한다.
+            settled = in_notice and notice_context not in NOT_A_STATE
+            used_context = context or NOT_A_STATE.get(notice_context or "", notice_context)
             # 공고에 없는 병 이름을 물었으면 문맥이 없어도 병 해설로 답한다.
             # 공고에 결과 없이 이름만 있으면('홍역키트 검사') 양성으로 짐작하지 않는다.
             for chosen in self._choose_entries(alias, used_context, wanted_species, allow_positive_fallback=not in_notice):
                 reason = f"질문의 '{alias}'({used_context or '문맥 없음'})"
                 # 공고에도 같은 주제가 있으면 이 동물의 상태이고, 질문에만 있으면 일반 정보다.
-                basis = "notice" if in_notice else "question"
+                basis = "notice" if settled else "question"
                 results.setdefault(chosen.id, HealthMatch(chosen, 1.0, reason, basis))
         notice_matches: list[HealthMatch] = []
         for alias, context in notice_hits:
@@ -142,7 +146,8 @@ class RuleHealthRetriever:
         wanted_species = normalize_species(species)
         blocked = set()
         for text, in_notice in ((notice_text, True), (question, False)):
-            for alias, context in self._find(normalize_text(text), in_notice):
+            for alias, found_context in self._find(normalize_text(text), in_notice):
+                context = NOT_A_STATE.get(found_context or "", found_context)
                 if context not in {"absent", "negative", "vaccination"}:
                     continue
                 for entry in self._entries_for(alias):
@@ -207,7 +212,7 @@ class RuleHealthRetriever:
         # 문맥은 다음 용어가 시작하는 자리까지만 읽는다(별칭을 다 찾은 뒤에 정해야 다음 자리를 안다).
         for index, hit in enumerate(hits):
             limit = hits[index + 1].start if index + 1 < len(hits) else None
-            hit.reading = read_context(text, hit.start, hit.end, limit)
+            hit.reading = read_context(text, hit.start, hit.end, limit, in_notice)
         read_together(text, hits, in_notice)
         return hits
 
@@ -230,7 +235,7 @@ class RuleHealthRetriever:
         allow_positive_fallback: bool,
     ) -> list[HealthEntry]:
         """별칭과 문맥에 맞는 해설을 고른다. 같은 별칭에 같은 문맥의 해설이 여럿이면 모두 돌려준다."""
-        if context == "absent":
+        if context == "absent" or context in NOT_A_STATE:
             return []
         candidates = [entry for entry in self._entries_for(alias) if species is None or species in entry.species]
         by_context: dict[str, list[HealthEntry]] = {}

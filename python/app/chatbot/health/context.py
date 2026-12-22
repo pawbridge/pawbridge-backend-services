@@ -2,6 +2,8 @@
 
 무엇이라고 읽었는지와 함께, 그렇게 읽은 근거('양성', '(-)', '접종')까지 포함한 자리를 돌려준다.
 화면에 보여 줄 글자를 그 자리에서 잘라야 읽은 뜻과 보이는 글자가 어긋나지 않는다.
+
+뜻이 둘로 읽히면('피부병/외상없음') 병이나 상태를 숨기지 않는 쪽으로 읽는다.
 """
 
 import re
@@ -13,18 +15,21 @@ CONTEXT_WINDOW = 14
 # '1차 음성, 2차 양성'은 한 검사의 이어진 결과라 끊지 않는다.
 SEPARATORS = re.compile(r"[,./;\n·](?!\s*(?:\d차|재검사?)\s*(?:검사\s*)?(?:양성|음성|\())")
 
-NEGATIVE_WORDS = re.compile(r"음성|\(\s*-\s*\)|negative")
-POSITIVE_RESULT = re.compile(r"양성|\(\s*\+\s*\)|positive")
+NEGATIVE_WORDS = re.compile(r"음성|[(\[]\s*-\s*[)\]]|negative")
+POSITIVE_RESULT = re.compile(r"양성|[(\[]\s*\+\s*[)\]]|positive")
 POSITIVE_WORDS = re.compile(POSITIVE_RESULT.pattern + r"|감염|확진|의심|증상|소견")
-# '파보+,홍역-'처럼 검사 이름에 바로 붙은 기호. '사상충-양성', '파보+코로나 음성'의 기호는 잇는 표시다.
-SIGN = re.compile(r"([-+])(?![0-9a-z가-힣])")
+# '파보+,홍역-', '범백 -, 백혈병 -'처럼 결과로 적은 기호. '사상충-양성', '파보+코로나 음성'의 기호는 잇는 표시다.
+SIGN = re.compile(r"([-+])(?![0-9a-z가-힣])|\s*:?\s*([-+])(?=\s*(?:$|[,/;\n·)]))")
+# 앞 결과와 뒤 결과 사이에 이런 말만 있으면 한 검사의 이어진 결과다. 다른 말이 끼면 다른 검사의 결과다.
+SAME_TEST_GAP = re.compile(r"(?:\d차|재검사?|검사|결과|여부|이후|후|치료|에서|였다가|이었다가|전환|최종|->|[\s,~:])*\Z")
 
 # 예방약, 바르는 예방 처치도 접종처럼 "병이 있다"는 뜻이 아니다.
-PREVENTION_WORDS = re.compile(r"예방주사|예방약|도포")
+PREVENTION_WORDS = re.compile(r"예방주사|예방약|(?<!연고 )(?<!연고)도포")
 VACCINE_WORDS = re.compile(r"접종|백신|" + PREVENTION_WORDS.pattern)
 # '접종 안함', '미접종', '접종 예정'은 접종 기록이 아니다.
 NOT_VACCINATED = re.compile(
-    r"\s*(?:이력|기록|완료|여부|전혀|은|는|이|을|도|\s)*(?:안\s?(?:[함됨했]|되[어었])|미완료|미실시|못\s?함|없[음슴다고]|않|예정|필요|미상|불명|x(?![a-z0-9]))"
+    r"\s*(?:이력|기록|완료|여부|전혀|은|는|이|을|도|\s)*(?:안\s?(?:[함됨했된]|되[어었])|미완료|미실시|못\s?[함한]|하지\s?않|없[음슴다고]|않"
+    r"|예정|필요|미상|불명|\(?\s*x(?=\s*(?:$|[,/)])))"
 )
 # 병 이름이면서 백신 이름인 낱말. 피부병 같은 다른 낱말은 옆에 '접종'이 있어도 접종 기록으로 읽지 않는다.
 VACCINE_NAMES = re.compile(
@@ -33,42 +38,56 @@ VACCINE_NAMES = re.compile(
 )
 TEST_NAMES = re.compile(VACCINE_NAMES.pattern + r"|키트|지알디아|자이아디아|지아디아|giardia|fiv|에이즈|면역결핍")
 # 낱말 뒤에 이런 말이 있으면 백신이 아니라 병 이야기다.
-DISEASE_SIGNS = re.compile(r"치료|투약|완치|회복|진단|발병|걸[렸림려]|앓|있[음는고으어]|심[함하한]|후유증")
-# '광견병 완료', '코로나 1차'
-DOSE_DONE = re.compile(r"\s*(?:\d차\s*)?(?:완료|\d차(?=\s*(?:$|[,/)])))")
+DISEASE_SIGNS = re.compile(
+    r"치료|투약|복용|약\s?먹|관리|완화|완치|회복|진단|발병|걸[렸림려]|앓|이겨|생존|보균|증세|격리|있[음는고으어]|심[함하한]|후유증"
+)
+# '광견병 완료', '코로나 1차', '켄넬코프 2회'
+DOSE_DONE = re.compile(r"\s*(?:\d[차회]\s*)?(?:완료|\d[차회](?=\s*(?:$|[,/)])))")
 
 _ABOUT = r"(?:은|는|이|가|도|전혀|특이|이상|문제|의심|증상|소견|감염|이력|흔적|징후|된|적|되지|하지|보이지|발견|관찰|확인|\s)*"
-# 낱말이 가리키는 상태가 없다는 말. 질문에도 쓰므로 '없나요', '없는지' 같은 물음은 뺀다.
+# 공고에서 낱말이 가리키는 상태가 없다는 말
 ABSENT = re.compile(
-    rf"(?:\s*(?:양성|확진)\s*(?:반응\s*)?(?:없[음슴다고]|아님)"
-    rf"|{_ABOUT}(?:없(?:음|슴|다|고|이|으[나며니]|는(?![지가거데]))|아님|안\s?[함됨]"
-    r"|[x×](?![a-z0-9-])|\(\s*(?:x|×|무|없음)\s*\)|(?:정상|양호|좋음)(?=\s*(?:$|[,./;\n·)]))))"
+    rf"\s*(?:양성|확진)\s*(?:반응\s*)?(?:없[음슴다고]|아님)"
+    rf"|{_ABOUT}(?:없(?:음|슴|다|고|이|는|으[나며니])|아님|안\s?[함됨]"
+    r"|[x×](?=$|[\s,./;·)])(?!\s*(?:레이|선|ray))|\(\s*(?:x|×|무|없음)\s*\)|(?:정상|양호|좋음)(?=\s*(?:$|[,./;\n·)])))"
     r"|\s*\S{0,2}이상 ?없"
     rf"|{_ABOUT}(?:되지|하지|보이지)\s*않(?:음|고|은|아서|습)"
 )
-# '외상/질병 없음'의 '질병 없음'처럼 앞말까지 함께 없다는 말
+# '외상 및 질병 없음'처럼 앞말까지 함께 없다는 말. 쉼표와 빗금은 '노령견, 질병 없음'처럼 항목을 나눌 때도 써서 뺀다.
 ABSENT_WITH_ANYTHING = re.compile(
-    r"\s*(?:[/·&,]|및|와|이나|또는)\s*(?:기타\s*)?(?:질병|질환|이상|특이사항|부상)\s*(?:은|는|이|도)?\s*없[음슴다고]"
+    r"\s*(?:및|와|과|이나|또는)\s*(?:기타\s*)?(?:질병|질환|이상|특이사항|부상)\s*(?:은|는|이|도)?\s*없[음슴다고]"
 )
+# 챗봇 질문에서는 바로 붙은 말만 본다. '피부병 없는 건가요?', '이상 없나요?'는 없다는 말이 아니다.
+QUESTION_ABSENT = re.compile(r"없음|없슴|없다|없고|아님|이상 ?없(?!나|는|을|어)")
+QUESTION_ABSENT_WINDOW = 4
 # 검사했다는 말만 있고 결과가 없는 것
 UNKNOWN_RESULT = re.compile(r"\s*(?:키트\s*)?(?:감염\s*)?(?:검사|여부)")
 UNKNOWN_CONDITION = re.compile(r"\s*(?:감염\s*)?여부")
-# 항체는 접종이나 지나간 감염으로도 생겨 지금 병이 있는지 말해 주지 않는다.
+# 항체는 접종이나 지나간 감염으로도 생겨 지금 병이 있는지 말해 주지 않는다. FIV 키트는 항체를 재는 검사라 뺀다.
 ANTIBODY_RESULT = re.compile(r"항체\s*(?:검사\s*)?(?:결과\s*)?(?:양성|음성|\([-+]\))")
+ANTIBODY_TESTS = re.compile(r"fiv|에이즈|면역결핍")
 
 # 나열된 낱말이 결과 하나를 함께 쓰는 경우('파보, 코로나 음성', '파보키트 음성')의 간격
-RESULT_LIST_GAP = re.compile(r"(?:[\s,&+/·]{0,3}|\s?(?:및|와|과)\s?)$")
-# '피부병/외상 없음'은 함께 부정하는 말이다. 쉼표는 '피부병, 외상없음'처럼 다른 말일 수 있어 뺀다.
-ABSENT_LIST_GAP = re.compile(r"\s?(?:[/·&]|및)\s?$")
-# 접종 나열('접종: 종합, 코로나', '종합백신 1차, 광견병 1차')의 간격
-VACCINE_LIST_GAP = re.compile(r"(?:[\s,./·&+:(]|및|와|과|종합|\d차|접종|백신)*$")
-VACCINE_LIST_BACK_GAP = re.compile(r"(?:[\s,/·&+]|및|와|과|\d차)*$")
+RESULT_LIST_GAP = re.compile(r"(?:[\s,&+/·]{0,3}|\s?(?:및|와|과)\s?)\Z")
+ABSENT_LIST_GAP = re.compile(r"\s?(?:&|및|와|과)\s?\Z")
+# '구토, 설사 없음'은 풀이가 같은 증상을 함께 부정한다. 앞말이 병이면('피부병, 가려움 없음') 증상만 없다는 말이다.
+SYMPTOMS = re.compile(r"구토|토함|설사|혈변|콧물|눈곱|재채기|기침|발작|경련")
+# 접종 나열의 간격. '종합백신 1차, 허피스'처럼 차수로 끝난 뒤의 이름은 이어받지 않는다('1차: 허피스'는 이어받는다).
+VACCINE_LIST_GAP = re.compile(r"(?:[ \t,/·&+:(]|및|와|과|종합|접종|백신|\d차\s*:)*\Z")
+VACCINE_RECORDS_GAP = re.compile(r"(?:[ \t,/·&+:(]|및|와|과|종합|접종|백신|\d차)*\Z")
+VACCINE_LIST_BACK_GAP = re.compile(r"(?:[ \t,/·&+]|및|와|과|\d차)*\Z")
+# 이름 뒤에 다른 말이 있으면('허피스 약먹는중') 접종 나열이 아니라 병 이야기다.
+VACCINE_LIST_TAIL = re.compile(r"(?:\s|\d차|추가|까지|모두|완료|접종|백신|및|와|과|[)&+])*\Z")
+ONLY_VACCINE = re.compile(r"광견|공수병|rabies")
 COMBINED_VACCINE = re.compile(r"백신|dhpp|fvrcp|접종")
 VACCINE_LIST_OPENING = re.compile(r"(접종|백신|예방주사|예방약|도포)[^,./()\n]{0,8}$")
+# 괄호를 이보다 깊게 겹쳐 쓴 공고는 보지 않는다.
+MAX_PARENTHESES = 3
 
 
 class Reading(NamedTuple):
-    """vaccination, absent, negative, positive, 모르면 None. start와 end는 그렇게 읽은 근거까지 포함한 자리다."""
+    """vaccination, negative, positive, absent(없다), unknown(검사했다는 말만 있다), unvaccinated(접종하지 않았다),
+    모르면 None. start와 end는 그렇게 읽은 근거까지 포함한 자리다."""
 
     context: str | None
     start: int
@@ -90,7 +109,7 @@ class Hit:
         return self.reading.context
 
 
-def read_context(text: str, start: int, end: int, limit: int | None = None) -> Reading:
+def read_context(text: str, start: int, end: int, limit: int | None = None, in_notice: bool = True) -> Reading:
     """낱말이 나온 자리의 뜻을 읽는다.
 
     limit은 다음 낱말이 시작하는 자리다. '심장사상충 양성 파보 음성'처럼 띄어쓰기로만 나열되면
@@ -100,20 +119,23 @@ def read_context(text: str, start: int, end: int, limit: int | None = None) -> R
     clause = SEPARATORS.split(text[end:end + CONTEXT_WINDOW])[0]
     after = clause if limit is None else clause[:max(limit - end, 0)]
     if VACCINE_WORDS.search(term):
-        return _vaccine_record(text, start, end, clause)
+        return _vaccine_record(text, start, end, clause, in_notice)
 
     # 상태가 없다는 말은 바로 이어질 때만 그 낱말의 것이다. '허피스로 기력이 없고'의 '없고'는 기력에 대한 말이다.
-    absent = ABSENT.match(after)
-    if absent:
-        return Reading("absent", start, end + absent.end())
-    if ABSENT_WITH_ANYTHING.match(text, end):
+    if in_notice:
+        absent = ABSENT.match(after)
+        if absent:
+            return Reading("absent", start, end + absent.end())
+        if ABSENT_WITH_ANYTHING.match(text, end):
+            return Reading("absent", start, end)
+    elif _denied_in_question(after):
         return Reading("absent", start, end)
-    antibody = ANTIBODY_RESULT.search(after)
+    antibody = ANTIBODY_RESULT.search(after) if in_notice and not ANTIBODY_TESTS.search(term) else None
     if antibody:
         # 자리가 어긋나지 않게 같은 길이의 빈칸으로 지운다.
         after = after[:antibody.start()] + " " * len(antibody.group()) + after[antibody.end():]
         if not (NEGATIVE_WORDS.search(after) or POSITIVE_WORDS.search(after)):
-            return Reading("absent", start, end + antibody.end())
+            return Reading("unknown", start, end + antibody.end())
 
     is_vaccine_name = VACCINE_NAMES.search(term) is not None
     # 접종 낱말은 다음 낱말까지 포함해 읽는다('광견병 종합백신 접종'의 '광견병'은 접종 기록이다).
@@ -128,12 +150,12 @@ def read_context(text: str, start: int, end: int, limit: int | None = None) -> R
     if found:
         _, name, match = min(found, key=lambda item: item[0])
         if name == "vaccination":
-            return _vaccine_record(text, start, end, clause)
+            return _vaccine_record(text, start, end, clause, in_notice)
         return _latest_result(after, name, match, start, end)
 
     sign = SIGN.match(text, end) if TEST_NAMES.search(term) and not DISEASE_SIGNS.search(after) else None
     if sign:
-        return Reading("positive" if sign[1] == "+" else "negative", start, sign.end())
+        return Reading("positive" if "+" in sign.group() else "negative", start, sign.end())
 
     if DISEASE_SIGNS.search(after):
         return Reading(None, start, end)
@@ -145,36 +167,47 @@ def read_context(text: str, start: int, end: int, limit: int | None = None) -> R
         if done:
             return Reading("vaccination", start, end + done.end())
     # 앞의 접종 낱말('예방접종 광견병')은 쉼표 같은 구분자로 끊기지 않았을 때만 따른다.
-    before_from = max(0, start - 4)
-    before = SEPARATORS.split(text[before_from:start])[-1]
+    before = SEPARATORS.split(text[max(0, start - 6):start])[-1]
     leading = (VACCINE_WORDS if is_vaccine_name else PREVENTION_WORDS).search(before)
     if leading:
         return Reading("vaccination", start - len(before) + leading.start(), end)
     return Reading(None, start, end)
 
 
+def _denied_in_question(after: str) -> bool:
+    positive = POSITIVE_WORDS.search(after)
+    return bool(
+        QUESTION_ABSENT.search(after[:QUESTION_ABSENT_WINDOW])
+        or (positive and QUESTION_ABSENT.match(after[positive.end():].lstrip()))
+    )
+
+
 def _latest_result(after: str, name: str, match: re.Match[str], start: int, end: int) -> Reading:
-    """'1차 음성 2차 양성', '음성에서 양성으로 전환'처럼 결과가 이어지면 마지막 결과를 따른다."""
-    results = [
-        (found.end(), context)
+    """'1차 음성 2차 양성', '감염 검사 음성'처럼 한 검사의 결과가 이어지면 마지막 결과를 따른다."""
+    results = sorted(
+        (found.start(), found.end(), context)
         for words, context in ((NEGATIVE_WORDS, "negative"), (POSITIVE_RESULT, "positive"))
-        for found in words.finditer(after)
-    ]
-    if any(result_end == match.end() for result_end, _ in results):
-        result_end, name = max(results)
-        return Reading(name, start, end + result_end)
-    return Reading(name, start, end + match.end())
+        for found in words.finditer(after, match.end())
+    )
+    last = match.end()
+    for result_start, result_end, context in results:
+        if not SAME_TEST_GAP.match(after[last:result_start]):
+            break
+        last, name = result_end, context
+    return Reading(name, start, end + last)
 
 
-def _vaccine_record(text: str, start: int, end: int, clause: str) -> Reading:
+def _vaccine_record(text: str, start: int, end: int, clause: str, in_notice: bool) -> Reading:
     """접종 낱말이 있는 자리가 접종한 기록인지, 하지 않았다는 말인지 본다."""
-    # 낱말 자신이 '접종'이면 뒤의 말부터, 백신 이름이면 뒤에 오는 '접종'까지 읽는다.
-    word = VACCINE_WORDS.search(clause)
-    word_start = end + word.start() if word else start
+    # 낱말 자신에 '접종'이 있으면 그 뒤를, 백신 이름이면 뒤에 오는 '접종'의 뒤를 읽는다.
+    own = text.find("접종", start, end)
+    word = None if own >= 0 else VACCINE_WORDS.search(clause)
+    word_start = own if own >= 0 else end + word.start() if word else start
     word_end = end + word.end() if word else end
-    denied = NOT_VACCINATED.match(text[word_end:word_end + CONTEXT_WINDOW])
-    if text[max(0, word_start - 1):word_start] == "미" or denied:
-        return Reading("absent", start, word_end + (denied.end() if denied else 0))
+    if in_notice:
+        denied = NOT_VACCINATED.match(text[word_end:word_end + CONTEXT_WINDOW])
+        if denied or text[max(0, word_start - 1):word_start] == "미":
+            return Reading("unvaccinated", start, word_end + (denied.end() if denied else 0))
     around = _vaccine_parentheses(text, start)
     if around:
         return Reading("vaccination", *around)
@@ -183,15 +216,22 @@ def _vaccine_record(text: str, start: int, end: int, clause: str) -> Reading:
 
 def _vaccine_parentheses(text: str, position: int) -> tuple[int, int] | None:
     """'접종(종합백신/코로나장염/광견병)'처럼 접종 괄호 안에 있으면 '접종'부터 닫는 괄호까지의 자리."""
+    closed, seen = 0, 0
     for open_index in range(position - 1, -1, -1):
-        if text[open_index] == "(" and closing_parenthesis(text, open_index) > position:
-            opening = VACCINE_LIST_OPENING.search(text, 0, open_index)
-            if opening is None or DISEASE_SIGNS.search(opening.group()):
+        if text[open_index] == ")":
+            closed += 1
+        elif text[open_index] == "(" and closed:
+            closed -= 1
+        elif text[open_index] == "(":
+            opening = VACCINE_LIST_OPENING.search(text[max(0, open_index - 14):open_index])
+            if opening and not DISEASE_SIGNS.search(opening.group()):
+                close_index = closing_parenthesis(text, open_index)
+                # 닫는 괄호가 없으면 낱말마다 자기 자리까지만 본다.
+                last = close_index + 1 if close_index < len(text) else position + 1
+                return open_index - len(opening.group()), last
+            seen += 1
+            if seen == MAX_PARENTHESES:
                 return None
-            close_index = closing_parenthesis(text, open_index)
-            # 닫는 괄호가 없으면 낱말마다 자기 자리까지만 본다.
-            last = close_index + 1 if close_index < len(text) else position + 1
-            return opening.start(), last
     return None
 
 
@@ -208,7 +248,7 @@ def closing_parenthesis(text: str, open_index: int) -> int:
 def read_together(text: str, hits: list[Hit], in_notice: bool) -> None:
     """나열된 낱말이 결과나 접종 표기를 함께 쓰는 것을 읽어 hits의 뜻을 채운다."""
     for current, following in reversed(list(zip(hits, hits[1:]))):
-        _share_result(text, current, following)
+        _share_result(text, current, following, in_notice)
         _share_vaccine_after(text, current, following)
     for previous, current in zip(hits, hits[1:]):
         _share_vaccine_before(text, previous, current)
@@ -217,18 +257,16 @@ def read_together(text: str, hits: list[Hit], in_notice: bool) -> None:
             _mark_unknown_result(text, hit)
 
 
-def _share_result(text: str, current: Hit, following: Hit) -> None:
+def _share_result(text: str, current: Hit, following: Hit, in_notice: bool) -> None:
     if current.context is not None:
         return
     gap = text[current.end:following.start]
     if following.context in {"negative", "positive"}:
         # '유선종양, 심장사상충 음성'처럼 검사 이름이 아닌 것은 이어받지 않는다.
         shared = TEST_NAMES.search(current.alias) and TEST_NAMES.search(following.alias) and RESULT_LIST_GAP.match(gap)
-    elif following.context == "absent":
-        # 쉼표로 나열했으면 풀이가 같은 말('구토, 설사 없음')만 함께 부정한 것으로 본다.
-        shared = ABSENT_LIST_GAP.match(gap) or (
-            current.entry_ids & following.entry_ids and RESULT_LIST_GAP.match(gap)
-        )
+    elif following.context == "absent" and in_notice:
+        same_symptom = SYMPTOMS.search(current.alias) and current.entry_ids & following.entry_ids
+        shared = ABSENT_LIST_GAP.match(gap) or (same_symptom and RESULT_LIST_GAP.match(gap))
     else:
         return
     if shared:
@@ -242,7 +280,7 @@ def _share_vaccine_after(text: str, current: Hit, following: Hit) -> None:
     gap = text[current.end:following.start]
     if not VACCINE_LIST_BACK_GAP.match(gap) or DISEASE_SIGNS.search(gap):
         return
-    if COMBINED_VACCINE.search(following.alias) and "," in gap:
+    if COMBINED_VACCINE.search(following.alias) and re.search(r"[,/·]", gap):
         return
     current.reading = Reading("vaccination", current.start, following.reading.end)
 
@@ -253,18 +291,31 @@ def _share_vaccine_before(text: str, previous: Hit, current: Hit) -> None:
         VACCINE_NAMES.search(current.alias) or VACCINE_WORDS.search(current.alias)
     ):
         return
-    if "완료" in previous.alias or not VACCINE_LIST_GAP.match(text[previous.end:current.start]):
+    gap = text[previous.end:current.start]
+    if "완료" in previous.alias:
         return
     if current.context == "vaccination":
-        current.reading = current.reading._replace(start=min(previous.reading.start, current.reading.start))
-    elif current.context is None and not DISEASE_SIGNS.search(SEPARATORS.split(text[current.end:current.end + CONTEXT_WINDOW])[0]):
+        if VACCINE_RECORDS_GAP.match(gap):
+            current.reading = current.reading._replace(start=min(previous.reading.start, current.reading.start))
+        return
+    if current.context is not None or not VACCINE_LIST_GAP.match(gap):
+        return
+    rest = SEPARATORS.split(text[current.end:current.end + CONTEXT_WINDOW])[0]
+    if VACCINE_LIST_TAIL.match(rest) or ONLY_VACCINE.search(current.alias) or _is_next_listed(rest):
         current.reading = Reading("vaccination", previous.reading.start, current.end)
+
+
+def _is_next_listed(rest: str) -> bool:
+    """'접종 코로나 켄넬코프 광견병'처럼 띄어쓰기로 이어진 나열이면 뒤에 다른 백신 이름이 바로 온다."""
+    return VACCINE_NAMES.match(rest.lstrip()) is not None
 
 
 def _mark_unknown_result(text: str, hit: Hit) -> None:
     """공고의 '범백 검사 예정', '사상충 감염여부 확인필요'는 병이 있다는 말이 아니다."""
     own = text[hit.end:hit.reading.end]
+    if DISEASE_SIGNS.search(SEPARATORS.split(text[hit.end:hit.end + CONTEXT_WINDOW])[0]):
+        return
     if not (UNKNOWN_RESULT if TEST_NAMES.search(hit.alias) else UNKNOWN_CONDITION).match(text, hit.end):
         return
     if hit.context is None or (hit.context == "positive" and own.strip() == "감염"):
-        hit.reading = Reading("absent", hit.start, hit.end)
+        hit.reading = Reading("unknown", hit.start, hit.end)

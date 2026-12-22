@@ -120,6 +120,8 @@ def _whole_parentheses(text: str, start: int, end: int) -> tuple[int, int]:
     if unmatched_close:
         open_index = text.rfind("(", 0, start)
         start = _word_start(text, open_index, 0) if open_index >= 0 else start
+    if "[" in text[start:end] and text[end:end + 1] == "]":
+        end += 1
     return start, end
 
 

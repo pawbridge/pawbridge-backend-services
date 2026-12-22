@@ -170,7 +170,7 @@ class RealDictionaryTest(unittest.TestCase):
     def test_vaccination_not_done_is_not_a_vaccine_record(self):
         self.assert_notes({
             text: [] for text in ("접종 안함", "광견병 접종 안함", "종합백신 미접종", "예방접종 미완료", "접종 이력 없음", "접종 예정",
-                              "예방접종 안되어 있음")
+                              "예방접종 안되어 있음", "접종 안된 상태", "접종 하지 않음", "접종(X)")
         })
 
     def test_negative_and_unknown_results_are_not_diseases(self):
@@ -180,6 +180,8 @@ class RealDictionaryTest(unittest.TestCase):
             "범백(−)": [("범백(−)", [negative])],
             "범백( - )": [("범백( - )", [negative])],
             "범백-, 순함": [("범백-", [negative])],
+            "범백 -, 백혈병 -": [("범백 -, 백혈병 -", [negative])],
+            "범백 [음성]": [("범백 [음성]", [negative])],
             "허피스, 칼리시 음성": [],
             "FPV/FIV/FeLV 음성": [("FIV/FeLV 음성", [negative])],
             "범백 검사 예정": [],
@@ -198,12 +200,53 @@ class RealDictionaryTest(unittest.TestCase):
         self.assert_notes({text: [] for text in (
             "파보 감염 이력 없음", "파보 감염 안됨", "파보 의심증상 없음", "파보 증상은 없음", "심장사상충 감염되지 않음",
             "피부병 없는 건강한 아이", "피부병 발견되지 않음", "피부병(무)", "피부병 X", "설사 안함", "호흡기 이상 없음",
-            "슬개골 정상", "구토, 설사 없음", "피부병/외상/탈모 없음", "외상/질병 없음", "외상 및 질병 없음", "예후 좋음",
+            "슬개골 정상", "구토, 설사 없음", "외상 및 질병 없음", "예후 좋음", "피부병 x 순함",
         )})
         self.assert_notes({
             "외상은 없으나 파행": [("파행", ["lameness"])],
             "파보 양성 증상 없음": [("파보 양성", ["parvovirus-positive"])],
         })
+
+    def test_condition_stays_when_only_the_next_item_is_denied(self):
+        """쉼표나 빗금은 항목을 나누는 표시일 수 있다. 뜻이 둘로 읽히면 병이나 상태를 숨기지 않는다."""
+        skin, senior = ("피부병", ["skin-disease"]), ("노령견", ["senior-animal"])
+        self.assert_notes({
+            "노령견, 질병 없음": [senior],
+            "노령견 / 외상 없음 / 온순": [senior],
+            "피부병, 특이사항 없음": [skin],
+            "피부병, 외상없음": [skin],
+            "피부병/외상없음/중성화": [skin],
+            "피부병, 가려움 없음": [skin],
+            "골절 X레이 확인": [("골절", ["fracture"])],
+            "골절 x-ray 확인": [("골절", ["fracture"])],
+            "골절 정상 치료": [("골절", ["fracture"])],
+            "피부병 연고 도포중": [skin],
+        })
+
+    def test_result_of_another_test_is_not_taken(self):
+        negative, positive = ["heartworm-negative"], ["heartworm-positive"]
+        self.assert_notes({
+            "사상충 음성 바베시아 양성": [("사상충 음성", negative)],
+            "사상충(+) 에를리키아(-)": [("사상충(+)", positive)],
+            "사상충 양성(자충 음성)": [("사상충 양성", positive)],
+            "사상충 양성 치료 후 음성": [("사상충 양성 치료 후 음성", negative)],
+        })
+
+    def test_vaccine_record_does_not_take_a_disease_on_another_line(self):
+        dog, cat = "vaccination-notation-dog", "vaccination-notation-cat"
+        self.assert_notes({
+            "켄넬코프\n접종완료": [("켄넬코프", ["dog-respiratory"]), ("접종완료", [dog])],
+            "접종 1차, 켄넬코프 약 복용중": [("켄넬코프", ["dog-respiratory"]), ("접종", [dog])],
+            "1차 접종 완료 2차 접종 예정": [("접종", [dog])],
+        })
+        herpes = ("허피스", ["cat-upper-respiratory"])
+        self.assert_notes({
+            "허피스/접종완료": [herpes, ("접종완료", [cat])],
+            "허피스 / 종합백신 접종": [herpes, ("종합백신 접종", [cat])],
+            "종합백신 1차, 허피스": [herpes, ("종합백신", [cat])],
+            "종합백신 접종. 허피스": [herpes, ("종합백신 접종", [cat])],
+            "종합백신 접종, 허피스 약먹는중": [herpes, ("종합백신 접종", [cat])],
+        }, species="cat")
 
     def test_positive_results_are_found(self):
         parvo, heartworm = ["parvovirus-positive"], ["heartworm-positive"]
@@ -214,7 +257,14 @@ class RealDictionaryTest(unittest.TestCase):
             "사상충 1차 음성 2차 양성": [("사상충 1차 음성 2차 양성", heartworm)],
             "사상충 1차 음성, 2차 양성": [("사상충 1차 음성, 2차 양성", heartworm)],
             "사상충 음성에서 양성으로 전환": [("사상충 음성에서 양성", heartworm)],
+            "심장사상충 감염 검사 양성": [("심장사상충 감염 검사 양성", heartworm)],
+            "사상충 검사 결과 양성": [("사상충 검사 결과 양성", heartworm)],
         })
+        self.assert_notes({
+            # FIV 키트는 항체를 재는 검사다.
+            "FIV 항체 양성": [("FIV 항체 양성", ["fiv-positive"])],
+            "허피스 검사 후 치료중": [("허피스", ["cat-upper-respiratory"])],
+        }, species="cat")
 
     def test_confirmed_expression_is_kept_when_the_note_is_the_same(self):
         self.assert_notes({

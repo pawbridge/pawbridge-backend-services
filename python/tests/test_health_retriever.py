@@ -200,9 +200,31 @@ class RuleHealthRetrieverTest(unittest.TestCase):
         self.assertIn("panleukopenia", retriever.blocked_entry_ids(notice, question, "cat"))
 
     def test_question_words_do_not_deny_the_condition(self):
-        for question in ("피부병 없나요?", "피부병 없는지 궁금해요", "피부병 검사했나요?"):
+        cases = {
+            "피부병 없나요?": "skin-disease",
+            "피부병 없는 건가요?": "skin-disease",
+            "피부병 없이 건강한가요?": "skin-disease",
+            "피부병 이상 없나요?": "skin-disease",
+            "사상충 감염되지 않은 건가요?": "heartworm-positive",
+            "파보 항체 양성이면 뭔가요?": "parvovirus-positive",
+            "광견병 접종 필요한가요?": "rabies-vaccination",
+            "광견병 미접종이면 불법인가요?": "rabies-vaccination",
+        }
+        for question, expected in cases.items():
             with self.subTest(question=question):
-                self.assertEqual(ids(self.retriever.search(None, question, "dog")), ["skin-disease"])
+                self.assertEqual(ids(self.retriever.search(None, question, "dog")), [expected])
+
+    def test_question_about_an_unsettled_term_gets_general_information(self):
+        """공고에 '검사 예정', '미접종'만 있으면 이 동물의 상태는 아니지만, 그 낱말이 무엇인지는 답한다."""
+        retriever = RuleHealthRetriever(ENTRIES + [make_entry("panleukopenia", ["범백"], "any", species=("cat",))])
+        cases = {
+            ("범백 검사 예정", "범백이 뭐예요?"): ("panleukopenia", "question"),
+            ("광견병 미접종", "광견병이 뭐예요?"): ("rabies-vaccination", "question"),
+        }
+        for (notice, question), expected in cases.items():
+            with self.subTest(notice=notice):
+                [match] = retriever.search(notice, question, "cat")
+                self.assertEqual((match.entry.id, match.basis), expected)
 
     def test_absent_after_positive_word(self):
         self.assertEqual(ids(self.retriever.search("파보 의심 없음, 피부병 증상 없음", None, "DOG")), [])
