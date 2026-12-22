@@ -70,7 +70,6 @@ class ClockUsagePolicyTest {
 
         // Suppliers that feed stored timestamps: they move together with the UTC calendar of their writer.
         val KNOWN_NOW_WITHOUT_CLOCK = mapOf(
-            "animal/Animal.kt" to 2,
             "animal/JdbcAnimalFavoriteCounts.kt" to 1,
             "animal/PostgresqlTravelCatalog.kt" to 1,
             "boot/AdminUserUpdateConfiguration.kt" to 1,
