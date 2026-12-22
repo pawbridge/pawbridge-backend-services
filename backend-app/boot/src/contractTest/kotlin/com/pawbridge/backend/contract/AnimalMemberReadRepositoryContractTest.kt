@@ -24,7 +24,7 @@ class AnimalMemberReadRepositoryContractTest : AnimalRepositoryContractBase() {
     private val created = "2026-10-20 01:02:03.123456"
     private val createdAt = LocalDateTime.of(2026, 10, 20, 1, 2, 3, 123_456_000)
     private val end = LocalDate.of(2026, 11, 1)
-    private val today = LocalDate.of(2027, 1, 1)
+    private val today = LocalDate.of(2025, 1, 1)
     private lateinit var reads: AnimalMemberReads
 
     @BeforeEach
