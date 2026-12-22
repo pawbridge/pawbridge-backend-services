@@ -11,6 +11,10 @@ from app.vision.coat_color import mismatch_against, ranking_weight
 
 MAX_IMAGE_BYTES = 5 * 1024 * 1024
 MAX_PIXELS = 16_000_000
+PHOTO_FORMATS = ("JPEG", "PNG", "MPO")
+# Only these parsers may run: Image.open tries every parser before the format is checked.
+# The JPEG parser also opens MPO; Pillow has no separate MPO entry to name here.
+OPEN_FORMATS = ("JPEG", "PNG")
 CANDIDATE_POOL = 200
 MAX_RESULTS = 20
 # 사망 기록은 살아 있는 후보와 섞지 않고 따로 이만큼만 보여준다.
@@ -32,14 +36,14 @@ def decode_photo(data: bytes) -> Image.Image:
     try:
         with warnings.catch_warnings():
             warnings.simplefilter("error", Image.DecompressionBombWarning)
-            with Image.open(io.BytesIO(data)) as image:
-                if (image.format not in {"JPEG", "PNG", "MPO"}
+            with Image.open(io.BytesIO(data), formats=OPEN_FORMATS) as image:
+                if (image.format not in PHOTO_FORMATS
                         or (getattr(image, "n_frames", 1) != 1 and image.format != "MPO")):
                     raise InvalidPhoto("JPG 또는 PNG 정지 사진을 선택해 주세요")
                 if image.width * image.height > MAX_PIXELS:
                     raise InvalidPhoto("사진 해상도는 1600만 픽셀 이하이어야 합니다")
                 image.verify()
-            with Image.open(io.BytesIO(data)) as image:
+            with Image.open(io.BytesIO(data), formats=OPEN_FORMATS) as image:
                 # Match the gallery: MPO is a primary JPEG plus auxiliary still images.
                 image.seek(0)
                 oriented = ImageOps.exif_transpose(image)
