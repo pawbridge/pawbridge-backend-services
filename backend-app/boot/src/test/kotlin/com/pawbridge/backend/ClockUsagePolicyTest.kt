@@ -68,13 +68,9 @@ class ClockUsagePolicyTest {
         val CLOCK_CREATION = Regex("""\bClock\.(system|systemUTC|systemDefaultZone|fixed|offset|tick)\w*\(""")
         const val SERVICE_CLOCK = "boot/ServiceClockConfiguration.kt"
 
-        // Reads that only need a date (age, today): to be moved to serviceClock next.
         // Suppliers that feed stored timestamps: they move together with the UTC calendar of their writer.
         val KNOWN_NOW_WITHOUT_CLOCK = mapOf(
             "animal/Animal.kt" to 2,
-            "animal/JdbcAnimalDiscovery.kt" to 4,
-            "animal/JdbcAnimalMemberReads.kt" to 1,
-            "animal/JdbcAnimalRecommendations.kt" to 1,
             "animal/JdbcAnimalFavoriteCounts.kt" to 1,
             "animal/PostgresqlTravelCatalog.kt" to 1,
             "boot/AdminUserUpdateConfiguration.kt" to 1,

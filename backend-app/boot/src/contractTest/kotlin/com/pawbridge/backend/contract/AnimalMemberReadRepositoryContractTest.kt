@@ -24,6 +24,7 @@ class AnimalMemberReadRepositoryContractTest : AnimalRepositoryContractBase() {
     private val created = "2026-10-20 01:02:03.123456"
     private val createdAt = LocalDateTime.of(2026, 10, 20, 1, 2, 3, 123_456_000)
     private val end = LocalDate.of(2026, 11, 1)
+    private val today = LocalDate.of(2027, 1, 1)
     private lateinit var reads: AnimalMemberReads
 
     @BeforeEach
@@ -34,13 +35,14 @@ class AnimalMemberReadRepositoryContractTest : AnimalRepositoryContractBase() {
             object : AnimalShelterReads {
                 override fun findByCareRegNo(careRegNo: String?): AnimalShelterReads.Shelter? = null
             },
+            newYearInKorea,
         )
         seedShelter(SHELTER_A, name = "owned-a")
         seedShelter(SHELTER_B, name = "owned-b")
         member(MANUAL_A, SHELTER_A, "MANUAL", "ADOPTED")
         member(APMS_NOTICE_A, SHELTER_A, "APMS_ANIMAL", "NOTICE")
         member(APMS_ADOPTED_A, SHELTER_A, "APMS_ANIMAL", "ADOPTED")
-        member(MANUAL_B, SHELTER_B, "MANUAL", "PROTECT", breed = "synthetic-breed", year = LocalDate.now().year - 3, mark = "synthetic-mark", image = "https://example.invalid/owned-image", favorites = 5)
+        member(MANUAL_B, SHELTER_B, "MANUAL", "PROTECT", breed = "synthetic-breed", year = today.year - 3, mark = "synthetic-mark", image = "https://example.invalid/owned-image", favorites = 5)
         member(MANUAL_ADOPTED_B, SHELTER_B, "MANUAL", "ADOPTED")
     }
 
@@ -61,7 +63,7 @@ class AnimalMemberReadRepositoryContractTest : AnimalRepositoryContractBase() {
         )
         assertThat(byId[MANUAL_B]).isEqualTo(
             Animal(
-                MANUAL_B, "N-$MANUAL_B", "CAT", "synthetic-breed", "UNKNOWN", LocalDate.now().year - 3, 3, "synthetic-mark", "PROTECT",
+                MANUAL_B, "N-$MANUAL_B", "CAT", "synthetic-breed", "UNKNOWN", today.year - 3, 3, "synthetic-mark", "PROTECT",
                 end, "https://example.invalid/owned-image", 5, SHELTER_B, "owned-b", createdAt,
             ),
         )
