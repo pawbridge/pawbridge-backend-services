@@ -27,7 +27,7 @@ import org.springframework.transaction.support.TransactionTemplate
 class AnimalDiscoveryRepositoryContractTest : AnimalRepositoryContractBase() {
     private val analyzer = KoreanSearchAnalyzer()
     private lateinit var discovery: AnimalDiscovery
-    private val today = LocalDate.of(2027, 1, 1)
+    private val today = LocalDate.of(2025, 1, 1)
     private val thisYear = today.year
 
     @BeforeEach

@@ -31,8 +31,8 @@ abstract class AnimalRepositoryContractBase : ApiContractTestBase() {
     @Qualifier("writeTransactionManager")
     protected lateinit var writeManager: JdbcTransactionManager
 
-    /** 2027-01-01 00:30 in Korea, still 2026-12-31 in UTC: a read that ignores the clock or its zone gets another day and year. */
-    protected val newYearInKorea: Clock = Clock.fixed(Instant.parse("2026-12-31T15:30:00Z"), ZoneId.of("Asia/Seoul"))
+    /** 2025-01-01 00:30 in Korea, still 2024-12-31 in UTC. The year is past, so a read that ignores the clock or its zone always gets another day and year. */
+    protected val newYearInKorea: Clock = Clock.fixed(Instant.parse("2024-12-31T15:30:00Z"), ZoneId.of("Asia/Seoul"))
 
     protected fun seedShelter(
         id: Long,

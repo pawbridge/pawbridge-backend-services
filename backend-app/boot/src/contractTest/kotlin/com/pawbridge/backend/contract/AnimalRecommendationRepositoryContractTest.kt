@@ -20,7 +20,7 @@ import org.junit.jupiter.api.Test
 class AnimalRecommendationRepositoryContractTest : AnimalRepositoryContractBase() {
     private val analyzer = KoreanSearchAnalyzer()
     private val python = mockk<PythonAnimalRecommendations>()
-    private val today = LocalDate.of(2027, 1, 1)
+    private val today = LocalDate.of(2025, 1, 1)
     private lateinit var recommendations: AnimalRecommendations
 
     @BeforeEach
