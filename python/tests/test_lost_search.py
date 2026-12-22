@@ -13,6 +13,7 @@ from fastapi.testclient import TestClient
 from PIL import Image
 from app.lost_search import router as api
 from app.lost_search.service import decode_photo, InvalidPhoto, rank_candidates, auxiliary_evidence
+from tests.unsupported_photos import PARSERS, parser_spies, unsupported_photo
 
 
 def photo(format="PNG"):
@@ -43,9 +44,15 @@ class PhotoTest(unittest.TestCase):
             self.assertGreater(red - blue, 200)
 
     def test_other_formats_and_corrupt_bytes_are_rejected(self):
-        for data in (photo("GIF"), b"not an image", b"", photo()[:30]):
+        for data in (b"not an image", b"", photo()[:30]):
             with self.subTest(data_length=len(data)), self.assertRaises(InvalidPhoto):
                 decode_photo(data)
+        # Parser flaws run before any format check, so other formats must never reach theirs.
+        for format in PARSERS:
+            with self.subTest(format=format), parser_spies() as spies:
+                with self.assertRaises(InvalidPhoto):
+                    decode_photo(unsupported_photo(format))
+                self.assertEqual(spies[format].call_count, 0)
 
     def test_exif_orientation_is_applied_and_metadata_removed(self):
         buffer = io.BytesIO()
