@@ -14,6 +14,12 @@ RUN groupadd --system --gid 10001 pawbridge \
  && mkdir -p /app /tmp/pawbridge \
  && chown -R pawbridge:pawbridge /app /tmp/pawbridge
 
+# Drop emSign Root CA - G1 (eMudhra) from the JDK trust store. Mozilla and Chrome distrust its TLS certificates
+# issued after 2026-11-16 because of eMudhra's weak-key intermediates; Java has no date-limited distrust, so it
+# would still trust them. None of the monolith's outbound hosts chain to this root.
+RUN keytool -delete -cacerts -storepass changeit \
+      -alias "cn_emsign_root_ca__g1,o_emudhra_technologies_limited,ou_emsign_pki,c_in [jdk]"
+
 WORKDIR /app
 COPY --chown=pawbridge:pawbridge boot/build/libs/pawbridge-backend-app.jar /app/app.jar
 
