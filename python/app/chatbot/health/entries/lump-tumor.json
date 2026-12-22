@@ -24,7 +24,11 @@
       "혹만져짐",
       "혹 만져짐"
     ],
-    "context": "any"
+    "context": "any",
+    "exclude": [
+      "쪽 혹시",
+      "쪽 혹은"
+    ]
   },
   "summary": [
     {

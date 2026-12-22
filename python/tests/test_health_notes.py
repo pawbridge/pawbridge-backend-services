@@ -257,6 +257,7 @@ class RealDictionaryTest(unittest.TestCase):
             "새끼 2개월령": [("새끼", [young])],
             "모견+자매들 입소, 수유중": [],
             "모견 동시입소, 수유시기": [],
+            "모견+자매들 입소, 피부병, 수유중": [("피부병", ["skin-disease"])],
             "어미(34번, 8kg)가 임신한채 구조되어 보호소에서 출산": [],
             "임신중인어미견": [("임신중", ["pregnant-nursing-mother"])],
             "순함, 심장사상충 치료": [("심장사상충 치료", ["heartworm-positive"])],
@@ -269,6 +270,8 @@ class RealDictionaryTest(unittest.TestCase):
             "피부가안좋은편": [("피부가안좋은", ["skin-disease"])],
             "가슴쪽 혹.": [("가슴쪽 혹", ["lump-tumor"])],
             "왼쪽다리 혹만져짐": [("혹만져짐", ["lump-tumor"])],
+            "왼쪽 혹은 오른쪽 귀": [],
+            "같이 들어옴 피부병 있음": [("피부병", ["skin-disease"])],
             "광견병, 종합 백신 완료": [("광견병, 종합 백신 완료", [rabies, dog])],
             "어미와 같이 구조된 새끼들중 암컷": [("새끼", [young])],
         })

@@ -198,7 +198,7 @@ class RuleHealthRetriever:
         taken = [False] * len(text)
         for phrase in self._excludes + (self._notice_excludes if in_notice else []):
             for found in phrase.finditer(text):
-                for index in range(*found.span()):
+                for index in range(*found.span(phrase.groups)):
                     taken[index] = True
         for alias, pattern in self._aliases_longest_first:
             for found in pattern.finditer(text):
