@@ -102,7 +102,7 @@ def detect_context(text: str, start: int, end: int, limit: int | None = None) ->
     뒤 용어의 결과('음성')를 앞 용어의 것으로 읽지 않도록 거기서 창을 끊는다.
     """
     # '종합백신'처럼 용어 자체가 백신 이름이거나 접종 괄호 안이면 접종 표기다.
-    if VACCINE_WORDS.search(text[start:end]) or _inside_vaccine_list(text, start):
+    if VACCINE_WORDS.search(text[start:end]) or inside_vaccine_list(text, start):
         return "vaccination"
 
     # 접종 낱말은 다음 용어까지 포함해 읽는다('광견병 종합백신 접종'의 '광견병'은 접종 표기다).
@@ -161,7 +161,7 @@ def _inherit_list_context(text: str, hits: list[_Hit], test_aliases: set[str]) -
             current.context = following.context
 
 
-def _inside_vaccine_list(text: str, position: int) -> bool:
+def inside_vaccine_list(text: str, position: int) -> bool:
     """'접종(종합백신/코로나장염/광견병)'처럼 접종 괄호 안에 있는지 본다."""
     open_index = text.rfind("(", 0, position)
     if open_index < 0:
@@ -177,6 +177,7 @@ class RuleHealthRetriever:
     """별칭 사전과 문맥 규칙으로 해설을 찾는다."""
 
     def __init__(self, entries: list[HealthEntry]):
+        self._entries = {entry.id: entry for entry in entries}
         self._alias_map: dict[str, list[HealthEntry]] = {}
         for entry in entries:
             for alias in entry.match.aliases:
@@ -266,6 +267,9 @@ class RuleHealthRetriever:
                 )
             )
         return matches
+
+    def entry(self, entry_id: str) -> HealthEntry:
+        return self._entries[entry_id]
 
     def _find(self, text: str) -> list[tuple[str, str | None]]:
         """글 속의 별칭과 그 자리의 문맥을 앞에서부터 순서대로 돌려준다."""
