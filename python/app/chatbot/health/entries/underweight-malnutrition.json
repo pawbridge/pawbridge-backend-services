@@ -34,6 +34,9 @@
     "context": "any",
     "exclude": [
       "매화마름"
+    ],
+    "exclude_in_notice": [
+      "bcs\\s?[4-9]"
     ]
   },
   "summary": [
