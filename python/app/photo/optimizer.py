@@ -13,6 +13,9 @@ MAX_MPO_FRAMES = 16
 WEBP_QUALITY = 90
 WEBP_METHOD = 4
 MIME_TYPES = {"JPEG": "image/jpeg", "PNG": "image/png", "WEBP": "image/webp"}
+# Only these parsers may run: Image.open tries every parser before the format is checked.
+# The JPEG parser also opens MPO; Pillow has no separate MPO entry to name here.
+OPEN_FORMATS = tuple(MIME_TYPES)
 
 
 class InvalidPhoto(ValueError):
@@ -82,7 +85,7 @@ def optimize_photo(data: bytes) -> OptimizedPhoto:
         raise InvalidPhoto("Photo is empty")
 
     try:
-        with Image.open(BytesIO(data)) as source:
+        with Image.open(BytesIO(data), formats=OPEN_FORMATS) as source:
             if isinstance(source, MpoImageFile):
                 return _preserve_mpo(source, data)
             if source.format not in MIME_TYPES:
@@ -93,7 +96,7 @@ def optimize_photo(data: bytes) -> OptimizedPhoto:
             if getattr(source, "is_animated", False):
                 raise InvalidPhoto("Animated photos are not supported")
             source.verify()
-        with Image.open(BytesIO(data)) as source:
+        with Image.open(BytesIO(data), formats=OPEN_FORMATS) as source:
             source.load()
             photo = ImageOps.exif_transpose(source)
     except Image.DecompressionBombError as exc:

@@ -6,6 +6,7 @@ from unittest.mock import patch
 from PIL import Image, ImageOps
 
 from app.photo.optimizer import InvalidPhoto, PhotoTooLarge, optimize_photo
+from tests.unsupported_photos import PARSERS, parser_spies, unsupported_photo
 
 
 def photo_bytes(mode="RGB", size=(180, 120), format="PNG", **options):
@@ -163,9 +164,15 @@ class PhotoOptimizerTests(unittest.TestCase):
 
     def test_empty_corrupt_truncated_and_unsupported_photo_are_rejected(self):
         valid = photo_bytes()
-        for original in (b"", b"not a photo", valid[:100], photo_bytes(format="GIF")):
+        for original in (b"", b"not a photo", valid[:100]):
             with self.subTest(size=len(original)), self.assertRaises(InvalidPhoto):
                 optimize_photo(original)
+        # Parser flaws run before any format check, so other formats must never reach theirs.
+        for format in PARSERS:
+            with self.subTest(format=format), parser_spies() as spies:
+                with self.assertRaises(InvalidPhoto):
+                    optimize_photo(unsupported_photo(format))
+                self.assertEqual(spies[format].call_count, 0)
 
     def test_animation_is_rejected_without_silently_selecting_first_frame(self):
         output = BytesIO()
