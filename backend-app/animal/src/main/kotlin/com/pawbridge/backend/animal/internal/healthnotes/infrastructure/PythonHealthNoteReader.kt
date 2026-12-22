@@ -8,6 +8,7 @@ import com.pawbridge.backend.animal.internal.healthnotes.application.HealthNoteR
 import com.pawbridge.backend.animal.internal.healthnotes.application.HealthNotesUnavailableException
 import feign.Client
 import feign.Feign
+import feign.FeignException
 import feign.Headers
 import feign.Logger
 import feign.Param
@@ -16,7 +17,9 @@ import feign.RequestLine
 import feign.Retryer
 import feign.codec.Decoder
 import feign.codec.Encoder
+import org.slf4j.LoggerFactory
 import java.nio.charset.StandardCharsets
+import java.util.concurrent.Semaphore
 import java.util.concurrent.TimeUnit
 
 /** 파이썬 챗봇 서비스의 규칙 검색(`/internal/chatbot/health-notes`)을 부른다. LLM을 거치지 않아 짧게 기다린다. */
@@ -27,6 +30,7 @@ class PythonHealthNoteReader(
     client: Client,
 ) : HealthNoteReader {
     private val endpoint: Endpoint
+    private val permits = Semaphore(MAX_CONCURRENT)
 
     init {
         // 파이썬이 칸을 더해도(예: basis) 읽을 수 있게 모르는 칸은 넘긴다.
@@ -44,16 +48,32 @@ class PythonHealthNoteReader(
         if (internalKey.isBlank()) {
             throw HealthNotesUnavailableException()
         }
+        if (!permits.tryAcquire()) {
+            log.warn("공고 건강 표현 읽기 거절 - 동시 호출 {}건 초과", MAX_CONCURRENT)
+            throw HealthNotesUnavailableException()
+        }
         val expressions = try {
             endpoint.read(internalKey, Body(notice, species))
         } catch (failure: Exception) {
-            // Feign 실패에는 키, 주소, 응답 본문이 담길 수 있어 원인으로 붙이거나 기록하지 않는다.
+            // Feign 실패에는 키, 주소, 응답 본문이 담길 수 있어 종류와 상태 코드만 남긴다.
+            log.warn(
+                "공고 건강 표현 읽기 실패 - 예외 종류: {}, 상태 코드: {}",
+                failure.javaClass.simpleName, (failure as? FeignException)?.status(),
+            )
             throw HealthNotesUnavailableException()
+        } finally {
+            permits.release()
         }
         if (expressions == null || expressions.any { it == null }) {
             throw HealthNotesUnavailableException()
         }
         return expressions.filterNotNull()
+    }
+
+    private companion object {
+        // 파이썬은 연결을 16개까지만 받고 챗봇도 같은 연결을 쓴다. 공개 조회가 몰려도 챗봇 몫이 남게 묶는다.
+        const val MAX_CONCURRENT = 4
+        val log: org.slf4j.Logger = LoggerFactory.getLogger(PythonHealthNoteReader::class.java)
     }
 
     @JvmRecord
