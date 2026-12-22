@@ -22,7 +22,6 @@ import org.springframework.data.jpa.domain.support.AuditingEntityListener
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
-import java.time.Year
 
 /**
  * 유기동물 정보 엔티티
@@ -397,24 +396,6 @@ class Animal private constructor(
         if (current > 0) {
             this.favoriteCount = current - 1
         }
-    }
-
-    /**
-     * 나이 계산 (현재 연도 기준)
-     * @return 만 나이
-     */
-    fun getAge(): Int? {
-        val birthYear = this.birthYear ?: return null
-        return Year.now().value - birthYear
-    }
-
-    /**
-     * 공고 종료 임박 여부
-     * @return 3일 이내 종료 시 true
-     */
-    fun isNoticeExpiringSoon(): Boolean {
-        val noticeEndDate = this.noticeEndDate ?: return false
-        return LocalDate.now().plusDays(3).isAfter(noticeEndDate)
     }
 
     // 연관관계 메서드
