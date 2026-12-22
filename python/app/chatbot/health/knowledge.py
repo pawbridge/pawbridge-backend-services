@@ -58,6 +58,9 @@ class HealthMatchRule(BaseModel):
     # 별칭이 이 표현 안에 있으면 무시한다(예: '수유' 해설에 지명 '수유동').
     # 검색기는 모든 해설의 무시 표현을 함께 적용한다. 그 자리에서는 어떤 해설도 찾지 않는다.
     exclude: list[str] = Field(default_factory=list)
+    # 공고에서만 무시하는 표현(정규식). '새끼 3마리와 입소'는 이 동물이 새끼라는 말이 아니지만,
+    # '새끼 3마리 있나요?'라는 질문에는 해설로 답해야 한다.
+    exclude_in_notice: list[str] = Field(default_factory=list)
 
 
 class HealthReview(BaseModel):

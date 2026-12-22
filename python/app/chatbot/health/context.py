@@ -59,6 +59,12 @@ TEST_NAMES = re.compile(VACCINE_NAMES.pattern + r"|키트|지알디아|자이아
 DISEASE_SIGNS = re.compile(
     r"치료|투약|복용|약\s?먹|관리|완화|완치|회복|진단|발병|걸[렸림려]|앓|이겨|생존|보균|증세|격리|있[음는고으어]|심[함하한]|후유증"
 )
+HEARTWORM = re.compile(r"사상충|사사충|heartworm")
+# '치료제', '치료 완료'는 지금 치료받는다는 말이 아니다.
+UNDER_TREATMENT = re.compile(r"\s*치료(?!\s*(?:제|약|완료|후|끝|됨|받))")
+FINDING_STARTS = re.compile(r"(?:^|[,./\-\n])\s*$")
+# 이런 말이 있는 공고의 '심장사상충'은 예방약이나 검사 이름일 수 있다.
+PREVENTION_OR_TEST = re.compile(r"접종|백신|예방|구충|검사|키트|음성|도포")
 # '광견병 완료', '코로나 1차', '켄넬코프 (2회)', 'DHPPL 2차까지 완료'
 DOSE_DONE = re.compile(
     r"\s*(?:(?:\d[차회]\s*(?:까지\s*)?)?(?:완료|맞[음춤])|(?:\d[차회]|\(\s*\d[차회]\s*\))(?=\s*(?:$|[,/)])))"
@@ -304,6 +310,22 @@ def read_together(text: str, hits: list[Hit], in_notice: bool) -> None:
     if in_notice:
         for hit in hits:
             _mark_unknown_result(text, hit)
+            _read_heartworm_without_result(text, hit)
+
+
+def _read_heartworm_without_result(text: str, hit: Hit) -> None:
+    """'심장사상충 치료'와 소견만 적은 '빨간목줄/심장사상충'은 양성이라는 말이 없어도 감염됐다는 뜻이다."""
+    if hit.context is not None or not HEARTWORM.search(hit.alias):
+        return
+    treated = UNDER_TREATMENT.match(text, hit.end)
+    if treated:
+        hit.reading = Reading("positive", hit.start, treated.end())
+    elif (
+        not text[hit.end:].strip(" .\n")
+        and FINDING_STARTS.search(text[:hit.start])
+        and not PREVENTION_OR_TEST.search(text)
+    ):
+        hit.reading = Reading("positive", hit.start, hit.end)
 
 
 def _share_result(text: str, current: Hit, following: Hit, in_notice: bool) -> None:

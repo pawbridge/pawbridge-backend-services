@@ -106,6 +106,9 @@ class RuleHealthRetriever:
         # 이 표현이 차지한 자리에서는 아무 해설도 찾지 않는다.
         excludes = {normalize_text(phrase) for entry in entries for phrase in entry.match.exclude}
         self._excludes = [re.compile(re.escape(phrase)) for phrase in excludes]
+        self._notice_excludes = [
+            re.compile(pattern) for entry in entries for pattern in entry.match.exclude_in_notice
+        ]
 
     def search(self, notice_text: str | None, question: str | None, species: str | None) -> list[HealthMatch]:
         wanted_species = normalize_species(species)
@@ -193,7 +196,7 @@ class RuleHealthRetriever:
         """글 속의 별칭 자리와 문맥을 앞에서부터 순서대로 돌려준다. 이미 찾은 자리는 다시 쓰지 않는다."""
         hits: list[Hit] = []
         taken = [False] * len(text)
-        for phrase in self._excludes:
+        for phrase in self._excludes + (self._notice_excludes if in_notice else []):
             for found in phrase.finditer(text):
                 for index in range(*found.span()):
                     taken[index] = True

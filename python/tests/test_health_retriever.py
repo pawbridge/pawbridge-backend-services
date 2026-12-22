@@ -1,7 +1,7 @@
 import unittest
 
 from app.chatbot.health.context import read_context
-from app.chatbot.health.knowledge import HealthEntry
+from app.chatbot.health.knowledge import HealthEntry, load_entries
 from app.chatbot.health.retriever import RuleHealthRetriever
 
 SOURCE = {
@@ -147,6 +147,19 @@ class RuleHealthRetrieverTest(unittest.TestCase):
         retriever = RuleHealthRetriever([HealthEntry.model_validate(data)])
         self.assertEqual(ids(retriever.search("수유동에서 구조됨", None, "DOG")), [])
         self.assertEqual(ids(retriever.search("수유중, 수유역 근처", None, "DOG")), ["pregnant-nursing-mother"])
+
+    def test_phrase_excluded_in_notices_is_still_answered_as_question(self):
+        """'새끼 3마리와 입소'는 이 동물이 새끼라는 말이 아니지만, '새끼 3마리 있나요?'라는 질문에는 새끼 해설로 답한다."""
+        retriever = RuleHealthRetriever(load_entries())
+        for notice, question, entry_id in (
+            ("새끼 3마리와 함께 입소", "새끼 3마리 있나요?", "neonatal-young"),
+            ("새끼들을 잘 돌봄", "새끼들을 어떻게 돌봐야 하나요?", "neonatal-young"),
+            ("BCS 7/9", "BCS 7이면 비만인가요?", "underweight-malnutrition"),
+            ("진드기 목걸이 착용", "진드기 목걸이 효과 있나요?", "external-parasites"),
+        ):
+            with self.subTest(notice=notice):
+                self.assertEqual(ids(retriever.search(notice, None, "DOG")), [])
+                self.assertEqual(ids(retriever.search(notice, question, "DOG")), [entry_id])
 
     def test_run_together_terms(self):
         self.assertEqual(ids(self.retriever.search("심장사상충양성입니다", None, "DOG")), ["heartworm-positive"])
