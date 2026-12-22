@@ -6,16 +6,19 @@ import com.pawbridge.backend.animal.internal.recommendation.application.AnimalRe
 import com.pawbridge.backend.animal.internal.recommendation.infrastructure.JdbcAnimalRecommendations
 import com.pawbridge.backend.animal.internal.recommendation.infrastructure.PythonAnimalRecommendations
 import com.pawbridge.backend.animal.internal.recommendation.web.AnimalRecommendationController
+import java.time.Clock
 import javax.sql.DataSource
 import org.springframework.beans.factory.annotation.Qualifier
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
+import org.springframework.context.annotation.Import
 import org.springframework.transaction.PlatformTransactionManager
 
 @Configuration(proxyBeanMethods = false)
 @ConditionalOnProperty(prefix = "pawbridge.animal-recommendations", name = ["enabled"], havingValue = "true")
+@Import(ServiceClockConfiguration::class)
 class AnimalRecommendationsConfiguration {
     @Bean
     fun pythonAnimalRecommendations(
@@ -32,8 +35,9 @@ class AnimalRecommendationsConfiguration {
         python: PythonAnimalRecommendations,
         @Qualifier("dataSource") source: DataSource,
         @Qualifier("transactionManager") manager: PlatformTransactionManager,
+        @Qualifier("serviceClock") clock: Clock,
     ): AnimalRecommendations {
-        return JdbcAnimalRecommendations(animals, python, source, manager)
+        return JdbcAnimalRecommendations(animals, python, source, manager, clock)
     }
 
     @Bean

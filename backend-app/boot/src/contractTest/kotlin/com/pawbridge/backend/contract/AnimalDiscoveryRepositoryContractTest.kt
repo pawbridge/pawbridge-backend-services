@@ -27,11 +27,12 @@ import org.springframework.transaction.support.TransactionTemplate
 class AnimalDiscoveryRepositoryContractTest : AnimalRepositoryContractBase() {
     private val analyzer = KoreanSearchAnalyzer()
     private lateinit var discovery: AnimalDiscovery
-    private val thisYear = LocalDate.now().year
+    private val today = LocalDate.of(2027, 1, 1)
+    private val thisYear = today.year
 
     @BeforeEach
     fun build() {
-        discovery = JdbcAnimalDiscovery(source, manager, analyzer)
+        discovery = JdbcAnimalDiscovery(source, manager, analyzer, newYearInKorea)
         seedShelter(1, name = "행복 보호소", address = "서울특별시 강남구 역삼동")
         seedShelter(2, name = "바다 보호소", address = "부산광역시 해운대구")
     }
@@ -114,7 +115,6 @@ class AnimalDiscoveryRepositoryContractTest : AnimalRepositoryContractBase() {
     @Test
     fun `공고 끝나는 날 기한을 줄 때__검색하면__오늘부터 그 날수 안에 끝나는 동물만 주고 기한이 어긋나면 질의 전에 거부한다`() {
         // given
-        val today = LocalDate.now()
         seedAnimal(10, 1, noticeEnd = today.minusDays(1).toString())
         seedAnimal(11, 1, noticeEnd = today.toString())
         seedAnimal(12, 1, noticeEnd = today.plusDays(7).toString())
@@ -282,7 +282,6 @@ class AnimalDiscoveryRepositoryContractTest : AnimalRepositoryContractBase() {
     @Test
     fun `공고 종료가 사흘 안인 보호 중 동물이 있을 때__임박 목록을 읽으면__그 동물만 종료일 순서로 준다`() {
         // given
-        val today = LocalDate.now()
         seedAnimal(10, 1, status = "PROTECT", noticeEnd = today.plusDays(3).toString())
         seedAnimal(11, 1, status = "PROTECT", noticeEnd = today.toString())
         seedAnimal(12, 1, status = "PROTECT", noticeEnd = today.plusDays(4).toString())
