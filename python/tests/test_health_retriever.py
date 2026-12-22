@@ -181,6 +181,17 @@ class RuleHealthRetrieverTest(unittest.TestCase):
         self.assertEqual(ids(self.retriever.search("광견병 종합백신 접종", None, "DOG")), ["rabies-vaccination", "vaccination-notation-dog"])
         self.assertEqual(ids(self.retriever.search("심장사상충 양성 종합백신 접종", None, "DOG")), ["heartworm-positive", "vaccination-notation-dog"])
 
+    def test_vaccine_word_before_term_does_not_hide_its_own_result(self):
+        cases = {
+            "종합백신 1차 접종, 사상충 음성": ["heartworm-negative", "vaccination-notation-dog"],
+            "종합백신 접종 사상충 양성": ["heartworm-positive", "vaccination-notation-dog"],
+            "종합백신 접종, 피부병": ["skin-disease", "vaccination-notation-dog"],
+            "예방접종 광견병": ["rabies-vaccination"],
+        }
+        for notice, expected in cases.items():
+            with self.subTest(notice=notice):
+                self.assertEqual(ids(self.retriever.search(notice, None, "dog")), expected)
+
     def test_absent_after_positive_word(self):
         self.assertEqual(ids(self.retriever.search("파보 의심 없음, 피부병 증상 없음", None, "DOG")), [])
 

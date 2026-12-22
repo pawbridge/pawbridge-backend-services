@@ -110,9 +110,6 @@ def detect_context(text: str, start: int, end: int, limit: int | None = None) ->
     separator = SEPARATORS.search(full_window)
     if separator:
         full_window = full_window[:separator.start()]
-    before = text[max(0, start - 4):start]
-    if VACCINE_WORDS.search(before):
-        return "vaccination"
     vaccine = VACCINE_WORDS.search(full_window)
 
     # 결과 낱말(양성, 음성)은 다음 용어 앞까지만 읽는다.
@@ -132,6 +129,11 @@ def detect_context(text: str, start: int, end: int, limit: int | None = None) ->
     found = [(match.start(), name) for match, name in candidates if match]
     if found:
         return min(found)[1]
+    # 앞의 접종 낱말('예방접종 광견병')은 용어에 자기 결과가 없고 쉼표 같은 구분자로 끊기지 않았을 때만 따른다.
+    # '종합백신 접종, 사상충 음성'의 '접종'은 사상충에 대한 말이 아니다.
+    before = SEPARATORS.split(text[max(0, start - 4):start])[-1]
+    if VACCINE_WORDS.search(before):
+        return "vaccination"
     return None
 
 
