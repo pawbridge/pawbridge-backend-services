@@ -26,6 +26,11 @@ SAME_TEST_GAP = re.compile(
 )
 # 쉼표로 끊긴 결과는 다시 검사했다는 말이 있을 때만 이어진 결과로 본다.
 TESTED_AGAIN = re.compile(r"\d차|재검|치료|후|최종")
+# 뒤 결과는 글이 거기서 끝날 때만 따른다. '음성 확인 예정', '음성 시 퇴원'처럼 모르는 말이 이어지면 첫 결과를 그대로 둔다.
+SETTLED_END = re.compile(
+    r"\s*(?:(?:으?로|판정|전환|확인됨|확인|나옴|나왔음|완료|입니다|임|됨)\s*)*(?:$|[,./;·\n)\]]|\d차|(?:이?었)?다가|에서|→|->)"
+)
+TREATED = re.compile(r"\s*(?:치료|투약)")
 # 이어진 결과를 찾는 범위
 RESULTS_WINDOW = 40
 
@@ -87,11 +92,15 @@ VACCINE_LIST_BACK_GAP = re.compile(r"(?:[ \t,/·&+]|및|와|과|\d차)*\Z")
 # 이름 뒤에 차수, 날짜, '맞음' 같은 말만 있고 나열이 끝나거나 다음 백신 이름이 와야 접종 나열이다.
 # 다른 말이 있으면('허피스 약먹는중') 병 이야기다. 되풀이된 글에서 느려지지 않게 되돌아가지 않는 묶음(`*+`)을 쓴다.
 VACCINE_LIST_TAIL = re.compile(
-    r"(?:[ \t()&+]|\d차|(?>\d{1,4}\s?[./년월-]\s?\d{1,2}(?:\s?[./월-]\s?\d{1,2})?일?)"
-    r"|추가|까지|모두|완료|접종|백신|예방|주사|실시|맞[음춤힘]|예정|필요|완|및|와|과)*+"
+    r"(?:[ \t()&+~'’\d년월일차회각씩등-]|[./](?=\d)"
+    r"|추가|까지|모두|완료|접종|백신|예방|주사|실시|맞(?:[음춤힘]|았음|혔음)|예정|필요|완|및|와|과)*+"
     rf"(?:$|[,/·;.\n]|{VACCINE_NAMES.pattern})"
 )
-DOSE_IN_PARENTHESES = re.compile(r"\(\s*\d차\s*\)")
+DOSE_IN_PARENTHESES = re.compile(r"\s?\(\s*\d[차회]\s*\)")
+# 백신 이름과 뒤의 '접종' 사이가 이만큼 가까울 때만 '접종 예정', '미접종'이 그 백신의 말이다.
+# '종합백신 1차 2차 접종 예정', '종합백신 1차 광견병 미접종'의 뒷말은 다른 접종의 것이다.
+OWN_VACCINATION_GAP = re.compile(r"\s*(?:\(?\s*\d[차회]\s*\)?)?\s*미?\Z")
+OWN_DOSE = re.compile(r"\s*(?:\(\s*\d[차회]\s*\)|\d[차회])")
 ONLY_VACCINE = re.compile(r"광견|공수병|rabies")
 COMBINED_VACCINE = re.compile(r"백신|dhpp|fvrcp|접종")
 # '예방접종 광견병', '예방주사: 켄넬코프'처럼 접종 낱말 바로 뒤에 온 이름. '접종 완료 범백', '접종해도 파보'의 이름은 병이다.
@@ -210,12 +219,14 @@ def _latest_result(following: str, name: str, match: re.Match[str], start: int, 
         for words, context in ((NEGATIVE_WORDS, "negative"), (POSITIVE_RESULT, "positive"))
         for found in words.finditer(following, match.end())
     )
-    last = match.end()
+    previous = last = match.end()
     for result_start, result_end, context in results:
-        gap = following[last:result_start]
-        if not SAME_TEST_GAP.match(gap) or ("," in gap and not TESTED_AGAIN.search(gap)):
+        gap = following[previous:result_start]
+        if not SAME_TEST_GAP.match(gap) or (re.search(r"[,\n]", gap) and not TESTED_AGAIN.search(gap)):
             break
-        last, name = result_end, context
+        previous = result_end
+        if SETTLED_END.match(following, result_end) or (context == "positive" and TREATED.match(following, result_end)):
+            last, name = result_end, context
     return Reading(name, start, end + last)
 
 
@@ -230,6 +241,9 @@ def _vaccine_record(text: str, start: int, end: int, clause: str, in_notice: boo
     if in_notice:
         denied = NOT_VACCINATED.match(text[word_end:word_end + CONTEXT_WINDOW])
         if denied or text[max(0, word_start - 1):word_start] == "미":
+            if own < 0 and not OWN_VACCINATION_GAP.match(text[end:word_start]):
+                dose = OWN_DOSE.match(text, end)
+                return Reading("vaccination", start, dose.end() if dose else end)
             return Reading("unvaccinated", start, word_end + (denied.end() if denied else 0))
     around = _vaccine_parentheses(text, start)
     if around:

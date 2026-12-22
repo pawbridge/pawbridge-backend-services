@@ -153,6 +153,14 @@ class RealDictionaryTest(unittest.TestCase):
             "종합백신, 켄넬코프 맞음": [("종합백신, 켄넬코프", [dog])],
             "종합백신 1차 완료 2차 접종 예정": [("종합백신 1차 완료", [dog])],
             "종합백신 완료 광견병 미접종": [("종합백신 완료", [dog])],
+            "종합백신 1차 2차 접종 예정": [("종합백신 1차", [dog])],
+            "종합백신 1차 맞음 2차 접종 예정": [("종합백신 1차", [dog])],
+            "종합백신(1차) 완료 2차 접종 예정": [("종합백신(1차)", [dog])],
+            "종합백신 1차 광견병 미접종": [("종합백신 1차", [dog])],
+            "종합백신, 켄넬코프 (1회)": [("종합백신, 켄넬코프 (1회)", [dog])],
+            "종합백신, 켄넬코프 각 1회씩": [("종합백신, 켄넬코프", [dog])],
+            "종합백신, 켄넬코프 맞았음": [("종합백신, 켄넬코프", [dog])],
+            "종합백신, 켄넬코프 '24.11.20": [("종합백신, 켄넬코프", [dog])],
         })
         cat = "vaccination-notation-cat"
         self.assert_notes({
@@ -166,6 +174,7 @@ class RealDictionaryTest(unittest.TestCase):
             "접종 완료 (사상충 양성)": [("사상충 양성", ["heartworm-positive"]), ("접종", [dog])],
             "예방접종 완료 (피부병 치료중)": [("피부병", ["skin-disease"]), ("예방접종", [dog])],
             "1차접종 탈모 심함": [("탈모", ["hair-loss"]), ("1차접종", [dog])],
+            "종합백신, 켄넬코프 11/20 발병": [("켄넬코프", ["dog-respiratory"]), ("종합백신", [dog])],
             "접종 완료 켄넬코프": [("켄넬코프", ["dog-respiratory"]), ("접종", [dog])],
             "접종 후 켄넬코프": [("켄넬코프", ["dog-respiratory"]), ("접종", [dog])],
             "켄넬코프 치료 후 접종": [("켄넬코프", ["dog-respiratory"]), ("접종", [dog])],
@@ -180,7 +189,7 @@ class RealDictionaryTest(unittest.TestCase):
     def test_vaccination_not_done_is_not_a_vaccine_record(self):
         self.assert_notes({
             text: [] for text in ("접종 안함", "광견병 접종 안함", "종합백신 미접종", "예방접종 미완료", "접종 이력 없음", "접종 예정",
-                              "예방접종 안되어 있음", "접종 안된 상태", "접종 하지 않음", "접종(X)")
+                              "예방접종 안되어 있음", "접종 안된 상태", "종합백신 1차 미접종", "종합백신 1차 접종 안함", "접종 하지 않음", "접종(X)")
         })
 
     def test_negative_and_unknown_results_are_not_diseases(self):
@@ -216,6 +225,9 @@ class RealDictionaryTest(unittest.TestCase):
             "외상은 없으나 파행": [("파행", ["lameness"])],
             "파보 양성 증상 없음": [("파보 양성", ["parvovirus-positive"])],
         })
+
+    def test_button_does_not_take_letters_from_the_line_above(self):
+        self.assert_notes({"중성화 완료\n피부병 치료중": [("피부병", ["skin-disease"])]})
 
     def test_repeated_doses_do_not_stall_the_reader(self):
         """되풀이된 차수에서 정규식이 되돌아가며 멈추지 않는다. 고치기 전에는 16번에 6초가 걸렸다."""
@@ -256,6 +268,16 @@ class RealDictionaryTest(unittest.TestCase):
             "사상충 양성 → 음성": [("사상충 양성 → 음성", negative)],
             "사상충 음성, 양성 종양": [("종양", ["lump-tumor"]), ("사상충 음성", negative)],
             "사상충+ 치료중": [("사상충+", positive)],
+            # 아직 나오지 않은 결과는 따르지 않는다. 뒤에 모르는 말이 이어져도 첫 결과를 둔다.
+            "심장사상충 양성, 치료 후 음성 확인 예정": [("심장사상충 양성", positive)],
+            "심장사상충 양성, 재검 음성 시 중성화 예정": [("심장사상충 양성", positive)],
+            "사상충 양성 치료 후 음성 나오면 입양 가능": [("사상충 양성", positive)],
+            "사상충 양성, 치료 후 음성 아님": [("사상충 양성", positive)],
+            "사상충 음성, 재검 양성 시 재상담": [("사상충 음성", negative)],
+            "사상충 양성 판정, 재검 음성": [("사상충 양성 판정, 재검 음성", negative)],
+            "사상충 양성 치료 완료 후 음성 확인됨": [("사상충 양성 치료 완료 후 음성", negative)],
+            "사상충 1차 음성 2차 양성 치료중": [("사상충 1차 음성 2차 양성", positive)],
+            "사상충 음성\n검사 결과 양성": [("사상충 음성", negative)],
         })
 
     def test_vaccine_record_does_not_take_a_disease_on_another_line(self):

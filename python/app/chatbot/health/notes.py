@@ -20,7 +20,7 @@ from app.chatbot.health.retriever import (
 
 # 낱말 앞에 붙은 글자('뒷다리 절단'의 '뒷')를 함께 보여 줄 최대 길이. 더 길면 띄어쓰기 없이 이어 쓴 다른 말로 본다.
 MAX_WORD_PREFIX = 4
-WORD_PREFIX = re.compile(r"[0-9a-z가-힣]*$")
+WORD_PREFIX = re.compile(r"[0-9a-z가-힣]*\Z")
 OTHER_RESULT = re.compile("|".join(words.pattern for words in (NEGATIVE_WORDS, POSITIVE_WORDS, VACCINE_WORDS)) + "|없[음슴다고]")
 CONFIRMED = re.compile(POSITIVE_RESULT.pattern + "|확진")
 # '기력이 없', '예후가 좋지'처럼 말 중간에서 끝나는 사전 낱말과, 그 뒤에 이어 보여 줄 나머지 말
