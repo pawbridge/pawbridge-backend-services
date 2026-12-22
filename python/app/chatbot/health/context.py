@@ -51,7 +51,7 @@ NOT_VACCINATED = re.compile(
 )
 # 병 이름이면서 백신 이름인 낱말. 피부병 같은 다른 낱말은 옆에 '접종'이 있어도 접종 기록으로 읽지 않는다.
 VACCINE_NAMES = re.compile(
-    r"dhpp|fvrcp|광견|공수병|rabies|켄넬코프|코로나|ccv|홍역|디스템퍼|distemper|cdv|파보|parvo|cpv"
+    r"종합[&+]|dhpp|fvrcp|광견|공수병|rabies|켄넬코프|코로나|ccv|홍역|디스템퍼|distemper|cdv|파보|parvo|cpv"
     r"|범백|panleuk|fpv|허피스|헤르페스|herpes|칼리시|비기관염|백혈병|felv|사상충|사사충|heartworm"
 )
 TEST_NAMES = re.compile(VACCINE_NAMES.pattern + r"|키트|지알디아|자이아디아|지아디아|giardia|fiv|에이즈|면역결핍")
@@ -332,7 +332,8 @@ def _share_vaccine_after(text: str, current: Hit, following: Hit) -> None:
     gap = text[current.end:following.start]
     if not VACCINE_LIST_BACK_GAP.match(gap) or DISEASE_SIGNS.search(gap):
         return
-    if COMBINED_VACCINE.search(following.alias) and re.search(r"[,/·]", gap):
+    # 광견병은 백신으로만 적으므로 '광견병, 종합백신 완료'처럼 쉼표가 있어도 접종 나열이다.
+    if COMBINED_VACCINE.search(following.alias) and re.search(r"[,/·]", gap) and not ONLY_VACCINE.search(current.alias):
         return
     current.reading = Reading("vaccination", current.start, following.reading.end)
 

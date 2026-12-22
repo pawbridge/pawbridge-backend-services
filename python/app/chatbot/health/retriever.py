@@ -98,14 +98,14 @@ class RuleHealthRetriever:
             for alias in entry.match.aliases:
                 self._alias_map.setdefault(normalize_text(alias), []).append(entry)
         # 긴 별칭을 먼저 찾아 '심장사상충' 안의 '사상충'을 두 번 세지 않는다.
-        self._aliases_longest_first = sorted(self._alias_map, key=len, reverse=True)
+        # 낱말이 정규식 저장 한도(512개)를 넘으면 찾을 때마다 새로 만들어 느려지므로 미리 만들어 둔다.
+        self._aliases_longest_first = [
+            (alias, re.compile(re.escape(alias))) for alias in sorted(self._alias_map, key=len, reverse=True)
+        ]
         # 별칭이 다른 낱말(지명 등)의 일부로 나오는 표현. 어느 해설에 적혀 있든
         # 이 표현이 차지한 자리에서는 아무 해설도 찾지 않는다.
-        self._excludes = sorted(
-            {normalize_text(phrase) for entry in entries for phrase in entry.match.exclude},
-            key=len,
-            reverse=True,
-        )
+        excludes = {normalize_text(phrase) for entry in entries for phrase in entry.match.exclude}
+        self._excludes = [re.compile(re.escape(phrase)) for phrase in excludes]
 
     def search(self, notice_text: str | None, question: str | None, species: str | None) -> list[HealthMatch]:
         wanted_species = normalize_species(species)
@@ -194,11 +194,11 @@ class RuleHealthRetriever:
         hits: list[Hit] = []
         taken = [False] * len(text)
         for phrase in self._excludes:
-            for found in re.finditer(re.escape(phrase), text):
+            for found in phrase.finditer(text):
                 for index in range(*found.span()):
                     taken[index] = True
-        for alias in self._aliases_longest_first:
-            for found in re.finditer(re.escape(alias), text):
+        for alias, pattern in self._aliases_longest_first:
+            for found in pattern.finditer(text):
                 start, end = found.span()
                 if any(taken[start:end]):
                     continue

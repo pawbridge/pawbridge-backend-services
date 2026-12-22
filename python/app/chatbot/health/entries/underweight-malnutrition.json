@@ -33,7 +33,19 @@
     ],
     "context": "any",
     "exclude": [
-      "매화마름"
+      "매화마름",
+      "bcs4",
+      "bcs 4",
+      "bcs5",
+      "bcs 5",
+      "bcs6",
+      "bcs 6",
+      "bcs7",
+      "bcs 7",
+      "bcs8",
+      "bcs 8",
+      "bcs9",
+      "bcs 9"
     ]
   },
   "summary": [

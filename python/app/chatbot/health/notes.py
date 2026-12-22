@@ -144,7 +144,8 @@ def _explaining_parentheses(text: str, hits: list[NoticeAliasMatch], expression_
 def _word_start(text: str, start: int, floor: int) -> int:
     # 띄어쓰기 없이 이어 쓴 '사상충음성파보양성'에서 앞 낱말의 '음성'은 파보에 붙이지 않는다.
     prefix = WORD_PREFIX.search(OTHER_RESULT.split(text[floor:start])[-1])
-    length = len(prefix.group()) if prefix else 0
+    # '10.28광견병'의 숫자는 날짜의 일부다.
+    length = len(prefix.group()) if prefix and not prefix.group().isdigit() else 0
     return start - length if length <= MAX_WORD_PREFIX else start
 
 

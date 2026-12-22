@@ -229,8 +229,36 @@ class RealDictionaryTest(unittest.TestCase):
             "파보 양성 증상 없음": [("파보 양성", ["parvovirus-positive"])],
         })
 
-    def test_button_does_not_take_letters_from_the_line_above(self):
-        self.assert_notes({"중성화 완료\n피부병 치료중": [("피부병", ["skin-disease"])]})
+    def test_button_does_not_take_letters_that_belong_to_other_words(self):
+        self.assert_notes({
+            "중성화 완료\n피부병 치료중": [("피부병", ["skin-disease"])],
+            "10.28광견병 접종": [("광견병 접종", ["rabies-vaccination"])],
+        })
+
+    def test_wording_found_in_real_notices(self):
+        """2026년 11월 보호중 공고 5,998건을 읽고 찾은 표기. 낱말이 다른 뜻으로 쓰인 자리에는 그 풀이를 달지 않는다."""
+        dog, rabies, young = "vaccination-notation-dog", "rabies-vaccination", "neonatal-young"
+        self.assert_notes({
+            "종합&광견병 백신, 심장사상충약": [("종합&광견병 백신", [dog, rabies])],
+            "종합+코로나 접종": [("종합+코로나 접종", [dog])],
+            "광견병, 종합백신 완료(05/13)": [("광견병, 종합백신 완료", [rabies, dog])],
+            "피부상태 안좋음": [("피부상태 안좋음", ["skin-disease"])],
+            "피부상태 불량": [("피부상태 불량", ["skin-disease"])],
+            "피부상태 양호": [],
+            "갈색 진드기목걸이 착용": [],
+            "사상충예방약복용,진드기구제제": [],
+            "귀가 아래로 처짐": [],
+            "BCS 7/9": [],
+            "새끼 3마리와 함께 구조": [],
+            "새끼들은 잘 보살핌": [],
+            "어미와 같이 구조된 새끼들중 암컷": [("새끼", [young])],
+        })
+        self.assert_notes({
+            "수유자묘": [("수유자묘", [young])],
+            "수유냥 5주 추정": [("수유냥", [young])],
+            "분유 수유 중입니다": [("분유 수유", [young])],
+            "눈꼽, 콧물": [("눈꼽", ["cat-upper-respiratory", "conjunctivitis"])],
+        }, species="cat")
 
     def test_repeated_doses_do_not_stall_the_reader(self):
         """되풀이된 차수에서 정규식이 되돌아가며 멈추지 않는다. 고치기 전에는 16번에 6초가 걸렸다."""
