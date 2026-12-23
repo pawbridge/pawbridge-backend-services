@@ -1,6 +1,7 @@
 package com.pawbridge.backend.contract
 
 import com.fasterxml.jackson.databind.ObjectMapper
+import com.pawbridge.backend.store.internal.application.StoreConflictException
 import com.pawbridge.backend.store.internal.application.StoreInvalidRequestException
 import com.pawbridge.backend.store.internal.catalogwrite.infrastructure.JpaCatalogCategories
 import com.pawbridge.backend.store.internal.catalogwrite.infrastructure.JpaCatalogOptions
@@ -110,7 +111,7 @@ class StoreCatalogWriteJpaContractTest : JpaContractBase() {
 
         // then
         assertThat(count("SELECT count(*) FROM pawbridge_store.categories WHERE id = ?", leaf.id!!)).isZero()
-        assertThatThrownBy { categories.deleteCategory(parent.id) }.isInstanceOf(IllegalStateException::class.java)
+        assertThatThrownBy { categories.deleteCategory(parent.id) }.isInstanceOf(StoreConflictException::class.java).hasFieldOrPropertyWithValue("errorCode", "CATEGORY_HAS_CHILDREN")
         assertThat(sqlStateOf { categories.deleteCategory(used.id) }).`as`("A product references it").isEqualTo(FOREIGN_KEY_VIOLATION)
         assertThatThrownBy { categories.deleteCategory(99_999_999L) }.isInstanceOf(StoreInvalidRequestException::class.java)
         assertThat(count("SELECT count(*) FROM pawbridge_store.categories")).isEqualTo(2)
@@ -203,8 +204,8 @@ class StoreCatalogWriteJpaContractTest : JpaContractBase() {
         // then
         assertThat(row("pawbridge_store.products", "id", free.id!!).get("status").asText()).isEqualTo("DELETED")
         assertThat(count("SELECT count(*) FROM pawbridge_store.product_skus WHERE product_id = ?", free.id!!)).`as`("Soft delete").isEqualTo(1)
-        assertThatThrownBy { products.deleteProduct(free.id) }.isInstanceOf(IllegalStateException::class.java)
-        assertThatThrownBy { products.deleteProduct(carted.id) }.isInstanceOf(IllegalStateException::class.java)
+        assertThatThrownBy { products.deleteProduct(free.id) }.isInstanceOf(StoreConflictException::class.java).hasFieldOrPropertyWithValue("errorCode", "PRODUCT_ALREADY_DELETED")
+        assertThatThrownBy { products.deleteProduct(carted.id) }.isInstanceOf(StoreConflictException::class.java).hasFieldOrPropertyWithValue("errorCode", "PRODUCT_IN_CART")
         assertThat(row("pawbridge_store.products", "id", carted.id!!).get("status").asText()).isEqualTo("ACTIVE")
         assertThatThrownBy { products.deleteProduct(99_999_999L) }.isInstanceOf(StoreInvalidRequestException::class.java)
     }
@@ -245,10 +246,10 @@ class StoreCatalogWriteJpaContractTest : JpaContractBase() {
         assertThat(extra.groupId).isEqualTo(unused.id)
         assertThat(count("SELECT count(*) FROM pawbridge_store.option_groups")).isEqualTo(1)
         assertThat(count("SELECT count(*) FROM pawbridge_store.option_values")).isEqualTo(1)
-        assertThatThrownBy { options.deleteOptionValue(used.values!!.single().id) }.isInstanceOf(IllegalStateException::class.java)
-        assertThatThrownBy { options.deleteOptionGroup(used.id) }.isInstanceOf(IllegalStateException::class.java)
+        assertThatThrownBy { options.deleteOptionValue(used.values!!.single().id) }.isInstanceOf(StoreConflictException::class.java).hasFieldOrPropertyWithValue("errorCode", "OPTION_VALUE_IN_USE")
+        assertThatThrownBy { options.deleteOptionGroup(used.id) }.isInstanceOf(StoreConflictException::class.java).hasFieldOrPropertyWithValue("errorCode", "OPTION_GROUP_IN_USE")
         assertThatThrownBy { options.createOptionGroup(request(OptionGroupRequest::class.java, """{"name":"쓰임"}""")) }
-            .isInstanceOf(IllegalStateException::class.java)
+            .isInstanceOf(StoreConflictException::class.java).hasFieldOrPropertyWithValue("errorCode", "OPTION_GROUP_ALREADY_EXISTS")
     }
 
     private companion object {
