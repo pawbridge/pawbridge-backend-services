@@ -28,7 +28,7 @@ import java.time.Clock
     havingValue = "true",
     matchIfMissing = false,
 )
-@Import(UserAnimalActivitiesModuleConfiguration::class)
+@Import(ServiceClockConfiguration::class, UserAnimalActivitiesModuleConfiguration::class)
 class UserAnimalActivitiesConfiguration {
     /** Same writer JDBC as the activities; the update joins the favorite transaction and opens none of its own. */
     @Bean
@@ -42,23 +42,24 @@ class UserAnimalActivitiesConfiguration {
         @Qualifier("writeTransactionManager") manager: PlatformTransactionManager,
         animals: UserAnimalActivities.AnimalLookup,
         counts: AnimalFavoriteCounts,
+        @Qualifier("serviceClock") clock: Clock,
     ): UserAnimalActivities {
         val write = TransactionTemplate(manager)
         val read = TransactionTemplate(manager)
         read.isReadOnly = true
-        return JdbcUserAnimalActivities(jdbc, write, read, animals, counts)
+        return JdbcUserAnimalActivities(jdbc, write, read, animals, counts, clock)
     }
 
-    // A private UTC clock: the window is computed from the instant, and other Clock beans keep their own zones.
     @Bean
     fun favoriteNotifications(
         @Qualifier("writeJdbc") jdbc: JdbcTemplate,
         @Qualifier("writeTransactionManager") manager: PlatformTransactionManager,
         animals: UserAnimalActivities.AnimalLookup,
+        @Qualifier("serviceClock") clock: Clock,
     ): FavoriteNotifications {
         val read = TransactionTemplate(manager)
         read.isReadOnly = true
-        return JdbcFavoriteNotifications(jdbc, read, animals, Clock.systemUTC())
+        return JdbcFavoriteNotifications(jdbc, read, animals, clock)
     }
 
     @Bean

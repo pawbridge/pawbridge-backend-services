@@ -15,10 +15,8 @@ import org.springframework.jdbc.support.GeneratedKeyHolder
 import org.springframework.transaction.support.TransactionOperations
 import java.sql.PreparedStatement
 import java.sql.SQLException
-import java.sql.Timestamp
+import java.time.Clock
 import java.time.LocalDateTime
-import java.util.Calendar
-import java.util.TimeZone
 import java.util.function.Supplier
 
 /** Provider protocol I/O precedes this adapter; account creation and session creation stay separate. */
@@ -27,11 +25,15 @@ class JdbcSocialLogin(
     private val transactions: TransactionOperations,
     private val sessions: JdbcAuthSessionStore,
     private val nicknames: Supplier<String>,
-    private val now: Supplier<LocalDateTime>,
+    private val clock: Clock,
 ) : SocialLogin {
 
-    constructor(jdbc: JdbcOperations, transactions: TransactionOperations, sessions: JdbcAuthSessionStore) :
-        this(jdbc, transactions, sessions, defaultNicknames(jdbc), Supplier { LocalDateTime.now() })
+    constructor(
+        jdbc: JdbcOperations,
+        transactions: TransactionOperations,
+        sessions: JdbcAuthSessionStore,
+        clock: Clock,
+    ) : this(jdbc, transactions, sessions, defaultNicknames(jdbc, clock), clock)
 
     override fun load(registrationId: String?, attributes: MutableMap<String, Any?>): SocialUser {
         val profile = SocialProfile.from(registrationId, attributes)
@@ -96,7 +98,7 @@ class JdbcSocialLogin(
     private fun insertUser(profile: SocialProfile, nickname: String): SocialUser {
         val email = profile.email
         val name = profile.name
-        val timestamp = now.get()
+        val timestamp = LocalDateTime.now(clock)
         val generated = GeneratedKeyHolder()
         jdbc.update(
             PreparedStatementCreator { connection ->
@@ -110,8 +112,8 @@ class JdbcSocialLogin(
                     statement.setString(6, null)
                     statement.setString(7, profile.provider)
                     statement.setString(8, profile.providerId)
-                    statement.setTimestamp(9, Timestamp.valueOf(timestamp), utc())
-                    statement.setTimestamp(10, Timestamp.valueOf(timestamp), utc())
+                    statement.setObject(9, timestamp)
+                    statement.setObject(10, timestamp)
                     statement
                 } catch (failure: Throwable) {
                     closeFailed(statement, failure)
@@ -140,8 +142,8 @@ class JdbcSocialLogin(
                 "created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?)"
 
         // One generator per adapter, shared by every call, like the bound method reference it replaces.
-        private fun defaultNicknames(jdbc: JdbcOperations): Supplier<String> {
-            val generator = SocialNicknameGenerator(JdbcUserNicknameStore(jdbc))
+        private fun defaultNicknames(jdbc: JdbcOperations, clock: Clock): Supplier<String> {
+            val generator = SocialNicknameGenerator(JdbcUserNicknameStore(jdbc, clock))
             return Supplier { generator.generateUniqueNickname() }
         }
 
@@ -162,7 +164,5 @@ class JdbcSocialLogin(
                 failure.addSuppressed(closing)
             }
         }
-
-        private fun utc(): Calendar = Calendar.getInstance(TimeZone.getTimeZone("UTC"))
     }
 }
