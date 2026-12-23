@@ -23,7 +23,7 @@ import org.springframework.transaction.TransactionDefinition
 import org.springframework.transaction.support.TransactionOperations
 import org.springframework.transaction.support.TransactionTemplate
 import java.sql.ResultSet
-import java.sql.SQLException
+import java.time.Clock
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -37,19 +37,22 @@ class JdbcAnimalMemberReads : AnimalMemberReads {
     private val jdbc: NamedParameterJdbcOperations
     private val reads: TransactionOperations
     private val shelters: AnimalShelterReads
+    private val clock: Clock
 
-    constructor(source: DataSource, manager: PlatformTransactionManager, shelters: AnimalShelterReads) :
-        this(NamedParameterJdbcTemplate(source), memberRead(manager), shelters)
+    constructor(source: DataSource, manager: PlatformTransactionManager, shelters: AnimalShelterReads, clock: Clock) :
+        this(NamedParameterJdbcTemplate(source), memberRead(manager), shelters, clock)
 
     // Package-private in Java; public on the JVM here because Kotlin has no package-private.
     internal constructor(
         jdbc: NamedParameterJdbcOperations,
         reads: TransactionOperations,
         shelters: AnimalShelterReads,
+        clock: Clock,
     ) {
         this.jdbc = jdbc
         this.reads = reads
         this.shelters = shelters
+        this.clock = clock
     }
 
     override fun findByCareRegNo(careRegNo: String?): Shelter? {
@@ -65,7 +68,7 @@ class JdbcAnimalMemberReads : AnimalMemberReads {
                 jdbc.query(
                     "SELECT " + COLUMNS + FROM + " WHERE a.id IN (:ids)",
                     MapSqlParameterSource("ids", ArrayList(ids)),
-                    RowMapper { row, index -> animal(row, index) },
+                    RowMapper { row, _ -> animal(row) },
                 )
             }!!
         } catch (failure: RuntimeException) {
@@ -118,7 +121,7 @@ class JdbcAnimalMemberReads : AnimalMemberReads {
                         " WHERE a.shelter_id=:shelterId AND a.api_source='MANUAL'" + sorting.orderBy +
                         " LIMIT :limit OFFSET :offset",
                     parameters,
-                    RowMapper { row, index -> animal(row, index) },
+                    RowMapper { row, _ -> animal(row) },
                 )
                 if (sorting.collectionJoin) {
                     // Hibernate6 root identity deduplication happens AFTER SQL LIMIT/OFFSET.
@@ -205,6 +208,27 @@ class JdbcAnimalMemberReads : AnimalMemberReads {
         private val updatedAt: LocalDateTime?,
         private val animals: List<AnimalSortProperties>?,
     )
+
+    private fun animal(row: ResultSet): Animal {
+        val year = row.getObject("birth_year", Int::class.javaObjectType)
+        return Animal(
+            row.getObject("id", Long::class.javaObjectType),
+            row.getString("apms_notice_no"),
+            row.getString("species"),
+            row.getString("breed"),
+            row.getString("gender"),
+            year,
+            if (year == null) null else LocalDate.now(clock).year - year,
+            row.getString("special_mark"),
+            row.getString("status"),
+            row.getObject("notice_end_date", LocalDate::class.java),
+            row.getString("image_url"),
+            row.getObject("favorite_count", Int::class.javaObjectType),
+            row.getObject("shelter_id", Long::class.javaObjectType),
+            row.getString("shelter_name"),
+            row.getObject("created_at", LocalDateTime::class.java),
+        )
+    }
 
     companion object {
         private const val FROM =
@@ -346,30 +370,6 @@ class JdbcAnimalMemberReads : AnimalMemberReads {
                 joins.toString(),
                 if (orders.isEmpty()) "" else " ORDER BY " + orders.joinToString(","),
                 collectionJoin,
-            )
-        }
-
-        @JvmStatic
-        @Throws(SQLException::class)
-        @Suppress("UNUSED_PARAMETER")
-        fun animal(row: ResultSet, index: Int): Animal {
-            val year = row.getObject("birth_year", Int::class.javaObjectType)
-            return Animal(
-                row.getObject("id", Long::class.javaObjectType),
-                row.getString("apms_notice_no"),
-                row.getString("species"),
-                row.getString("breed"),
-                row.getString("gender"),
-                year,
-                if (year == null) null else LocalDate.now().year - year,
-                row.getString("special_mark"),
-                row.getString("status"),
-                row.getObject("notice_end_date", LocalDate::class.java),
-                row.getString("image_url"),
-                row.getObject("favorite_count", Int::class.javaObjectType),
-                row.getObject("shelter_id", Long::class.javaObjectType),
-                row.getString("shelter_name"),
-                row.getObject("created_at", LocalDateTime::class.java),
             )
         }
     }
