@@ -74,6 +74,14 @@ subprojects {
                 implementation 'org.jetbrains.kotlin:kotlin-reflect'
                 implementation 'com.fasterxml.jackson.module:jackson-module-kotlin'
             }
+            // Spring Boot 3.4.11 manages Tomcat 10.1.48. 10.1.63 fixes the WebSocket close busy wait (CVE-2026-77791)
+            // and the AsyncContext.dispatch() connection leak and CPU use (CVE-2026-137115, CVE-2026-137599) that the
+            // chat socket and the note SSE stream reach. A constraint only raises the version of what a module already uses.
+            constraints {
+                ['tomcat-embed-core', 'tomcat-embed-el', 'tomcat-embed-websocket'].each { artifact ->
+                    implementation("org.apache.tomcat.embed:${artifact}:10.1.63")
+                }
+            }
             testImplementation platform('org.junit:junit-bom:5.11.4')
             testImplementation 'org.junit.jupiter:junit-jupiter'
             testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
