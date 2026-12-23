@@ -4,14 +4,10 @@ import com.pawbridge.backend.community.internal.post.application.AdminPostStatis
 import com.pawbridge.backend.community.internal.post.application.AdminPostStatisticsQuery.BoardTypeStats
 import com.pawbridge.backend.community.internal.post.application.AdminPostStatisticsQuery.DailyPostStats
 import com.pawbridge.backend.community.internal.post.application.AdminPostStatisticsQuery.PostPeriodStatsResponse
-import java.sql.Timestamp
 import java.time.Clock
 import java.time.LocalDate
 import java.time.LocalDateTime
-import java.time.ZoneId
 import java.time.temporal.ChronoUnit
-import java.util.Calendar
-import java.util.TimeZone
 import org.springframework.http.HttpStatus
 import org.springframework.jdbc.core.JdbcOperations
 import org.springframework.jdbc.core.PreparedStatementSetter
@@ -28,7 +24,7 @@ class JdbcAdminPostStatisticsQuery(
 
     override fun today(): Long =
         todayTransaction.execute {
-            val start = LocalDate.now(clock.withZone(ZoneId.systemDefault())).atStartOfDay()
+            val start = LocalDate.now(clock).atStartOfDay()
             query(
                 TODAY_SQL,
                 start,
@@ -42,7 +38,7 @@ class JdbcAdminPostStatisticsQuery(
             if (startDate == null ||
                 endDate == null ||
                 startDate.isAfter(endDate) ||
-                endDate.isAfter(LocalDate.now(clock.withZone(SEOUL))) ||
+                endDate.isAfter(LocalDate.now(clock)) ||
                 ChronoUnit.DAYS.between(startDate, endDate) >= 366
             ) {
                 throw ResponseStatusException(HttpStatus.BAD_REQUEST, "오늘까지 최대 366일의 올바른 조회 기간이 필요합니다.")
@@ -74,9 +70,8 @@ class JdbcAdminPostStatisticsQuery(
         jdbc.query(
             sql,
             PreparedStatementSetter { statement ->
-                val utc = Calendar.getInstance(TimeZone.getTimeZone("UTC"))
-                statement.setTimestamp(1, Timestamp.valueOf(start), utc)
-                statement.setTimestamp(2, Timestamp.valueOf(end), utc)
+                statement.setObject(1, start)
+                statement.setObject(2, end)
             },
             mapper,
         )
@@ -88,11 +83,11 @@ class JdbcAdminPostStatisticsQuery(
         """.trimIndent() + "\n"
 
         private val DAILY_SQL = """
-            SELECT CAST(created_at + INTERVAL '9 hours' AS DATE) AS post_date, COUNT(post_id) AS post_count
+            SELECT CAST(created_at AS DATE) AS post_date, COUNT(post_id) AS post_count
             FROM pawbridge_community.posts
             WHERE created_at >= ? AND created_at < ? AND deleted_at IS NULL
-            GROUP BY CAST(created_at + INTERVAL '9 hours' AS DATE)
-            ORDER BY CAST(created_at + INTERVAL '9 hours' AS DATE)
+            GROUP BY CAST(created_at AS DATE)
+            ORDER BY CAST(created_at AS DATE)
         """.trimIndent() + "\n"
 
         private val BOARD_SQL = """
@@ -100,7 +95,5 @@ class JdbcAdminPostStatisticsQuery(
             WHERE created_at >= ? AND created_at < ? AND deleted_at IS NULL
             GROUP BY board_type
         """.trimIndent() + "\n"
-
-        private val SEOUL = ZoneId.of("Asia/Seoul")
     }
 }

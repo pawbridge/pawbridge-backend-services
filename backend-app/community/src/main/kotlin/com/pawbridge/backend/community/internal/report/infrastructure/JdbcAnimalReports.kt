@@ -18,7 +18,6 @@ import java.sql.ResultSet
 import java.time.Clock
 import java.time.LocalDate
 import java.time.LocalDateTime
-import java.time.ZoneId
 import java.util.Locale
 import org.springframework.dao.InvalidDataAccessApiUsageException
 import org.springframework.http.HttpStatus
@@ -333,9 +332,9 @@ class JdbcAnimalReports(
         }
     }
 
-    private fun today(): LocalDate = LocalDate.ofInstant(clock.instant(), ZoneId.of("Asia/Seoul"))
+    private fun today(): LocalDate = LocalDate.now(clock)
 
-    private fun now(): LocalDateTime = LocalDateTime.ofInstant(clock.instant(), ZoneId.systemDefault())
+    private fun now(): LocalDateTime = LocalDateTime.now(clock)
 
     private fun validate(request: Draft?, photos: List<PostUpload?>?) {
         if (request == null ||
