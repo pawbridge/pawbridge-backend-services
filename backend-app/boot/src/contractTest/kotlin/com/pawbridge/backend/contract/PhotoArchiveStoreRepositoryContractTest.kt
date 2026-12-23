@@ -75,7 +75,7 @@ class PhotoArchiveStoreRepositoryContractTest : AnimalRepositoryContractBase() {
     }
 
     @Test
-    fun `이미 훑고 지나간 동물의 사진 주소가 나중에 생기거나 바뀌었을 때__다음 탐색을 하면__보호소에 있는 동물만 바로 대기로 만든다`() {
+    fun `이미 훑고 지나간 동물의 사진 주소가 나중에 생기거나 바뀌었을 때__탐색하면__보호소에 있는 동물은 다음 회차에 떠난 동물은 훑기 차례에 대기로 만든다`() {
         // given
         apms(10, null)
         apms(11, "https://fixture.invalid/old.jpg")
@@ -98,6 +98,12 @@ class PhotoArchiveStoreRepositoryContractTest : AnimalRepositoryContractBase() {
         assertThat(archive(14, 2)).isEqualTo("PENDING|1|0|https://fixture.invalid/second.jpg")
         assertThat(archive(12, 1)).`as`("보호소를 떠난 동물은 전체 훑기가 맡는다").isNull()
         assertThat(seen).`as`("앞뒤 공백만 다른 13번은 바뀐 것이 아니다").isEqualTo(3)
+
+        // when: 훑기 위치가 맨 위로 돌아온 다음 회차
+        store.discover(10)
+
+        // then
+        assertThat(archive(12, 1)).isEqualTo("PENDING|1|0|https://fixture.invalid/late.jpg")
     }
 
     @Test
