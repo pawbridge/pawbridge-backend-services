@@ -137,9 +137,17 @@ class RuleHealthRetriever:
                 reason = f"공고의 '{alias}'({context or '문맥 없음'})"
                 notice_matches.append(HealthMatch(chosen, 0.9, reason))
         # 최대 3개에서 밀려도 병 해설이 남도록 병이 있는 것 → 음성 → 접종 표기 순으로 둔다(stable sort라 같은 등급은 글 순서).
+        asked = set(results)
         for match in sorted(notice_matches, key=lambda item: CONTEXT_ORDER[item.entry.match.context]):
             results.setdefault(match.entry.id, match)
-        return list(results.values())[:MAX_RESULTS]
+        # 양성으로 확인된 병은 '마름', '피부 각질' 같은 상태가 앞에 여럿 적혀 있어도 3개 안에 남긴다. 순서는 바꾸지 않는다.
+        kept = sorted(
+            results.values(),
+            key=lambda item: (
+                item.entry.id not in asked, CONTEXT_ORDER[item.entry.match.context], item.entry.match.context != "positive"
+            ),
+        )[:MAX_RESULTS]
+        return [match for match in results.values() if match in kept]
 
     def blocked_entry_ids(self, notice_text: str | None, question: str | None, species: str | None) -> set[str]:
         """'피부병 없음', '사상충 음성', '접종(코로나장염)'처럼 규칙이 병 해설을 막은 자리의 해설 id.
