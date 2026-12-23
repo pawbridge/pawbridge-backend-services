@@ -19,8 +19,9 @@ def similar_animals(request: Request, species: Literal['DOG', 'CAT'], animal_id:
         return recommend_animals(animal_id, species)
     except RecommendationSourceUnavailable:
         # 기준 동물의 지금 사진이 없어(원본 404 등) 갤러리에 벡터가 없다. 다시 시도해도 사진이 올라오기
-        # 전에는 같은 결과라 고장(503)이 아니라 "비슷한 동물 없음"으로 답한다. 건수는 이 로그로 센다.
-        logger.info('Animal recommendation empty: animal_id=%s reason=SOURCE_FEATURES_NOT_READY', animal_id)
+        # 전에는 같은 결과라 고장(503)이 아니라 "비슷한 동물 없음"으로 답한다. 건수를 이 로그로 세는데,
+        # 운영 사진 검색 서비스는 앱 로그를 WARNING부터 남기므로 INFO로 낮추지 않는다.
+        logger.warning('Animal recommendation empty: animal_id=%s reason=SOURCE_FEATURES_NOT_READY', animal_id)
         return []
     except Exception as exc:
         reason = ('GALLERY_CONTRACT_UNAVAILABLE' if isinstance(exc, RecommendationGalleryUnavailable)
