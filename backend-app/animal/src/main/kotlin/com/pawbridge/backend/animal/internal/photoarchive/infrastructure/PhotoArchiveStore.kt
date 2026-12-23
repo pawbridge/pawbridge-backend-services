@@ -54,6 +54,11 @@ class PhotoArchiveStore(
             for (animal in sweep) {
                 observe(animal)
             }
+            // 위 두 목록을 먼저 반영한 뒤에 찾아야 같은 동물을 두 번 보지 않는다.
+            val changed = changedSources(limit)
+            for (animal in changed) {
+                observe(animal)
+            }
             val newCursor = if (added.isEmpty()) cursors[0] else added[added.size - 1].id
             val sweepCursor = if (sweep.isEmpty()) {
                 jdbc.queryForObject(
@@ -68,7 +73,7 @@ class PhotoArchiveStore(
                 newCursor,
                 sweepCursor,
             )
-            added.size + sweep.size
+            added.size + sweep.size + changed.size
         }!!
     }
 
@@ -78,6 +83,28 @@ class PhotoArchiveStore(
                 " AND " + bound + " LIMIT ?",
             RowMapper { row, _ -> AnimalSource(row.getLong(1), row.getString(2), row.getString(3), row.getString(4)) },
             cursor,
+            limit,
+        )
+    }
+
+    /**
+     * 보호소에 있는 동물 중 지금 사진 주소가 보관 기록과 다른 동물을 최근 등록 순서로 찾는다.
+     * 등록 뒤에 사진 주소가 붙은 동물은 new_cursor가 이미 지나가서, 이 조회가 없으면 전체 훑기가
+     * 한 바퀴 돌아올 때까지(하루 이상) 보관되지 않는다. 떠난 동물은 전체 훑기에 맡긴다.
+     */
+    private fun changedSources(limit: Int): List<AnimalSource> {
+        return jdbc.query(
+            "SELECT a.id,a.apms_desertion_no,a.image_url,a.image_url2 FROM pawbridge_animal.animals a " +
+                "LEFT JOIN pawbridge_animal.apms_photo_archive p1 ON p1.animal_id=a.id AND p1.slot=1 " +
+                "LEFT JOIN pawbridge_animal.apms_photo_archive p2 ON p2.animal_id=a.id AND p2.slot=2 " +
+                "WHERE a.api_source='APMS_ANIMAL' AND a.apms_desertion_no IS NOT NULL " +
+                "AND a.status IN ('NOTICE','PROTECT') AND (" +
+                "NULLIF(BTRIM(a.image_url,?),'') COLLATE \"C\" IS DISTINCT FROM p1.source_url COLLATE \"C\" OR " +
+                "NULLIF(BTRIM(a.image_url2,?),'') COLLATE \"C\" IS DISTINCT FROM p2.source_url COLLATE \"C\") " +
+                "ORDER BY a.id DESC LIMIT ?",
+            RowMapper { row, _ -> AnimalSource(row.getLong(1), row.getString(2), row.getString(3), row.getString(4)) },
+            TRIMMED_CHARACTERS,
+            TRIMMED_CHARACTERS,
             limit,
         )
     }
@@ -226,5 +253,8 @@ class PhotoArchiveStore(
 
     companion object {
         private const val APMS = "api_source='APMS_ANIMAL' AND apms_desertion_no IS NOT NULL"
+
+        // javaTrim이 지우는 문자(U+0020 이하)와 같다. PostgreSQL 문자열에는 U+0000이 들어갈 수 없어 뺀다.
+        private val TRIMMED_CHARACTERS = ('\u0001'..' ').joinToString("")
     }
 }
