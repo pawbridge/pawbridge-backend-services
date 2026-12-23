@@ -1,5 +1,6 @@
 package com.pawbridge.backend.store.internal.directorder.infrastructure
 
+import com.pawbridge.backend.store.internal.application.StoreConflictException
 import com.pawbridge.backend.store.internal.application.StoreInvalidRequestException
 import com.pawbridge.backend.store.internal.directorder.infrastructure.jpa.repository.ProductRepository
 import com.pawbridge.backend.store.internal.directorder.infrastructure.jpa.repository.ProductSKURepository
@@ -70,7 +71,7 @@ class JpaStockAdjustments(
                 val sku: ProductSKU = byId[id]
                     ?: throw IllegalArgumentException("SKU not found after product lock")
                 if (decrease && product.status != ProductStatus.ACTIVE) {
-                    throw IllegalStateException("Product cannot be ordered in its current state")
+                    throw StoreConflictException(StoreConflictException.Conflict.PRODUCT_NOT_ORDERABLE)
                 }
                 if (decrease) {
                     sku.decreaseStock(quantities[id]!!)
