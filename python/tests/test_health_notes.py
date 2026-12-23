@@ -222,6 +222,7 @@ class RealDictionaryTest(unittest.TestCase):
         self.assert_notes({text: [] for text in (
             "파보 감염 이력 없음", "파보 감염 안됨", "파보 의심증상 없음", "파보 증상은 없음", "심장사상충 감염되지 않음",
             "피부병 없는 건강한 아이", "피부병 발견되지 않음", "피부병(무)", "피부병 X", "설사 안함", "호흡기 이상 없음",
+            "외관상 다친곳 없음", "다친 곳 전혀 없음", "다친 곳은 보이지 않음", "다친데도 없음", "눈 이상무", "절룩거림 없음",
             "슬개골 정상", "구토, 설사 없음", "외상 및 질병 없음", "예후 좋음", "피부병 x 순함",
         )})
         self.assert_notes({
@@ -237,7 +238,7 @@ class RealDictionaryTest(unittest.TestCase):
 
     def test_wording_found_in_real_notices(self):
         """2026년 11월 보호중 공고 5,998건을 읽고 찾은 표기. 낱말이 다른 뜻으로 쓰인 자리에는 그 풀이를 달지 않는다."""
-        dog, rabies, young = "vaccination-notation-dog", "rabies-vaccination", "neonatal-young"
+        dog, rabies = "vaccination-notation-dog", "rabies-vaccination"
         self.assert_notes({
             "종합&광견병 백신, 심장사상충약": [("종합&광견병 백신", [dog, rabies])],
             "종합+코로나 접종": [("종합+코로나 접종", [dog])],
@@ -247,19 +248,7 @@ class RealDictionaryTest(unittest.TestCase):
             "피부상태 양호": [],
             "갈색 진드기목걸이 착용": [],
             "사상충예방약복용,진드기구제제": [],
-            "귀가 아래로 처짐": [],
             "BCS 7/9": [],
-            "새끼 3마리와 함께 구조": [],
-            "새끼들은 잘 보살핌": [],
-            "새끼랑 둘이 함께 입소": [],
-            "새끼와 같이 구조": [],
-            "새끼포유중": [],
-            "새끼 2개월령": [("새끼", [young])],
-            "모견+자매들 입소, 수유중": [],
-            "모견 동시입소, 수유시기": [],
-            "모견+자매들 입소, 피부병, 수유중": [("피부병", ["skin-disease"])],
-            "어미(34번, 8kg)가 임신한채 구조되어 보호소에서 출산": [],
-            "임신중인어미견": [("임신중", ["pregnant-nursing-mother"])],
             "순함, 심장사상충 치료": [("심장사상충 치료", ["heartworm-positive"])],
             "빨간목줄/심장사상충": [("심장사상충", ["heartworm-positive"])],
             "외상 및 염증, 심장사상충": [("외상", ["wound-trauma"]), ("심장사상충", ["heartworm-positive"])],
@@ -273,16 +262,72 @@ class RealDictionaryTest(unittest.TestCase):
             "왼쪽 혹은 오른쪽 귀": [],
             "같이 들어옴 피부병 있음": [("피부병", ["skin-disease"])],
             "광견병, 종합 백신 완료": [("광견병, 종합 백신 완료", [rabies, dog])],
-            "어미와 같이 구조된 새끼들중 암컷": [("새끼", [young])],
         })
         self.assert_notes({
-            "수유자묘": [("수유자묘", [young])],
-            "수유냥 5주 추정": [("수유냥", [young])],
-            "분유 수유 중입니다": [("분유 수유", [young])],
-            "사람을 경계함,자묘 수유중": [("수유중", ["pregnant-nursing-mother"])],
-            "어미 고양이 로드킬로 자연사": [],
             "눈꼽, 콧물": [("눈꼽", ["cat-upper-respiratory", "conjunctivitis"])],
         }, species="cat")
+
+    def test_young_or_mother_is_not_a_health_expression(self):
+        """임신, 출산, 새끼는 병이나 증상이 아니라 돌봄 이야기라 버튼으로 만들지 않는다. 함께 적힌 건강 표현은 그대로 나온다."""
+        self.assert_notes({
+            "임신중인어미견": [],
+            "수유중, 새끼 2개월령": [],
+            "젖먹이, 어미없이 발견": [],
+            "출산 직후, 심장사상충 감염": [("심장사상충 감염", ["heartworm-positive"])],
+            "새끼 강아지, 저체온": [("저체온", ["hypothermia"])],
+            "저체중": [("저체중", ["underweight-malnutrition"])],
+            "상처(임신중)": [("상처", ["wound-trauma"])],
+        })
+
+    def test_other_words_containing_an_alias_are_not_that_condition(self):
+        self.assert_notes({
+            "두귀가 처짐, 순함": [],
+            "유선 처짐": [],
+            "췌장염 병원 치료중": [],
+            "이마신생물, 짖음": [("이마신생물", ["lump-tumor"])],
+            "뒷다리에 힘이 없음": [],
+            "함부로 만지면 다쳐요": [],
+            "안 다쳤음": [],
+        })
+
+    def test_conditions_written_in_other_ways(self):
+        """2026년 10~12월 공고에서 풀이가 있는데도 버튼이 나오지 않던 표기."""
+        thin, weak, skin = "underweight-malnutrition", "lethargy", "skin-disease"
+        wound, eye, tooth = "wound-trauma", "eye-disease-general", "dental-tartar"
+        self.assert_notes({
+            "약간 여윔, 온순": [("여윔", [thin])],
+            "야윈상태": [("야윈", [thin])],
+            "마른 편": [("마른 편", [thin])],
+            "작고마른체형": [("작고마른체형", [thin])],
+            "많이 야위었고 소심함": [("야위었고", [thin])],
+            "많이 말랐으며 순함": [("말랐으며", [thin])],
+            "전신쇠약": [("전신쇠약", [weak])],
+            "기력 소진": [("기력 소진", [weak])],
+            "힘이 없고 웅크리고 있음": [("힘이 없고", [weak])],
+            "기립 못함": [("기립 못함", ["recumbency"])],
+            "뒷다리 절룩거림": [("절룩거림", ["lameness"])],
+            "뒷다리를 저는 듯함": [("뒷다리를 저는", ["lameness"])],
+            "피부가약간안좋은편": [("피부가약간안좋은편", [skin])],
+            "피부 발적": [("피부 발적", [skin])],
+            "알로페시아": [("알로페시아", ["hair-loss"])],
+            "콧등 까짐": [("까짐", [wound])],
+            "앞다리 찰과상": [("찰과상", [wound])],
+            "다친 상태로 입소": [("다친", [wound])],
+            "눈 백탁": [("백탁", [eye])],
+            "각막혼탁": [("각막혼탁", [eye])],
+            "양쪽 눈 상태 안좋음": [("눈 상태 안좋음", [eye])],
+            "우안 못뜸": [("우안 못뜸", [eye])],
+            "치아상태불량": [("치아상태불량", [tooth])],
+            "치아상태 좋지 않음": [("치아상태 좋지 않음", [tooth])],
+            "치아상태 양호": [],
+            "양쪽 시력 없음": [("시력 없음", ["blindness"])],
+            "후지 발목 절단": [("발목 절단", ["amputation"])],
+            "묽은변": [("묽은변", ["diarrhea-vomiting"])],
+            "자궁허니아": [("자궁허니아", ["hernia"])],
+            "사상춤 감염": [("사상춤 감염", ["heartworm-positive"])],
+            "순함, 사상춤 치료": [("사상춤 치료", ["heartworm-positive"])],
+            "심장 사상충 음성": [("심장 사상충 음성", ["heartworm-negative"])],
+        })
 
     def test_repeated_doses_do_not_stall_the_reader(self):
         """되풀이된 차수에서 정규식이 되돌아가며 멈추지 않는다. 고치기 전에는 16번에 6초가 걸렸다."""

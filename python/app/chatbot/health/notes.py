@@ -6,7 +6,7 @@
 
 import re
 import unicodedata
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 from app.chatbot.health.answer import build_evidence, health_cards, sources_for
 from app.chatbot.health.context import NEGATIVE_WORDS, POSITIVE_RESULT, POSITIVE_WORDS, VACCINE_WORDS, closing_parenthesis
@@ -23,8 +23,10 @@ MAX_WORD_PREFIX = 4
 WORD_PREFIX = re.compile(r"[0-9a-z가-힣]*\Z")
 OTHER_RESULT = re.compile("|".join(words.pattern for words in (NEGATIVE_WORDS, POSITIVE_WORDS, VACCINE_WORDS)) + "|없[음슴다고]")
 CONFIRMED = re.compile(POSITIVE_RESULT.pattern + "|확진")
-# '기력이 없', '예후가 좋지'처럼 말 중간에서 끝나는 사전 낱말과, 그 뒤에 이어 보여 줄 나머지 말
-UNFINISHED = re.compile(r" .*[없못절옇러좋지라봐]$")
+# 임신, 출산, 새끼는 병이나 증상이 아니라 돌봄 이야기라 버튼으로 만들지 않는다. 챗봇은 이 해설을 계속 쓴다.
+NOT_HEALTH_EXPRESSIONS = {"neonatal-young", "pregnant-nursing-mother"}
+# '기력이 없', '예후가 좋지', '말랐'처럼 말 중간에서 끝나는 사전 낱말과, 그 뒤에 이어 보여 줄 나머지 말
+UNFINISHED = re.compile(r" .*[없못절옇러좋지라봐않]$|(?:말랐|야위|여위|다쳤|절룩|힘이없|기운이없|안좋|좋지|안 좋)$")
 REST_OF_WORD = re.compile(r"[가-힣]{0,4}")
 REST_OF_PHRASE = re.compile(r"[가-힣]{0,4}(?: ?(?:않|못|함)[가-힣]{0,3})?")
 # 풀이가 같은 이웃 표현을 한 표현으로 묶는 간격('파보(-) 코로나(-)')
@@ -47,7 +49,11 @@ def health_notes(retriever: RuleHealthRetriever, notice_text: str | None, specie
     같은 풀이는 한 번만 보여 준다. 여러 표현에 걸리면 확진된 표현에, 없으면 먼저 나온 표현에 붙인다.
     """
     text = normalize_text(notice_text)
-    expressions = _join_same_notes(text, _expressions(text, retriever.notice_alias_matches(notice_text, species)))
+    hits = [
+        replace(hit, entry_ids=tuple(name for name in hit.entry_ids if name not in NOT_HEALTH_EXPRESSIONS))
+        for hit in retriever.notice_alias_matches(notice_text, species)
+    ]
+    expressions = _join_same_notes(text, _expressions(text, hits))
 
     shown: set[str] = set()
     for expression in sorted(expressions, key=lambda item: not CONFIRMED.search(text, item.start, item.end)):
