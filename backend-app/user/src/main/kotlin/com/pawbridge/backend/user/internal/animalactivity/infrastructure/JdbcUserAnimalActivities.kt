@@ -17,15 +17,10 @@ import com.pawbridge.backend.user.internal.profile.application.UserNotFoundExcep
 import org.springframework.dao.DataIntegrityViolationException
 import org.springframework.jdbc.core.JdbcOperations
 import org.springframework.jdbc.core.RowMapper
-import org.springframework.jdbc.support.SqlValue
 import org.springframework.transaction.support.TransactionOperations
-import java.sql.PreparedStatement
-import java.sql.Timestamp
+import java.time.Clock
 import java.time.LocalDateTime
-import java.util.Calendar
-import java.util.TimeZone
 import java.util.function.Function
-import java.util.function.Supplier
 import java.util.stream.Collectors
 
 class JdbcUserAnimalActivities(
@@ -34,16 +29,8 @@ class JdbcUserAnimalActivities(
     private val read: TransactionOperations,
     private val animals: AnimalLookup,
     private val counts: AnimalFavoriteCounts,
-    private val now: Supplier<LocalDateTime?>,
+    private val clock: Clock,
 ) : UserAnimalActivities {
-
-    constructor(
-        jdbc: JdbcOperations,
-        write: TransactionOperations,
-        read: TransactionOperations,
-        animals: AnimalLookup,
-        counts: AnimalFavoriteCounts,
-    ) : this(jdbc, write, read, animals, counts, Supplier { LocalDateTime.now() })
 
     /** The favorite row and the animal's count commit or roll back together; an absent animal rejects the add. */
     override fun add(currentUserId: Long, animalId: Long): Favorite {
@@ -52,14 +39,14 @@ class JdbcUserAnimalActivities(
                 throw FavoriteActivityRejectedException(Reason.ALREADY_EXISTS)
             }
             requireUser(currentUserId)
-            val created: LocalDateTime? = now.get()
+            val created = LocalDateTime.now(clock)
             val id: Long? = try {
                 jdbc.queryForObject(
                     INSERT_FAVORITE,
                     Long::class.javaObjectType,
                     currentUserId,
                     animalId,
-                    timestamp(created),
+                    created,
                 )
             } catch (conflict: DataIntegrityViolationException) {
                 throw FavoriteActivityRejectedException(Reason.ALREADY_EXISTS)
@@ -93,12 +80,11 @@ class JdbcUserAnimalActivities(
             jdbc.query(
                 SELECT_FAVORITES,
                 RowMapper { rs, _ ->
-                    val value: Timestamp? = rs.getTimestamp("created_at", utc())
                     Favorite(
                         rs.getLong("favorite_id"),
                         rs.getLong("user_id"),
                         rs.getLong("animal_id"),
-                        value?.toLocalDateTime(),
+                        rs.getObject("created_at", LocalDateTime::class.java),
                     )
                 },
                 currentUserId,
@@ -210,16 +196,5 @@ class JdbcUserAnimalActivities(
         private const val EXISTS_FAVORITE =
             "SELECT EXISTS(SELECT 1 FROM pawbridge_user.favorites WHERE user_id=? AND animal_id=?)"
         private const val EXISTS_USER = "SELECT EXISTS(SELECT 1 FROM pawbridge_user.users WHERE user_id=?)"
-
-        private fun utc(): Calendar = Calendar.getInstance(TimeZone.getTimeZone("UTC"))
-
-        private fun timestamp(value: LocalDateTime?): SqlValue = object : SqlValue {
-            override fun setValue(statement: PreparedStatement, index: Int) {
-                statement.setTimestamp(index, Timestamp.valueOf(value), utc())
-            }
-
-            override fun cleanup() {
-            }
-        }
     }
 }

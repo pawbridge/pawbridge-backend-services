@@ -22,12 +22,8 @@ import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import org.springframework.dao.InvalidDataAccessApiUsageException
-import java.time.Clock
-import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
-import java.time.ZoneOffset
-import java.util.function.Supplier
 
 /**
  * Read-side user repositories called directly: nickname and profile lookups, the contact projections, the favorite
@@ -42,7 +38,7 @@ class UserQueryRepositoryContractTest : UserRepositoryContractBase() {
     fun `닉네임이 있는 회원과 없는 회원일 때__닉네임 저장소로 조회하고 중복을 확인하면__대소문자를 무시하고 본인도 센다`() {
         // given
         insertUser(9_941_001, nickname = "MixedCase")
-        val nicknames = JdbcUserNicknameStore(write)
+        val nicknames = JdbcUserNicknameStore(write, koreanClock(modified))
 
         // when
         // then
@@ -61,7 +57,7 @@ class UserQueryRepositoryContractTest : UserRepositoryContractBase() {
         insertUser(9_941_003, nickname = "Bystander")
         val before = userRow(9_941_002)
         val bystander = userRow(9_941_003)
-        val nicknames = JdbcUserNicknameStore(write, Supplier { modified })
+        val nicknames = JdbcUserNicknameStore(write, koreanClock(modified))
 
         // when
         nicknames.updateNickname(9_941_002, "AfterName")
@@ -69,7 +65,7 @@ class UserQueryRepositoryContractTest : UserRepositoryContractBase() {
         // then
         val after = userRow(9_941_002)
         assertThat(after.get("nickname").asText()).isEqualTo("AfterName")
-        assertThat(after.get("updated_at").asText()).isEqualTo(storedWallClock(modified))
+        assertThat(after.get("updated_at").asText()).isEqualTo(modified.toString())
         assertThat(omitting(after, "nickname", "updated_at")).isEqualTo(omitting(before, "nickname", "updated_at"))
         assertThat(userRow(9_941_003)).isEqualTo(bystander)
         assertThatThrownBy { nicknames.updateNickname(9_941_999, "Nobody") }.isInstanceOf(IllegalStateException::class.java)
@@ -112,7 +108,7 @@ class UserQueryRepositoryContractTest : UserRepositoryContractBase() {
         assertThat(profile.nickname).isEqualTo("회원9942001")
         assertThat(profile.provider).isEqualTo("GOOGLE")
         assertThat(profile.role).isEqualTo("ROLE_ADMIN")
-        assertThat(profile.createdAt.toString()).isEqualTo(shownInJvmZone("2025-01-01 01:02:03.123456"))
+        assertThat(profile.createdAt.toString()).isEqualTo("2025-01-01T01:02:03.123456")
         assertThat(withoutTime.createdAt).isNull()
     }
 
@@ -238,6 +234,7 @@ class UserQueryRepositoryContractTest : UserRepositoryContractBase() {
     // ---- Directory --------------------------------------------------------------------------------------------
 
     @Test
+    @Tag("timezone-sensitive")
     fun `키워드가 이메일 이름 닉네임에 걸릴 때__목록을 조회하면__대소문자를 무시하고 역할과 함께 걸러 일곱 필드를 준다`() {
         // given
         seedDirectory()
@@ -260,7 +257,7 @@ class UserQueryRepositoryContractTest : UserRepositoryContractBase() {
         assertThat(alice.nickname).isEqualTo("앨리스")
         assertThat(alice.provider).isEqualTo("LOCAL")
         assertThat(alice.role).isEqualTo("ROLE_USER")
-        assertThat(alice.createdAt.toString()).isEqualTo(shownInJvmZone("2025-01-01 00:00:01"))
+        assertThat(alice.createdAt.toString()).isEqualTo("2025-01-01T00:00:01")
         assertThat(byName.content().map { it.userId }).containsExactly(9_947_001L)
         assertThat(byNickname.content().map { it.userId }).containsExactly(9_947_002L)
         assertThat(withRole.content().map { it.userId }).containsExactly(9_947_003L)
@@ -329,7 +326,7 @@ class UserQueryRepositoryContractTest : UserRepositoryContractBase() {
     fun `서울 날짜 경계의 가입 시각일 때__일별로 조회하면__서울 날짜로 묶은 행만 날짜순으로 주고 0을 채우지 않는다`() {
         // given
         seedSignups()
-        val statistics = JdbcSignupStatisticsQuery(write, readOnlyTransaction(), Clock.systemUTC())
+        val statistics = JdbcSignupStatisticsQuery(write, readOnlyTransaction(), koreanClock(modified))
 
         // when
         val daily = statistics.daily(LocalDate.of(2026, 3, 1), LocalDate.of(2026, 3, 3))
@@ -347,8 +344,8 @@ class UserQueryRepositoryContractTest : UserRepositoryContractBase() {
     fun `기간 안에 듬성한 가입이 있을 때__기간별로 조회하면__서울의 오늘 기준으로 빠진 날을 0으로 채운다`() {
         // given
         seedSignups()
-        val clock = Clock.fixed(Instant.parse("2026-03-04T05:00:00Z"), ZoneOffset.UTC)
-        val statistics = JdbcSignupStatisticsQuery(write, readOnlyTransaction(), clock)
+        // 00:30 in Korea is still the day before in UTC.
+        val statistics = JdbcSignupStatisticsQuery(write, readOnlyTransaction(), koreanClock(LocalDateTime.of(2026, 3, 4, 0, 30)))
 
         // when
         val periods = statistics.periods()
@@ -372,10 +369,10 @@ class UserQueryRepositoryContractTest : UserRepositoryContractBase() {
     }
 
     private fun seedSignups() {
-        insertUser(9_948_001, createdAt = "2026-03-01 14:59:59.999999")
-        insertUser(9_948_002, createdAt = "2026-03-01 15:00:00")
-        insertUser(9_948_003, createdAt = "2026-03-02 03:00:00")
-        insertUser(9_948_004, createdAt = "2026-03-04 03:00:00")
+        insertUser(9_948_001, createdAt = "2026-03-01 23:59:59.999999")
+        insertUser(9_948_002, createdAt = "2026-03-02 00:00:00")
+        insertUser(9_948_003, createdAt = "2026-03-02 23:59:59.999999")
+        insertUser(9_948_004, createdAt = "2026-03-04 00:10:00")
         insertUser(9_948_005, createdAt = null)
     }
 }

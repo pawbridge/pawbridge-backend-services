@@ -83,12 +83,6 @@ class ClockUsagePolicyTest {
         val KNOWN_NOW_WITHOUT_CLOCK = mapOf(
             "animal/JdbcAnimalFavoriteCounts.kt" to 1,
             "animal/PostgresqlTravelCatalog.kt" to 1,
-            "boot/AdminUserUpdateConfiguration.kt" to 1,
-            "user/JdbcAdminUserUpdate.kt" to 1,
-            "user/JdbcShelterMembership.kt" to 1,
-            "user/JdbcSocialLogin.kt" to 1,
-            "user/JdbcUserAnimalActivities.kt" to 1,
-            "user/JdbcUserNicknameStore.kt" to 1,
             "user/JwtSessionTokens.kt" to 1,
         )
 
@@ -106,7 +100,6 @@ class ClockUsagePolicyTest {
             "boot/ShutdownDiagnosticsConfiguration.kt" to 1,
             "boot/StorePaymentEventsConfiguration.kt" to 1,
             "boot/StoreWishlistConfiguration.kt" to 1,
-            "boot/UserAnimalActivitiesConfiguration.kt" to 1,
         )
 
         // These take only the instant, or name the Korean zone themselves, so the UTC zone of the clock does not show.
@@ -126,8 +119,6 @@ class ClockUsagePolicyTest {
             "boot/NoteSendConfiguration.kt" to 1,
             "boot/PrivateNoteListConfiguration.kt" to 1,
             "boot/PrivateNoteReadConfiguration.kt" to 1,
-            "boot/ShelterMembershipConfiguration.kt" to 1,
-            "boot/SignupStatisticsReadConfiguration.kt" to 1,
             "boot/VisitCollectionConfiguration.kt" to 2,
             "boot/VisitReadConfiguration.kt" to 1,
         )

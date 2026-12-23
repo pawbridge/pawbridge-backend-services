@@ -14,7 +14,6 @@ import java.time.LocalDateTime
 import java.util.concurrent.Callable
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.function.LongConsumer
-import java.util.function.Supplier
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Tag
@@ -172,7 +171,7 @@ class UserDeletionAndUpdateRepositoryContractTest : UserRepositoryContractBase()
         // then
         val after = userRow(MEMBER)
         assertThat(after.get("nickname").asText()).isEqualTo("NewNick")
-        assertThat(after.get("updated_at").asText()).isEqualTo(storedWallClock(modified))
+        assertThat(after.get("updated_at").asText()).isEqualTo(modified.toString())
         assertThat(omitting(after, "nickname", "updated_at")).isEqualTo(omitting(before, "nickname", "updated_at"))
         assertThat(sessionCount(MEMBER, active = true)).isOne()
     }
@@ -201,7 +200,7 @@ class UserDeletionAndUpdateRepositoryContractTest : UserRepositoryContractBase()
     fun `세션 폐기가 실패할 때__강등하면__역할 변경도 함께 롤백한다`() {
         // given
         insertUser(MEMBER, role = "ROLE_ADMIN")
-        val failing = JdbcAdminUserUpdate(write, writeTransaction(), Supplier { modified }, UserSessionRevoker { throw IllegalStateException("revoke down") })
+        val failing = JdbcAdminUserUpdate(write, writeTransaction(), koreanClock(modified), UserSessionRevoker { throw IllegalStateException("revoke down") })
 
         // when
         // then
@@ -291,7 +290,7 @@ class UserDeletionAndUpdateRepositoryContractTest : UserRepositoryContractBase()
         assertThat(userRow(MEMBER).get("role").asText()).isEqualTo("ROLE_ADMIN")
     }
 
-    private fun updater() = JdbcAdminUserUpdate(write, writeTransaction(), Supplier { modified }, sessions)
+    private fun updater() = JdbcAdminUserUpdate(write, writeTransaction(), koreanClock(modified), sessions)
 
     /** Makes PostgreSQL skip the statement for one user row: zero rows affected and no error. */
     private fun <T> withSkippedRows(operation: String, userId: Long, body: () -> T): T =

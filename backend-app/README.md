@@ -106,7 +106,7 @@ F17과 F18의 새 RO TX에서 연결 생성·시스템 완료·deadline 실패, 
 - 운영 코드는 시계 없이 `LocalDate.now()` 같은 호출을 하지 않고, `Clock`을 따로 만들지 않는다. `ClockUsagePolicyTest`(`:boot:test`)가 운영 소스를 훑어 확인한다. 아직 옮기지 못한 곳은 그 시험의 목록에 수와 함께 적혀 있고, 목록은 줄어들기만 한다.
 - DB 연결은 풀에서 `SET TIME ZONE 'Asia/Seoul'`로 시작한다(`ReadConfiguration.dataSource`). PostgreSQL 드라이버는 JVM 시간대를 세션에 넣기 때문에, 이 설정이 없으면 `CURRENT_TIMESTAMP`를 저장하는 SQL이 JVM 시간대를 따른다. `DatabaseSessionTimeZoneContractTest`가 UTC와 Asia/Seoul 두 JVM에서 세션 시간대와 서비스 시계가 같은 시각을 주는지 본다.
 - 이미지의 `TZ=Asia/Seoul`은 로그와 Spring Batch 기록처럼 프레임워크가 JVM 기본 시간대로 쓰는 값을 위한 것이다.
-- 시간대 없는 칼럼의 저장 기준은 아직 표마다 다르다. JPA 설정 4곳의 `hibernate.jdbc.time_zone=UTC`와 UTC 달력으로 쓰는 JDBC 코드는 UTC 벽시계를 저장한다. 이것을 한국 시각으로 옮기는 일은 저장값 변환과 함께 표 묶음별로 따로 한다. 게시글·댓글·동물 제보(`posts`, `comments`, `animal_reports`)는 옮겼다: `serviceClock`에서 얻은 `LocalDateTime`을 달력 없이 그대로 넣고 읽는다.
+- 시간대 없는 칼럼의 저장 기준은 아직 표마다 다르다. JPA 설정 4곳의 `hibernate.jdbc.time_zone=UTC`와 UTC 달력으로 쓰는 JDBC 코드는 UTC 벽시계를 저장한다. 이것을 한국 시각으로 옮기는 일은 저장값 변환과 함께 표 묶음별로 따로 한다. 게시글·댓글·동물 제보(`posts`, `comments`, `animal_reports`)와 회원·관심 동물·보호소 신청(`users`, `favorites`, `shelter_applications`)은 옮겼다: `serviceClock`에서 얻은 `LocalDateTime`을 달력 없이 그대로 넣고 읽는다.
 
 ## DB·실행 설정
 
@@ -447,7 +447,7 @@ ADMIN GET `/api/v1/admin/users/{userId}`는 기존 `UserProfileQuery`와 같은 
 
 ## 관리자 가입통계
 
-ADMIN GET `/api/v1/admin/users/stats/daily-signups?startDate=YYYY-MM-DD&endDate=YYYY-MM-DD`는 nullable UTC 저장 `created_at`에 9시간을 더한 날짜를 양끝 포함 집계하고 정렬한다. 빈 날짜를 채우지 않으며 역순 구간은 원문처럼 빈 결과다. GET `/api/v1/admin/users/stats/signup-periods`는 Seoul 오늘을 한 번 구하고 한 read-only 트랜잭션 안에서 오늘·최근7일·최근30일·이번달을 네 번 조회한 뒤 각 구간의 빠진 날을0으로 채운다. 네 결과가 하나의 snapshot이라고 가정하지 않는다.
+ADMIN GET `/api/v1/admin/users/stats/daily-signups?startDate=YYYY-MM-DD&endDate=YYYY-MM-DD`는 nullable `created_at`(한국 시각)의 날짜를 양끝 포함 집계하고 정렬한다. 빈 날짜를 채우지 않으며 역순 구간은 원문처럼 빈 결과다. GET `/api/v1/admin/users/stats/signup-periods`는 Seoul 오늘을 한 번 구하고 한 read-only 트랜잭션 안에서 오늘·최근7일·최근30일·이번달을 네 번 조회한 뒤 각 구간의 빠진 날을0으로 채운다. 네 결과가 하나의 snapshot이라고 가정하지 않는다.
 
 기존 reader/Clock/열 권한·응답 envelope·ADMIN 선행 인가를 재사용하며 새 schema/권한/pool은 없다. 필수 날짜 누락400과 원문의 날짜 변환 Runtime500을 구분한다.
 

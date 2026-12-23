@@ -1,10 +1,9 @@
 package com.pawbridge.backend.contract
 
 import com.fasterxml.jackson.databind.JsonNode
+import java.time.Clock
 import java.time.LocalDateTime
 import java.time.ZoneId
-import java.time.ZoneOffset
-import java.time.format.DateTimeFormatter
 import java.util.concurrent.Callable
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
@@ -78,10 +77,10 @@ abstract class UserRepositoryContractBase : ApiContractTestBase() {
         )
     }
 
-    /** The wall clock the repositories store for a local time: they bind it as an instant of the JVM zone, in UTC. */
-    protected fun storedWallClock(time: LocalDateTime): String {
-        val utc = time.atZone(ZoneId.systemDefault()).withZoneSameInstant(ZoneOffset.UTC).toLocalDateTime()
-        return DateTimeFormatter.ISO_LOCAL_DATE_TIME.format(utc)
+    /** The service clock stopped at a Korean wall-clock time. The repositories store exactly that wall clock. */
+    protected fun koreanClock(time: LocalDateTime): Clock {
+        val korea = ZoneId.of("Asia/Seoul")
+        return Clock.fixed(time.atZone(korea).toInstant(), korea)
     }
 
     protected fun hash(character: Char): String = character.toString().repeat(64)
