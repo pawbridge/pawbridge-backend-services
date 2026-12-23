@@ -2,6 +2,8 @@ package com.pawbridge.backend.animal.internal
 
 import com.pawbridge.backend.animal.internal.discovery.application.AnimalDiscovery
 import com.pawbridge.backend.animal.internal.discovery.web.AnimalDiscoveryController
+import com.pawbridge.backend.animal.internal.healthnotes.application.AnimalHealthNotes
+import com.pawbridge.backend.animal.internal.healthnotes.web.AnimalHealthNotesController
 import com.pawbridge.backend.animal.internal.recommendation.application.AnimalRecommendations
 import com.pawbridge.backend.animal.internal.recommendation.web.AnimalRecommendationController
 import com.pawbridge.backend.animal.internal.shelter.application.ShelterReads
@@ -75,6 +77,22 @@ class AnimalPathVariableRegressionTest {
         // then
         assertMissingPathVariable(result)
         confirmVerified(recommendations)
+    }
+
+    // AnimalHealthNotesController
+
+    @Test
+    fun `공백 동물 ID가 주어졌을 때__건강 표현 풀이를 조회하면__서비스 호출 없이 경로 변수 누락 오류로 실패한다`() {
+        // given
+        val healthNotes = mockk<AnimalHealthNotes>()
+        val mvc = MockMvcBuilders.standaloneSetup(AnimalHealthNotesController(healthNotes)).build()
+
+        // when
+        val result = mvc.perform(get("/api/v1/animals/{id}/health-notes", BLANK_SEGMENT)).andReturn()
+
+        // then
+        assertMissingPathVariable(result)
+        confirmVerified(healthNotes)
     }
 
     // ShelterReadController

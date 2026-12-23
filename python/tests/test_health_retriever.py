@@ -1,7 +1,8 @@
 import unittest
 
-from app.chatbot.health.knowledge import HealthEntry
-from app.chatbot.health.retriever import RuleHealthRetriever, detect_context
+from app.chatbot.health.context import read_context
+from app.chatbot.health.knowledge import HealthEntry, load_entries
+from app.chatbot.health.retriever import RuleHealthRetriever
 
 SOURCE = {
     "src": {
@@ -52,21 +53,21 @@ def ids(matches):
 class DetectContextTest(unittest.TestCase):
     def test_negative_after_term(self):
         text = "심장사상충&파보 음성, 종합&광견"
-        self.assertEqual(detect_context(text, 0, 5), "negative")
-        self.assertEqual(detect_context(text, 6, 8), "negative")
+        self.assertEqual(read_context(text, 0, 5).context, "negative")
+        self.assertEqual(read_context(text, 6, 8).context, "negative")
 
     def test_positive_with_hyphen(self):
         text = "사상충-양성, 접종(종합백신/코로나장염/광견병)"
-        self.assertEqual(detect_context(text, 0, 3), "positive")
+        self.assertEqual(read_context(text, 0, 3).context, "positive")
 
     def test_inside_vaccine_parentheses(self):
         text = "사상충-양성, 접종(종합백신/코로나장염/광견병)"
         start = text.index("코로나장염")
-        self.assertEqual(detect_context(text, start, start + 5), "vaccination")
+        self.assertEqual(read_context(text, start, start + 5).context, "vaccination")
 
     def test_separator_stops_context(self):
         text = "파보, 심장사상충 양성"
-        self.assertIsNone(detect_context(text, 0, 2))
+        self.assertIsNone(read_context(text, 0, 2).context)
 
 
 class RuleHealthRetrieverTest(unittest.TestCase):
@@ -147,6 +148,63 @@ class RuleHealthRetrieverTest(unittest.TestCase):
         self.assertEqual(ids(retriever.search("수유동에서 구조됨", None, "DOG")), [])
         self.assertEqual(ids(retriever.search("수유중, 수유역 근처", None, "DOG")), ["pregnant-nursing-mother"])
 
+    def test_confirmed_disease_is_not_pushed_out_by_milder_conditions(self):
+        """해설은 3개까지만 쓴다. 양성으로 확인된 병이 앞에 적힌 증상들에 밀려 빠지지 않는다."""
+        retriever = RuleHealthRetriever(load_entries())
+        found = ids(retriever.search("피부 각질, 마른 편, 치아상태 불량, 심장사상충 양성", None, "DOG"))
+        self.assertEqual(found, ["skin-disease", "underweight-malnutrition", "heartworm-positive"])
+
+    def test_no_injury_in_the_notice_blocks_the_injury_note(self):
+        """벡터 검색이 외상 해설을 다시 넣지 못하도록 '없음'으로 읽는다."""
+        retriever = RuleHealthRetriever(load_entries())
+        for notice in ("외상 없음", "외관상 다친곳 없음"):
+            with self.subTest(notice=notice):
+                self.assertIn("wound-trauma", retriever.blocked_entry_ids(notice, "다친 데 없나요?", "DOG"))
+                self.assertEqual(ids(retriever.search(notice, "다친 데 없나요?", "DOG")), [])
+
+    def test_words_about_the_mother_or_the_litter_follow_the_animal_in_the_notice(self):
+        """어미 공고의 '새끼'와 새끼 공고의 '어미'에는 해설을 붙이지 않는다. 챗봇이 이 해설을 근거로 쓴다."""
+        young, mother = ["neonatal-young"], ["pregnant-nursing-mother"]
+        retriever = RuleHealthRetriever(load_entries())
+        for species, cases in {
+            "DOG": {
+                "새끼들은 잘 보살핌": [],
+                "새끼랑 둘이 함께 입소": [],
+                "새끼와 같이 구조": [],
+                "새끼포유중": [],
+                "새끼 2개월령": young,
+                "어미와 같이 구조된 새끼들중 암컷": young,
+                "모견+자매들 입소, 수유중": [],
+                "모견 동시입소, 수유시기": [],
+                "모견+자매들 입소, 피부병, 수유중": ["skin-disease"],
+                "어미(34번, 8kg)가 임신한채 구조되어 보호소에서 출산": [],
+                "임신중인어미견": mother,
+            },
+            "CAT": {
+                "수유자묘": young,
+                "수유냥 5주 추정": young,
+                "분유 수유 중입니다": young,
+                "사람을 경계함,자묘 수유중": mother,
+                "어미 고양이 로드킬로 자연사": [],
+            },
+        }.items():
+            for notice, expected in cases.items():
+                with self.subTest(notice=notice):
+                    self.assertEqual(ids(retriever.search(notice, None, species)), expected)
+
+    def test_phrase_excluded_in_notices_is_still_answered_as_question(self):
+        """'새끼 3마리와 입소'는 이 동물이 새끼라는 말이 아니지만, '새끼 3마리 있나요?'라는 질문에는 새끼 해설로 답한다."""
+        retriever = RuleHealthRetriever(load_entries())
+        for notice, question, entry_id in (
+            ("새끼 3마리와 함께 입소", "새끼 3마리 있나요?", "neonatal-young"),
+            ("새끼들을 잘 돌봄", "새끼들을 어떻게 돌봐야 하나요?", "neonatal-young"),
+            ("BCS 7/9", "BCS 7이면 비만인가요?", "underweight-malnutrition"),
+            ("진드기 목걸이 착용", "진드기 목걸이 효과 있나요?", "external-parasites"),
+        ):
+            with self.subTest(notice=notice):
+                self.assertEqual(ids(retriever.search(notice, None, "DOG")), [])
+                self.assertEqual(ids(retriever.search(notice, question, "DOG")), [entry_id])
+
     def test_run_together_terms(self):
         self.assertEqual(ids(self.retriever.search("심장사상충양성입니다", None, "DOG")), ["heartworm-positive"])
         self.assertEqual(ids(self.retriever.search("심장사상충음성입니다", None, "DOG")), ["heartworm-negative"])
@@ -180,6 +238,71 @@ class RuleHealthRetrieverTest(unittest.TestCase):
     def test_vaccine_word_after_next_alias_still_counts(self):
         self.assertEqual(ids(self.retriever.search("광견병 종합백신 접종", None, "DOG")), ["rabies-vaccination", "vaccination-notation-dog"])
         self.assertEqual(ids(self.retriever.search("심장사상충 양성 종합백신 접종", None, "DOG")), ["heartworm-positive", "vaccination-notation-dog"])
+
+    def test_vaccine_word_before_term_does_not_hide_its_own_result(self):
+        cases = {
+            "종합백신 1차 접종, 사상충 음성": ["heartworm-negative", "vaccination-notation-dog"],
+            "종합백신 접종 사상충 양성": ["heartworm-positive", "vaccination-notation-dog"],
+            "종합백신 접종, 피부병": ["skin-disease", "vaccination-notation-dog"],
+            "예방접종 광견병": ["rabies-vaccination"],
+        }
+        for notice, expected in cases.items():
+            with self.subTest(notice=notice):
+                self.assertEqual(ids(self.retriever.search(notice, None, "dog")), expected)
+
+    def test_question_about_a_listed_vaccine_is_not_this_animals_disease(self):
+        retriever = RuleHealthRetriever(ENTRIES + [make_entry("panleukopenia", ["범백"], "any", species=("cat",))])
+        notice, question = "종합백신, 범백 접종", "범백 걸렸나요?"
+        self.assertNotIn("panleukopenia", ids(retriever.search(notice, question, "cat")))
+        self.assertIn("panleukopenia", retriever.blocked_entry_ids(notice, question, "cat"))
+
+    def test_question_words_do_not_deny_the_condition(self):
+        cases = {
+            "피부병 없나요?": "skin-disease",
+            "피부병 없는 건가요?": "skin-disease",
+            "피부병 없이 건강한가요?": "skin-disease",
+            "피부병 이상 없나요?": "skin-disease",
+            "사상충 감염되지 않은 건가요?": "heartworm-positive",
+            "파보 항체 양성이면 뭔가요?": "parvovirus-positive",
+            "광견병 접종 필요한가요?": "rabies-vaccination",
+            "광견병 미접종이면 불법인가요?": "rabies-vaccination",
+        }
+        for question, expected in cases.items():
+            with self.subTest(question=question):
+                self.assertEqual(ids(self.retriever.search(None, question, "dog")), [expected])
+
+    def test_question_mentions_a_vaccine_before_a_disease(self):
+        cases = {
+            "접종해도 파보 걸리나요?": "parvovirus-positive",
+            "도포했는데 피부병 생겼어요": "skin-disease",
+        }
+        for question, expected in cases.items():
+            with self.subTest(question=question):
+                self.assertEqual(ids(self.retriever.search(None, question, "dog")), [expected])
+
+    def test_result_in_notice_wins_over_an_earlier_unsettled_mention(self):
+        retriever = RuleHealthRetriever(ENTRIES + [make_entry("panleukopenia", ["범백"], "any", species=("cat",))])
+        cases = {
+            ("범백 검사 완료, 범백 양성", "범백 걸렸나요?"): "panleukopenia",
+            ("광견병 2차 접종 예정, 광견병 1차 접종 완료", "광견병 맞았나요?"): "rabies-vaccination",
+        }
+        for (notice, question), expected in cases.items():
+            with self.subTest(notice=notice):
+                [match] = retriever.search(notice, question, "cat")
+                self.assertEqual((match.entry.id, match.basis), (expected, "notice"))
+
+    def test_question_about_an_unsettled_term_gets_general_information(self):
+        """공고에 '검사 예정', '미접종'만 있으면 이 동물의 상태는 아니지만, 그 낱말이 무엇인지는 답한다."""
+        retriever = RuleHealthRetriever(ENTRIES + [make_entry("panleukopenia", ["범백"], "any", species=("cat",))])
+        cases = {
+            ("범백 검사 예정", "범백이 뭐예요?"): ("panleukopenia", "question"),
+            ("광견병 미접종", "광견병이 뭐예요?"): ("rabies-vaccination", "question"),
+            (None, "범백 검사했나요?"): ("panleukopenia", "question"),
+        }
+        for (notice, question), expected in cases.items():
+            with self.subTest(notice=notice):
+                [match] = retriever.search(notice, question, "cat")
+                self.assertEqual((match.entry.id, match.basis), expected)
 
     def test_absent_after_positive_word(self):
         self.assertEqual(ids(self.retriever.search("파보 의심 없음, 피부병 증상 없음", None, "DOG")), [])
