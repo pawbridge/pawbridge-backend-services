@@ -17,7 +17,7 @@ import java.time.Clock
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
-import java.time.ZoneOffset
+import java.time.ZoneId
 import java.util.Optional
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
@@ -54,7 +54,8 @@ class AnimalReportRepositoryContractTest : ApiContractTestBase() {
     @Autowired
     private lateinit var mapper: ObjectMapper
 
-    private val at: Instant = Instant.parse("2026-03-05T01:02:03.456789Z")
+    /** 10:02 in Korea, 01:02 in UTC: what is stored must be the Korean wall clock in every JVM zone. */
+    private val clock: Clock = Clock.fixed(Instant.parse("2026-03-05T01:02:03.456789Z"), ZoneId.of("Asia/Seoul"))
     private val users = mockk<UserNicknameQuery>()
     private val uploads = mockk<PostMediaUploader>()
     private val remover = mockk<PostMediaRemover>(relaxed = true)
@@ -64,7 +65,7 @@ class AnimalReportRepositoryContractTest : ApiContractTestBase() {
     fun build() {
         every { users.findNickname(any()) } answers { Optional.of("닉네임 ${firstArg<Long>()}") }
         every { uploads.upload(any()) } returns listOf("https://fixture.invalid/p1.png")
-        reports = JdbcAnimalReports(read, write, readTx, writeTx, users, uploads, remover, mapper, Clock.fixed(at, ZoneOffset.UTC))
+        reports = JdbcAnimalReports(read, write, readTx, writeTx, users, uploads, remover, mapper, clock)
     }
 
     @Test
@@ -80,7 +81,7 @@ class AnimalReportRepositoryContractTest : ApiContractTestBase() {
         assertThat(saved.title).isEqualTo("실종 · 강남구 역삼동 · 고양이")
         assertThat(saved.authorNickname).isEqualTo("닉네임 $AUTHOR")
         assertThat(saved.imageUrls).isEqualTo(listOf("https://fixture.invalid/p1.png"))
-        assertThat(saved.createdAt).isEqualTo(LocalDateTime.of(2026, 3, 5, 1, 2, 3, 456_789_000))
+        assertThat(saved.createdAt).isEqualTo(LocalDateTime.of(2026, 3, 5, 10, 2, 3, 456_789_000))
         assertThat(stored.get("author_id").asLong()).isEqualTo(AUTHOR)
         assertThat(stored.get("region").asText()).isEqualTo("강남구 역삼동")
         assertThat(stored.get("species").asText()).isEqualTo("고양이")
@@ -210,7 +211,7 @@ class AnimalReportRepositoryContractTest : ApiContractTestBase() {
         assertThat(after.get("province").asText()).isEqualTo("서울특별시")
         assertThat(after.get("district").asText()).isEqualTo("강남구")
         assertThat(after.get("animal_type").asText()).isEqualTo("DOG")
-        assertThat(after.get("updated_at").asText()).isEqualTo("2026-03-05T01:02:03.456789")
+        assertThat(after.get("updated_at").asText()).isEqualTo("2026-03-05T10:02:03.456789")
         for (kept in listOf("report_id", "author_id", "report_kind", "created_at", "deleted_at", "image_urls")) {
             assertThat(after.get(kept)).`as`(kept).isEqualTo(before.get(kept))
         }
@@ -247,7 +248,7 @@ class AnimalReportRepositoryContractTest : ApiContractTestBase() {
 
         // then
         assertThat(untouched).isNull()
-        assertThat(stored.get("deleted_at").asText()).isEqualTo("2026-03-05T01:02:03.456789")
+        assertThat(stored.get("deleted_at").asText()).isEqualTo("2026-03-05T10:02:03.456789")
         assertThatThrownBy { reports.delete(REPORT_BASE + 1, AUTHOR) }.isStatus(HttpStatus.NOT_FOUND)
         assertThat(reports.list(Filter(0, 12, null, null, null, null, null, null, null)).content).isEmpty()
     }

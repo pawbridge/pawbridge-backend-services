@@ -8,11 +8,8 @@ import com.pawbridge.backend.community.internal.post.infrastructure.PostgresqlRo
 import java.sql.Connection
 import java.sql.PreparedStatement
 import java.sql.SQLException
-import java.sql.Timestamp
 import java.time.Clock
 import java.time.LocalDateTime
-import java.util.Calendar
-import java.util.TimeZone
 import org.springframework.jdbc.core.JdbcOperations
 import org.springframework.jdbc.core.PreparedStatementCreator
 import org.springframework.jdbc.core.ResultSetExtractor
@@ -24,9 +21,6 @@ class JdbcCommentDeletion(
     private val transactions: TransactionOperations,
     private val clock: Clock,
 ) : CommentDeletion {
-
-    constructor(jdbc: JdbcOperations, transactions: TransactionOperations) :
-        this(jdbc, transactions, Clock.systemDefaultZone())
 
     override fun delete(commentId: Long, authorId: Long) {
         try {
@@ -72,14 +66,8 @@ class JdbcCommentDeletion(
     private fun prepare(connection: Connection, sql: String, vararg values: Any?): PreparedStatement {
         val statement = connection.prepareStatement(sql)
         try {
-            val utc = Calendar.getInstance(TimeZone.getTimeZone("UTC"))
             for (index in values.indices) {
-                val value = values[index]
-                if (value is LocalDateTime) {
-                    statement.setTimestamp(index + 1, Timestamp.valueOf(value), utc)
-                } else {
-                    statement.setObject(index + 1, value)
-                }
+                statement.setObject(index + 1, values[index])
             }
             return statement
         } catch (failure: Exception) {

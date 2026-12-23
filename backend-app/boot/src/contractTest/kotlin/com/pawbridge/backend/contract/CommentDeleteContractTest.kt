@@ -193,7 +193,7 @@ class CommentDeleteContractTest : CommentContractTestBase() {
         val previous = old.getValue(commentId)
         val current = new.getValue(commentId)
         assertThat(previous.get("deleted_at").isNull).isTrue()
-        assertThat(current.get("deleted_at").isNull).isFalse()
+        assertJustNowInKorea(current.get("deleted_at"))
         assertThat(current.get("updated_at")).isNotEqualTo(previous.get("updated_at"))
         assertThat(without(current)).isEqualTo(without(previous))
         assertOnlyCommentsDiffer(before, after)

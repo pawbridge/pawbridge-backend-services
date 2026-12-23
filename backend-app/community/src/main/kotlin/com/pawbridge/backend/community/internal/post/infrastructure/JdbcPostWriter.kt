@@ -14,11 +14,8 @@ import com.pawbridge.backend.community.internal.post.infrastructure.search.Korea
 import java.sql.Connection
 import java.sql.PreparedStatement
 import java.sql.SQLException
-import java.sql.Timestamp
 import java.time.Clock
 import java.time.LocalDateTime
-import java.util.Calendar
-import java.util.TimeZone
 import org.springframework.jdbc.core.JdbcOperations
 import org.springframework.jdbc.core.PreparedStatementCreator
 import org.springframework.jdbc.core.ResultSetExtractor
@@ -32,9 +29,6 @@ class JdbcPostWriter(
 ) : PostWriter, PostModification, AutoCloseable {
 
     private val terms = KoreanSearchTerms()
-
-    constructor(jdbc: JdbcOperations, transactions: TransactionOperations, objectMapper: ObjectMapper) :
-        this(jdbc, transactions, objectMapper, Clock.systemDefaultZone())
 
     override fun create(post: PostToCreate): PostSnapshot {
         try {
@@ -117,7 +111,6 @@ class JdbcPostWriter(
                 if (!row.next()) {
                     throw PostNotFoundException()
                 }
-                val utc = Calendar.getInstance(TimeZone.getTimeZone("UTC"))
                 PostSnapshot(
                     row.getLong("post_id"),
                     row.getLong("author_id"),
@@ -125,8 +118,8 @@ class JdbcPostWriter(
                     row.getString("content"),
                     row.getString("board_type"),
                     images(row.getString("image_urls")),
-                    row.getTimestamp("created_at", utc).toLocalDateTime(),
-                    row.getTimestamp("updated_at", utc).toLocalDateTime(),
+                    row.getObject("created_at", LocalDateTime::class.java),
+                    row.getObject("updated_at", LocalDateTime::class.java),
                 )
             },
         )
@@ -208,17 +201,7 @@ class JdbcPostWriter(
         val statement = connection.prepareStatement(sql)
         try {
             for (index in values.indices) {
-                val value = values[index]
-                if (value is LocalDateTime) {
-                    // Hibernate's TIMESTAMP binding uses Timestamp.valueOf plus its UTC JDBC calendar.
-                    statement.setTimestamp(
-                        index + 1,
-                        Timestamp.valueOf(value),
-                        Calendar.getInstance(TimeZone.getTimeZone("UTC")),
-                    )
-                } else {
-                    statement.setObject(index + 1, value)
-                }
+                statement.setObject(index + 1, values[index])
             }
             return statement
         } catch (failure: Exception) {
