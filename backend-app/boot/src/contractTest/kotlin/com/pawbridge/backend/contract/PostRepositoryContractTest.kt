@@ -125,6 +125,7 @@ class PostRepositoryContractTest : PostContractTestBase() {
         assertThat(afterRejected).isEqualTo(before)
         assertThat(updated.title()).isEqualTo("수정 후 제목")
         assertThat(updated.content()).isEqualTo("수정 전 본문")
+        assertThat(updated.createdAt()).`as`("The stored time is read back as it is").isEqualTo(LocalDateTime.of(2026, 3, 5, 10, 2, 3, 456_789_000))
         assertThat(stored.get("title").asText()).isEqualTo("수정 후 제목")
         assertThat(stored.get("content").asText()).isEqualTo("수정 전 본문")
         assertThat(stored.get("image_urls").toString()).isEqualTo("[\"u1\"]")
