@@ -99,8 +99,8 @@ class PhotoArchiveStore(
                 "LEFT JOIN pawbridge_animal.apms_photo_archive p2 ON p2.animal_id=a.id AND p2.slot=2 " +
                 "WHERE a.api_source='APMS_ANIMAL' AND a.apms_desertion_no IS NOT NULL " +
                 "AND a.status IN ('NOTICE','PROTECT') AND (" +
-                "NULLIF(BTRIM(a.image_url,?),'') COLLATE \"C\" IS DISTINCT FROM p1.source_url COLLATE \"C\" OR " +
-                "NULLIF(BTRIM(a.image_url2,?),'') COLLATE \"C\" IS DISTINCT FROM p2.source_url COLLATE \"C\") " +
+                "NULLIF(BTRIM(a.image_url,?),'') IS DISTINCT FROM p1.source_url OR " +
+                "NULLIF(BTRIM(a.image_url2,?),'') IS DISTINCT FROM p2.source_url) " +
                 "ORDER BY a.id DESC LIMIT ?",
             RowMapper { row, _ -> AnimalSource(row.getLong(1), row.getString(2), row.getString(3), row.getString(4)) },
             TRIMMED_CHARACTERS,
