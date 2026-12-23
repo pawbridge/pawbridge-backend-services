@@ -96,10 +96,6 @@ class ClockUsagePolicyTest {
             "boot/StorePaymentEventsConfiguration.kt" to 1,
             "boot/StoreWishlistConfiguration.kt" to 1,
             "boot/UserAnimalActivitiesConfiguration.kt" to 1,
-            "community/JdbcCommentDeletion.kt" to 1,
-            "community/JdbcCommentWriter.kt" to 1,
-            "community/JdbcPostDeletion.kt" to 1,
-            "community/JdbcPostWriter.kt" to 1,
         )
     }
 }

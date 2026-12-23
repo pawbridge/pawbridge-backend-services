@@ -285,7 +285,7 @@ class CommentUpdateContractTest : CommentContractTestBase() {
         assertNoTransactionOpen()
         val observed = visible(commentId)
         assertThat(observed.get("content").asText()).isEqualTo(content)
-        assertThat(observed.get("updatedAt").asText()).isEqualTo(shownInJvmZone(current.get("updated_at").asText().replace('T', ' ')))
+        assertThat(observed.get("updatedAt").asText()).isEqualTo(current.get("updated_at").asText())
         return observed
     }
 

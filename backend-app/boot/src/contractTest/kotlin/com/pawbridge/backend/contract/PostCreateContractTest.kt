@@ -103,6 +103,7 @@ class PostCreateContractTest : ApiContractTestBase() {
             created.add(data.get("postId").asLong())
         }
         for (postId in created) {
+            assertJustNowInKorea(row("pawbridge_community.posts", "post_id", postId).get("created_at"))
             assertThat(count("SELECT count(*) FROM pawbridge_community.outbox_events WHERE aggregate_id = ?", postId.toString()))
                 .`as`("The monolith writes no POST_CREATED outbox row").isZero()
             assertThat(
@@ -201,7 +202,7 @@ class PostCreateContractTest : ApiContractTestBase() {
 
     @Test
     @Tag("timezone-sensitive")
-    fun `저장된 글일 때__단건을 조회하면__날짜와 이미지 목록을 JVM 시간대로 그대로 준다`() {
+    fun `저장된 글일 때__단건을 조회하면__저장된 날짜와 이미지 목록을 그대로 준다`() {
         // given
         seedPost(
             AUTHOR, AUTHOR, imageUrls = "[\"https://fixture.invalid/가.jpg\",null,\"https://fixture.invalid/가.jpg\"]",
@@ -217,8 +218,8 @@ class PostCreateContractTest : ApiContractTestBase() {
         assertThat(reply.data.get("authorNickname").asText()).isEqualTo(NICKNAME)
         assertThat(reply.data.get("imageUrls").map { if (it.isNull) null else it.asText() })
             .isEqualTo(listOf("https://fixture.invalid/가.jpg", null, "https://fixture.invalid/가.jpg"))
-        assertThat(reply.data.get("createdAt").asText()).isEqualTo(shownInJvmZone("2026-10-17 15:01:02.123456"))
-        assertThat(reply.data.get("updatedAt").asText()).isEqualTo(shownInJvmZone("2026-10-17 16:02:00"))
+        assertThat(reply.data.get("createdAt").asText()).isEqualTo("2026-10-17T15:01:02.123456")
+        assertThat(reply.data.get("updatedAt").asText()).isEqualTo("2026-10-17T16:02:00")
     }
 
     @Test
