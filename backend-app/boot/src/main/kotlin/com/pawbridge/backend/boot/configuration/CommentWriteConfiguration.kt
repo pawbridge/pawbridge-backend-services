@@ -16,17 +16,21 @@ import com.pawbridge.backend.user.api.UserNicknameQuery
 import org.springframework.beans.factory.annotation.Qualifier
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
+import org.springframework.context.annotation.Import
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.transaction.support.TransactionTemplate
+import java.time.Clock
 
 @Configuration(proxyBeanMethods = false)
+@Import(ServiceClockConfiguration::class)
 class CommentWriteConfiguration {
     @Bean
     fun commentWriter(
         @Qualifier("writeJdbc") jdbc: JdbcTemplate,
         @Qualifier("writeTransaction") transaction: TransactionTemplate,
+        @Qualifier("serviceClock") clock: Clock,
     ): JdbcCommentWriter {
-        return JdbcCommentWriter(jdbc, transaction)
+        return JdbcCommentWriter(jdbc, transaction, clock)
     }
 
     @Bean
@@ -43,8 +47,9 @@ class CommentWriteConfiguration {
     fun commentDeletion(
         @Qualifier("writeJdbc") jdbc: JdbcTemplate,
         @Qualifier("writeTransaction") transaction: TransactionTemplate,
+        @Qualifier("serviceClock") clock: Clock,
     ): CommentDeletion {
-        return JdbcCommentDeletion(jdbc, transaction)
+        return JdbcCommentDeletion(jdbc, transaction, clock)
     }
 
     @Bean

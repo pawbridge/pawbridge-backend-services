@@ -6,11 +6,8 @@ import com.pawbridge.backend.community.internal.post.domain.PostOwnership
 import java.sql.Connection
 import java.sql.PreparedStatement
 import java.sql.SQLException
-import java.sql.Timestamp
 import java.time.Clock
 import java.time.LocalDateTime
-import java.util.Calendar
-import java.util.TimeZone
 import org.springframework.jdbc.core.JdbcOperations
 import org.springframework.jdbc.core.PreparedStatementCreator
 import org.springframework.jdbc.core.ResultSetExtractor
@@ -22,9 +19,6 @@ class JdbcPostDeletion(
     private val transactions: TransactionOperations,
     private val clock: Clock,
 ) : PostDeletion {
-
-    constructor(jdbc: JdbcOperations, transactions: TransactionOperations) :
-        this(jdbc, transactions, Clock.systemDefaultZone())
 
     override fun delete(postId: Long, authorId: Long) {
         transactions.execute(
@@ -45,7 +39,6 @@ class JdbcPostDeletion(
         }
         PostOwnership.requireAuthor(storedAuthor, authorId)
         val deletedAt = LocalDateTime.now(clock)
-        // Legacy Post.delete() and JPA auditing set local wall-clock values, bound with the UTC JDBC calendar.
         val updatedAt = LocalDateTime.now(clock)
         val changed = jdbc.update(
             PreparedStatementCreator { connection ->
@@ -63,16 +56,7 @@ class JdbcPostDeletion(
         val statement = connection.prepareStatement(sql)
         try {
             for (index in values.indices) {
-                val value = values[index]
-                if (value is LocalDateTime) {
-                    statement.setTimestamp(
-                        index + 1,
-                        Timestamp.valueOf(value),
-                        Calendar.getInstance(TimeZone.getTimeZone("UTC")),
-                    )
-                } else {
-                    statement.setObject(index + 1, value)
-                }
+                statement.setObject(index + 1, values[index])
             }
             return statement
         } catch (failure: Exception) {

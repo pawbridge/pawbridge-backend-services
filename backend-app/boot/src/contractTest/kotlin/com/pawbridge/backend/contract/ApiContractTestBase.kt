@@ -305,8 +305,14 @@ abstract class ApiContractTestBase : ContractTestBase() {
 
     // ---- Time -------------------------------------------------------------------------------------------------
 
+    /** A stored `TIMESTAMP(6)` is the Korean wall clock of just now, so the application was given the service clock. */
+    protected fun assertJustNowInKorea(stored: JsonNode) {
+        val now = LocalDateTime.now(ZoneId.of("Asia/Seoul"))
+        assertThat(LocalDateTime.parse(stored.asText())).isBetween(now.minusMinutes(5), now.plusMinutes(5))
+    }
+
     /**
-     * What the API shows for a `TIMESTAMP(6)` value written by the database: the stored wall clock is read as
+     * What the API shows for a `TIMESTAMP(6)` value of a table that still stores UTC: the stored wall clock is read as
      * UTC and shown in the JVM zone (UTC in the default run, Asia/Seoul in the time-zone run).
      */
     protected fun shownInJvmZone(stored: String): String {

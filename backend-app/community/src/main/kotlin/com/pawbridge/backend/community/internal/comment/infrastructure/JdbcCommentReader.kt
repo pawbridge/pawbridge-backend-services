@@ -4,9 +4,8 @@ import com.pawbridge.backend.community.internal.comment.application.CommentListR
 import com.pawbridge.backend.community.internal.comment.application.CommentReader
 import com.pawbridge.backend.community.internal.comment.application.CommentSnapshot
 import java.sql.ResultSet
-import java.util.Calendar
+import java.time.LocalDateTime
 import java.util.Optional
-import java.util.TimeZone
 import org.springframework.jdbc.core.JdbcOperations
 import org.springframework.jdbc.core.RowMapper
 import org.springframework.transaction.support.TransactionOperations
@@ -29,14 +28,13 @@ class JdbcCommentReader(
         }!!
 
     private fun mapComment(row: ResultSet): CommentSnapshot {
-        val utc = Calendar.getInstance(TimeZone.getTimeZone("UTC"))
         return CommentSnapshot(
             row.getLong("comment_id"),
             row.getLong("post_id"),
             row.getLong("author_id"),
             row.getString("content"),
-            row.getTimestamp("created_at", utc).toLocalDateTime(),
-            row.getTimestamp("updated_at", utc).toLocalDateTime(),
+            row.getObject("created_at", LocalDateTime::class.java),
+            row.getObject("updated_at", LocalDateTime::class.java),
         )
     }
 

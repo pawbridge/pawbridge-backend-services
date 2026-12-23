@@ -36,6 +36,16 @@ class ClockUsagePolicyTest {
             .containsExactlyInAnyOrderEntriesOf(KNOWN_CLOCK_CREATION + (SERVICE_CLOCK to 1))
     }
 
+    @Test
+    fun `운영 코드 전체를 훑으면__UTC 시계를 받아 쓰는 곳은 알려진 목록뿐이다`() {
+        // when
+        val found = occurrences(UTC_CLOCK_USE)
+
+        // then
+        assertThat(found).`as`("readClock (UTC) taken instead of serviceClock, by file")
+            .containsExactlyInAnyOrderEntriesOf(KNOWN_UTC_CLOCK_USE)
+    }
+
     private fun occurrences(pattern: Regex): Map<String, Int> {
         val root = backendRoot()
         val counts = sortedMapOf<String, Int>()
@@ -66,6 +76,7 @@ class ClockUsagePolicyTest {
                 """|\bSystem\.currentTimeMillis\(\)|(?<![A-Za-z.])Date\(\)""",
         )
         val CLOCK_CREATION = Regex("""\bClock\.(system|systemUTC|systemDefaultZone|fixed|offset|tick)\w*\(""")
+        val UTC_CLOCK_USE = Regex("""@Qualifier\("readClock"\)""")
         const val SERVICE_CLOCK = "boot/ServiceClockConfiguration.kt"
 
         // Suppliers that feed stored timestamps: they move together with the UTC calendar of their writer.
@@ -96,10 +107,29 @@ class ClockUsagePolicyTest {
             "boot/StorePaymentEventsConfiguration.kt" to 1,
             "boot/StoreWishlistConfiguration.kt" to 1,
             "boot/UserAnimalActivitiesConfiguration.kt" to 1,
-            "community/JdbcCommentDeletion.kt" to 1,
-            "community/JdbcCommentWriter.kt" to 1,
-            "community/JdbcPostDeletion.kt" to 1,
-            "community/JdbcPostWriter.kt" to 1,
+        )
+
+        // These take only the instant, or name the Korean zone themselves, so the UTC zone of the clock does not show.
+        // Code that takes the date or the wall clock from its clock needs serviceClock.
+        val KNOWN_UTC_CLOCK_USE = mapOf(
+            "boot/AnimalTravelCollectionConfiguration.kt" to 1,
+            "boot/HomeVideoManagementConfiguration.kt" to 3,
+            "boot/HomeVideoReadConfiguration.kt" to 1,
+            "boot/MemberChatConfiguration.kt" to 1,
+            "boot/MemberChatTransportConfiguration.kt" to 3,
+            "boot/NoteBlockCreateConfiguration.kt" to 1,
+            "boot/NoteDeletionConfiguration.kt" to 1,
+            "boot/NoteExpiryConfiguration.kt" to 1,
+            "boot/NoteFavoriteConfiguration.kt" to 1,
+            "boot/NoteNotificationsReadConfiguration.kt" to 1,
+            "boot/NoteReadStreamConfiguration.kt" to 2,
+            "boot/NoteSendConfiguration.kt" to 1,
+            "boot/PrivateNoteListConfiguration.kt" to 1,
+            "boot/PrivateNoteReadConfiguration.kt" to 1,
+            "boot/ShelterMembershipConfiguration.kt" to 1,
+            "boot/SignupStatisticsReadConfiguration.kt" to 1,
+            "boot/VisitCollectionConfiguration.kt" to 2,
+            "boot/VisitReadConfiguration.kt" to 1,
         )
     }
 }
