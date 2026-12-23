@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field, field_validator
 
-from app.chatbot.service import ChatbotService
+from app.chatbot.service import ChatbotService, find_health_notes
 from app.internal_auth import require_internal_key
 
 router = APIRouter()
@@ -96,6 +96,27 @@ class ChatbotMessageResponse(BaseModel):
     healthCards: list[HealthCard] = Field(default_factory=list)
 
 
+class HealthNotesRequest(BaseModel):
+    # 공고의 특이사항 원문. 공고 칸은 1,000자이고, 넉넉히 두 배까지만 받는다.
+    notice: str | None = Field(default=None, max_length=2000)
+    species: str | None = None
+
+
+class HealthNote(BaseModel):
+    id: str
+    title: str
+    summary: list[str]
+    cautions: list[str]
+    askShelter: list[str]
+    sources: list[HealthSource]
+
+
+class HealthExpression(BaseModel):
+    # 공고에 적힌 그대로의 표현
+    text: str
+    notes: list[HealthNote]
+
+
 @router.post(
     "/messages",
     response_model=ChatbotMessageResponse,
@@ -109,3 +130,13 @@ async def create_chatbot_message(req: ChatbotMessageRequest):
             status_code=status.HTTP_501_NOT_IMPLEMENTED,
             detail=str(exc),
         ) from exc
+
+
+@router.post(
+    "/health-notes",
+    response_model=list[HealthExpression],
+    dependencies=[Depends(require_internal_key)],
+)
+def read_health_notes(req: HealthNotesRequest):
+    """공고에 적힌 건강 표현과 검수된 풀이. 규칙으로만 찾고 LLM은 부르지 않는다."""
+    return find_health_notes(req.notice, req.species)

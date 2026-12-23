@@ -15,11 +15,13 @@
       "토함",
       "장염",
       "diarrhea",
-      "vomiting"
+      "vomiting",
+      "묽은변"
     ],
     "context": "any",
     "exclude": [
-      "건설사"
+      "건설사",
+      "췌장염"
     ]
   },
   "summary": [

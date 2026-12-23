@@ -12,22 +12,17 @@
       "서혜부탈장",
       "배꼽 탈장",
       "hernia",
-      "배꼽 튀어나옴"
+      "배꼽 튀어나옴",
+      "허니아"
     ],
     "context": "any"
   },
   "summary": [
     {
-      "text": "탈장은 장기나 조직의 일부가 비정상적인 구멍으로 밀려 나오는 것입니다.",
+      "text": "탈장은 장기나 조직의 일부가 비정상적인 구멍으로 밀려 나오는 것으로, 태어날 때부터 있거나 부상 때문에 생길 수 있고 생기는 경향이 유전되기도 합니다.",
       "sources": [
-        "merck-hernia-cat"
-      ]
-    },
-    {
-      "text": "탈장이 생기는 경향은 유전될 수 있습니다.",
-      "sources": [
-        "merck-hernia-dog",
-        "merck-hernia-cat"
+        "merck-hernia-cat",
+        "merck-hernia-dog"
       ]
     },
     {
@@ -38,42 +33,19 @@
       ]
     },
     {
-      "text": "탈장은 태어날 때부터 있는 선천성이거나 부상 때문에 생길 수 있습니다.",
+      "text": "배꼽탈장은 새끼 고양이에게 흔한 선천성 결함 가운데 하나로 소개되며, 대개 유전이지만 태어날 때나 그 뒤에 탯줄이 당겨져 생기기도 합니다.",
       "sources": [
-        "merck-hernia-cat"
-      ]
-    },
-    {
-      "text": "배꼽탈장은 대개 유전이지만, 출생 중이나 뒤에 탯줄이 당겨져 생기기도 합니다.",
-      "sources": [
-        "merck-hernia-cat"
-      ],
-      "species": [
-        "cat"
-      ]
-    },
-    {
-      "text": "고양이의 배꼽탈장은 장이 빠져나오는 것을 막기 위해 수술로 교정합니다.",
-      "sources": [
-        "merck-hernia-cat"
-      ],
-      "species": [
-        "cat"
-      ]
-    },
-    {
-      "text": "작은 탈장은 중성화 수술 때 함께 교정하기도 합니다.",
-      "sources": [
-        "merck-hernia-cat"
-      ],
-      "species": [
-        "cat"
-      ]
-    },
-    {
-      "text": "배꼽탈장은 새끼 고양이에게 흔한 선천성 결함 중 하나로 소개됩니다.",
-      "sources": [
+        "merck-hernia-cat",
         "icc-fading-kittens"
+      ],
+      "species": [
+        "cat"
+      ]
+    },
+    {
+      "text": "고양이의 배꼽탈장은 장이 빠져나오는 것을 막기 위해 수술로 교정하며, 작은 탈장은 중성화 수술 때 함께 교정하기도 합니다.",
+      "sources": [
+        "merck-hernia-cat"
       ],
       "species": [
         "cat"

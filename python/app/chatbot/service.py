@@ -14,6 +14,7 @@ from app.chatbot.health.answer import (
     strip_citations,
 )
 from app.chatbot.health.knowledge import entries_version, load_entries
+from app.chatbot.health.notes import health_notes
 from app.chatbot.health.retriever import HealthMatch, RuleHealthRetriever
 from app.chatbot.prompt_builder import INTERNAL_MARKERS, PLAIN_SECTION_MARKERS, build_general_prompt, build_prompt
 from app.chatbot.provider import (
@@ -287,6 +288,13 @@ INTERNALS_FALLBACK = (
     "이 아이의 건강 상태 설명, 입양 자격과 절차, 비용 지원 안내, 생김새가 비슷한 다른 아이 찾기를 도와드릴 수 있어요. "
     "궁금한 점을 물어봐 주세요."
 )
+
+
+def find_health_notes(notice: str | None, species: str | None) -> list[dict]:
+    """공고에 적힌 건강 표현과 풀이. 건강 해설이 꺼져 있으면 빈 목록이다."""
+    if not ChatbotSettings.load().health_rag_enabled:
+        return []
+    return health_notes(health_retriever(), notice, species)
 
 
 def leaked_internals(answer: str) -> list[str]:
