@@ -343,7 +343,7 @@ class StoreCatalogWriteJpaContractTest : JpaContractBase() {
     }
 
     @Test
-    fun `저장 전 확인을 지난 뒤 다른 요청이 같은 이름이나 코드를 먼저 저장했을 때__DB가 고유 제약으로 거절하면__같은 409로 바꾸고 다른 제약은 그대로 둔다`() {
+    fun `확인 뒤 저장 전에 다른 요청이 같은 이름이나 코드를 저장했을 때__저장하면__같은 409로 바꾸고 다른 제약은 그대로 둔다`() {
         // given
         val renamed = category("바꿀 카테고리")
         val group = options.createOptionGroup(request(OptionGroupRequest::class.java, """{"name":"바꿀 그룹"}"""))
