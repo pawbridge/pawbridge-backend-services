@@ -98,6 +98,16 @@ F18은 `GET /api/v1/notes/blocks/status?memberIds=...`만 추가한다. 원래 �
 
 F17과 F18의 새 RO TX에서 연결 생성·시스템 완료·deadline 실패, User typed 실패, transaction usage와 그 외 Runtime은 따로 분류하지 않고 모두 공통 500으로 응답한다.
 
+## 시각 기준
+
+이 서비스의 "지금"과 "오늘"은 한국 시각이다. JVM이 어떤 시간대로 뜨든 같아야 한다.
+
+- 시계는 하나다. `ServiceClockConfiguration`의 `serviceClock` 빈(`Asia/Seoul`)을 주입받아 쓴다. 시간대 이름은 이 클래스의 `SERVICE_ZONE` 한 곳에만 있다.
+- 운영 코드는 시계 없이 `LocalDate.now()` 같은 호출을 하지 않고, `Clock`을 따로 만들지 않는다. `ClockUsagePolicyTest`(`:boot:test`)가 운영 소스를 훑어 확인한다. 아직 옮기지 못한 곳은 그 시험의 목록에 수와 함께 적혀 있고, 목록은 줄어들기만 한다.
+- DB 연결은 풀에서 `SET TIME ZONE 'Asia/Seoul'`로 시작한다(`ReadConfiguration.dataSource`). PostgreSQL 드라이버는 JVM 시간대를 세션에 넣기 때문에, 이 설정이 없으면 `CURRENT_TIMESTAMP`를 저장하는 SQL이 JVM 시간대를 따른다. `DatabaseSessionTimeZoneContractTest`가 UTC와 Asia/Seoul 두 JVM에서 세션 시간대와 서비스 시계가 같은 시각을 주는지 본다.
+- 이미지의 `TZ=Asia/Seoul`은 로그와 Spring Batch 기록처럼 프레임워크가 JVM 기본 시간대로 쓰는 값을 위한 것이다.
+- 시간대 없는 칼럼의 저장 기준은 아직 표마다 다르다. JPA 설정 4곳의 `hibernate.jdbc.time_zone=UTC`와 UTC 달력으로 쓰는 JDBC 코드는 UTC 벽시계를 저장한다. 이것을 한국 시각으로 옮기는 일은 저장값 변환과 함께 표 묶음별로 따로 한다. 게시글·댓글·동물 제보(`posts`, `comments`, `animal_reports`)는 옮겼다: `serviceClock`에서 얻은 `LocalDateTime`을 달력 없이 그대로 넣고 읽는다.
+
 ## DB·실행 설정
 
 ### DB 커넥션 풀 (단일 풀)
@@ -134,7 +144,7 @@ F17과 F18의 새 RO TX에서 연결 생성·시스템 완료·deadline 실패, 
 
 필수 설정이 없으면 main은 Spring 기동/DB 접속 전에 실패한다. 운영 기본 주소나 기존 .env를 자동 탐색하지 않는다. 조회에는 readOnly tx와 SQL READ ONLY를 적용한다. 앱 classpath에 SQL 초기화·Flyway·기존 migration/consumer/스케줄러·Feign·JPA·Redis·Kafka·ES·OAuth를 추가하지 않는다. F3의 S3 SDK는 명시적 endpoint·region·정적 credential만 사용한다. 기본 AWS credential/region 탐색 체인이나 기존 Secret 파일을 사용하지 않는다.
 
-DB의 `TIMESTAMP(6)`와 기존 Hibernate UTC JDBC 추출 의미를 보존하도록 mapper를 비교한다. 문자열에 Z를 붙이거나 무조건 9시간을 더하지 않는다. 이 후보를 운영으로 연결하기 전에는 운영 DB 권한·기존/신규 JVM timezone·총 pool 예산과 라우팅 인계를 별도 검증해야 한다.
+DB의 `TIMESTAMP(6)`에 저장된 한국 시각을 그대로 읽는다. 문자열에 Z를 붙이거나 9시간을 더하지 않는다. 이 후보를 운영으로 연결하기 전에는 운영 DB 권한·기존/신규 JVM timezone·총 pool 예산과 라우팅 인계를 별도 검증해야 한다.
 
 ## F3 작성 계약과 별도 쓰기 연결
 
@@ -196,7 +206,7 @@ exact 목록 GET만 보안 허용 목록에 추가한다. 공개 목록은 불�
 
 검색은 모든 미삭제 게시글의 projection 존재·제목/본문 hash·analyzer version을 같은 SQL statement의 readiness/ranked CTE로 확인한다. 매칭되지 않는 글 하나가 stale이어도503이며 삭제 글의 stale 자료는 제외된다. GET은 검색 문서를 재구축하거나 데이터를 보정하지 않는다. SQL/연결 획득·검색 읽기 트랜잭션 시작/시간초과는503, 잘못된 저장 JSON·enum과 예상 밖 오류는500이다. 검색어·본문·URL·인증값·원예외 메시지를 로그에 남기지 않는다.
 
-검색 날짜는 legacy PostgreSQL 검색의 `getObject(LocalDateTime.class)` 의미를 보존한다. 단건·전체 목록의 Hibernate/UTC 호환 mapper를 무조건 재사용하지 않는다. 검색 SELECT 전체를 매핑하고 연결을 반환한 뒤 기존 User 공개 계약으로 닉네임을 순차 조회한다. F2/F6의 명시된 unavailable fallback과 빈닉네임 null 호환을 유지하며 legacy 원격 helper의 넓은 catch와 완전히 같은 예외 범위라고 표현하지 않는다.
+검색 날짜는 단건·전체 목록과 같이 `getObject(LocalDateTime.class)`로 저장된 한국 시각을 그대로 읽는다. 검색 SELECT 전체를 매핑하고 연결을 반환한 뒤 기존 User 공개 계약으로 닉네임을 순차 조회한다. F2/F6의 명시된 unavailable fallback과 빈닉네임 null 호환을 유지하며 legacy 원격 helper의 넓은 catch와 완전히 같은 예외 범위라고 표현하지 않는다.
 
 검색용 JDBC·읽기 트랜잭션 timeout은 각각5초이며 기존 reader DataSource와 transaction manager를 사용한다. 단건·목록의3초와 기존 단일 pool 구성은 유지한다. 5초는 전체 HTTP 응답시간 SLA가 아니며 Top10도 전역 readiness의 DB 비용 상한을 보장하지 않는다. 실행기는 여전히 기존 writer/JWT/S3 설정이 필요하다.
 
@@ -206,7 +216,7 @@ exact 목록 GET만 보안 허용 목록에 추가한다. 공개 목록은 불�
 
 `GET /api/v1/comments/posts/read/{postId}`는 비로그인 공개 API다. 기존 200 envelope의 `data`에 `commentId`, `postId`, `authorId`, `authorNickname`, `content`, `createdAt`, `updatedAt`의 정확히 7필드 배열을 반환하며 빈 결과는 `[]`다. `page`·`size` 등으로 결과를 줄이거나 작성자 헤더로 필터하지 않는다. 댓글 생성·수정·삭제 경로와 다른 메서드는 공개하지 않는다.
 
-같은 reader의 짧은 읽기 전용 트랜잭션에서 해당 `post_id`의 미삭제 댓글을 `created_at DESC`로 모두 조회한다. 같은 생성 시각에서 ID 순서를 새 보장으로 추가하지 않는다. 부모 게시글 존재·삭제 상태를 조회하거나 JOIN하지 않으므로 부모가 soft delete되어도 미삭제 댓글은 보인다. 게시글이 없고 댓글도 없으면200·빈 배열이며, 부모 없는 저장 댓글도 기존 조회처럼 반환한다. 날짜는 실제 legacy Hibernate의 UTC JDBC 추출을 UTC·Seoul JVM에서 비교한다.
+같은 reader의 짧은 읽기 전용 트랜잭션에서 해당 `post_id`의 미삭제 댓글을 `created_at DESC`로 모두 조회한다. 같은 생성 시각에서 ID 순서를 새 보장으로 추가하지 않는다. 부모 게시글 존재·삭제 상태를 조회하거나 JOIN하지 않으므로 부모가 soft delete되어도 미삭제 댓글은 보인다. 게시글이 없고 댓글도 없으면200·빈 배열이며, 부모 없는 저장 댓글도 기존 조회처럼 반환한다. 날짜는 저장된 한국 시각 그대로이며 UTC·Seoul JVM에서 같다.
 
 전체 댓글 행을 매핑하고 연결을 반환한 뒤 `UserNicknameQuery`로 순차 조회한다. 같은 작성자도 행마다 조회하며 cache·추가 pool·User SQL JOIN은 없다. 명시된 사용자 부재·조회 불가만 `사용자{id}`로 처리하고 빈 닉네임의 null 호환과 공백을 보존한다. legacy 원격 helper의 넓은 `catch(Exception)`을 그대로 재현했다고 주장하지 않는다. 댓글 SQL·행 매핑·예상 밖 닉네임 오류는 전체 안전한500이며, 부분200·오류 행 생략·실패를 빈 배열로 숨기는 처리는 없다.
 
@@ -600,7 +610,7 @@ Store의 non-2xx 응답은 본문 변환 전에 세 조회에서 모두 거부�
 
 ### Animal 목록·상세·추천 조회 편입
 
-Animal 업무 모듈은 목록/필터 검색·상세와 비슷한 동물 추천을 소유합니다. `pawbridge.animal-discovery.enabled`와 `pawbridge.animal-recommendations.enabled`는 각각 기본 false입니다. 명시 활성화된 기능의 정확한 GET 목록·숫자 ID 상세·숫자 ID 추천만 공개하고, 임의 nested·쓰기·기존 Gateway alias는 등록하지 않습니다. 실제 라우팅/프로젝터/worker 소유권 인계는 포함하지 않습니다.
+Animal 업무 모듈은 목록/필터 검색·상세와 비슷한 동물 추천, 공고 건강 표현 풀이를 소유합니다. `pawbridge.animal-discovery.enabled`와 `pawbridge.animal-recommendations.enabled`는 각각 기본 false입니다. 공고에 적힌 건강 표현과 풀이(`GET /api/v1/animals/{id}/health-notes`)는 자기 설정 없이 `pawbridge.animal-discovery.enabled`와 `pawbridge.animal-chatbot.enabled`가 모두 켜져 있고 `pawbridge.animal-query.backend=postgresql`일 때 열리고, Python 서비스가 실패하면 503을 돌려줍니다. 명시 활성화된 기능의 정확한 GET 목록·숫자 ID 상세·숫자 ID 추천·숫자 ID 건강 표현 풀이만 공개하고, 임의 nested·쓰기·기존 Gateway alias는 등록하지 않습니다. 실제 라우팅/프로젝터/worker 소유권 인계는 포함하지 않습니다.
 
 기존 PG/Nori 검색의 필터·정렬·준비 상태 오류와 Page/DTO를 재사용합니다. 검색은 TX 진입 뒤 검증하고 count/content를 같은 읽기 REPEATABLE_READ/query5·TX5에서 처리합니다. 추천은 원본 조회가 끝난 뒤 Python을 TX 밖에서 호출하고, 다시 짧은 읽기 TX에서 후보를 검증합니다. 원격 순서/최대6 ID/자신·중복·없는 데이터·다른 종·상태 필터와 실패503을 유지합니다.
 

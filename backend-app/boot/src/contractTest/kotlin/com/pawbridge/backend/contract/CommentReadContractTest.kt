@@ -44,14 +44,14 @@ class CommentReadContractTest : CommentContractTestBase() {
 
     @Test
     @Tag("timezone-sensitive")
-    fun `저장된 댓글일 때__목록을 조회하면__날짜를 JVM 시간대로 보여준다`() {
+    fun `저장된 댓글일 때__목록을 조회하면__저장된 날짜를 그대로 보여준다`() {
         // given
         // when
         val known = byId(comments(POST)).getValue(OLD)
 
         // then
-        assertThat(known.get("createdAt").asText()).isEqualTo(shownInJvmZone("2025-01-01 01:02:03.123456"))
-        assertThat(known.get("updatedAt").asText()).isEqualTo(shownInJvmZone("2025-01-02 01:02:03.123456"))
+        assertThat(known.get("createdAt").asText()).isEqualTo("2025-01-01T01:02:03.123456")
+        assertThat(known.get("updatedAt").asText()).isEqualTo("2025-01-02T01:02:03.123456")
     }
 
     @Test

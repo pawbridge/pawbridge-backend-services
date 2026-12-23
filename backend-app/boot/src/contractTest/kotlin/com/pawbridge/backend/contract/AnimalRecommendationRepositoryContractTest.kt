@@ -9,6 +9,7 @@ import com.pawbridge.backend.animal.internal.recommendation.infrastructure.Pytho
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
+import java.time.LocalDate
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.AfterEach
@@ -19,14 +20,16 @@ import org.junit.jupiter.api.Test
 class AnimalRecommendationRepositoryContractTest : AnimalRepositoryContractBase() {
     private val analyzer = KoreanSearchAnalyzer()
     private val python = mockk<PythonAnimalRecommendations>()
+    private val today = LocalDate.of(2025, 1, 1)
     private lateinit var recommendations: AnimalRecommendations
 
     @BeforeEach
     fun build() {
-        recommendations = JdbcAnimalRecommendations(JdbcAnimalDiscovery(source, manager, analyzer), python, source, manager)
+        val animals = JdbcAnimalDiscovery(source, manager, analyzer, newYearInKorea)
+        recommendations = JdbcAnimalRecommendations(animals, python, source, manager, newYearInKorea)
         seedShelter(1)
         seedAnimal(10, 1, species = "DOG")
-        seedAnimal(11, 1, species = "DOG", status = "NOTICE", breed = "푸들")
+        seedAnimal(11, 1, species = "DOG", status = "NOTICE", breed = "푸들", birthYear = today.year - 3)
         seedAnimal(12, 1, species = "DOG", status = "PROTECT")
         seedAnimal(13, 1, species = "CAT")
         seedAnimal(14, 1, species = "DOG", status = "ADOPTED")
@@ -50,6 +53,7 @@ class AnimalRecommendationRepositoryContractTest : AnimalRepositoryContractBase(
         assertThat(cards.map { it.id }).isEqualTo(listOf(12L, 11L))
         assertThat(cards.last().breed).isEqualTo("푸들")
         assertThat(cards.last().shelterName).isEqualTo("보호소 1")
+        assertThat(cards.last().age).isEqualTo(3)
     }
 
     @Test

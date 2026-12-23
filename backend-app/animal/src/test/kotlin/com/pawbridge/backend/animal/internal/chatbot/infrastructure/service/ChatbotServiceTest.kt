@@ -24,7 +24,7 @@ import com.pawbridge.backend.animal.internal.command.infrastructure.entity.Shelt
 import com.pawbridge.backend.animal.internal.command.infrastructure.enums.Species
 import com.pawbridge.backend.animal.internal.command.infrastructure.repository.AnimalRepository
 import com.pawbridge.backend.animal.internal.command.infrastructure.repository.ShelterPublicInformationRepository
-import com.pawbridge.backend.animal.internal.command.infrastructure.repository.ShelterRegistration
+import com.pawbridge.backend.animal.internal.shelter.domain.ShelterRegistration
 import io.mockk.confirmVerified
 import io.mockk.every
 import io.mockk.mockk

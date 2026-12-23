@@ -1,4 +1,4 @@
-package com.pawbridge.backend.animal.internal.chatbot.infrastructure.dto
+package com.pawbridge.backend.animal.internal.shelter.domain
 
 import com.fasterxml.jackson.core.type.TypeReference
 import com.fasterxml.jackson.databind.ObjectMapper
@@ -100,6 +100,21 @@ class ShelterPublicHoursTest {
         assertEquals(expected, text)
     }
 
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("assembled")
+    fun `같은 시설의 등록 건이 여럿일 때__칸으로 정리하면__글과 같은 규칙으로 정한 시간과 휴무일을 돌려준다`(
+        case: String,
+        registrations: List<ShelterPublicHours>,
+        expected: ShelterHours?,
+    ) {
+        // given
+        // when
+        val hours = ShelterPublicHours.assemble(registrations)
+
+        // then
+        assertEquals(expected, hours)
+    }
+
     @Test
     fun `수집기가 저장한 모양의 details일 때__꺼내면__같은 키 이름으로 운영시간 칸을 채운다`() {
         // given
@@ -177,6 +192,37 @@ class ShelterPublicHoursTest {
             // 0시부터 24시와 함께 적힌 연중무휴(늘 연다는 같은 채움 값이라 시간과 함께 버린다)
             Arguments.of(ShelterPublicHours("00:00", "24:00", null, null, "연중무휴")),
             Arguments.of(ShelterPublicHours(null, null, "00:00", "24:00", "연중무휴")),
+        )
+
+        @JvmStatic
+        fun assembled(): Stream<Arguments> = Stream.of(
+            Arguments.of(
+                "운영 한국야생동물보호협회 6건 모양: 평일은 과반이 없어 겹치는 구간, 주말은 과반, 휴무는 절반 이상",
+                listOf(
+                    ShelterPublicHours("09:00", "24:00", null, null, "0"),
+                    ShelterPublicHours("00:00", "24:00", "09:00", "17:00", "일요일+공휴일"),
+                    ShelterPublicHours("09:00", "18:00", "09:00", "17:00", "0"),
+                    ShelterPublicHours("10:00", "17:00", "13:00", "15:00", "일요일"),
+                    ShelterPublicHours("10:00", "17:00", null, null, "일요일"),
+                    ShelterPublicHours("09:00", "18:00", "09:00", "17:00", "일요일+공휴일"),
+                ),
+                ShelterHours("10:00", "17:00", "09:00", "17:00", listOf("일요일", "공휴일"), false),
+            ),
+            Arguments.of(
+                "토요일과 일요일이 모두 휴무면 주말 시간은 비운다",
+                listOf(ShelterPublicHours("09:00", "18:00", "09:00", "13:00", "토요일+일요일")),
+                ShelterHours("09:00", "18:00", null, null, listOf("토요일", "일요일"), false),
+            ),
+            Arguments.of(
+                "연중무휴면 휴무 요일 없이 연중무휴로 표시한다",
+                listOf(ShelterPublicHours(null, null, "10:00", "15:00", "연중무휴")),
+                ShelterHours(null, null, "10:00", "15:00", emptyList(), true),
+            ),
+            Arguments.of(
+                "쓸 수 있는 값이 하나도 없으면 null이다",
+                listOf(ShelterPublicHours("00:00", "24:00", ":", ":", "0")),
+                null,
+            ),
         )
 
         @JvmStatic

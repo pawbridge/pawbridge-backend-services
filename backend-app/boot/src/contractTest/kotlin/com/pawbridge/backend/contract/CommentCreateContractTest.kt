@@ -203,6 +203,7 @@ class CommentCreateContractTest : CommentContractTestBase() {
         assertThat(stored.get("post_id").asLong()).isEqualTo(postId)
         assertThat(stored.get("author_id").asLong()).isEqualTo(AUTHOR)
         assertThat(stored.get("content").asText()).isEqualTo(content)
+        assertJustNowInKorea(stored.get("created_at"))
         assertThat(stored.get("deleted_at").isNull).isTrue()
         assertOnlyCommentsDiffer(before, after)
         assertThat(storageState()).isEqualTo(storage)

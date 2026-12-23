@@ -6,6 +6,7 @@ import com.pawbridge.backend.community.internal.post.web.AdminPostStatisticsCont
 import org.springframework.beans.factory.annotation.Qualifier
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
+import org.springframework.context.annotation.Import
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.jdbc.support.JdbcTransactionManager
 import org.springframework.transaction.TransactionDefinition
@@ -13,6 +14,7 @@ import org.springframework.transaction.support.TransactionTemplate
 import java.time.Clock
 
 @Configuration(proxyBeanMethods = false)
+@Import(ServiceClockConfiguration::class)
 class AdminPostStatisticsConfiguration {
     @Bean
     fun adminPostStatisticsTransaction(
@@ -30,7 +32,7 @@ class AdminPostStatisticsConfiguration {
         @Qualifier("readJdbc") jdbc: JdbcTemplate,
         @Qualifier("readOnlyTransaction") todayTransaction: TransactionTemplate,
         @Qualifier("adminPostStatisticsTransaction") periodTransaction: TransactionTemplate,
-        @Qualifier("readClock") clock: Clock,
+        @Qualifier("serviceClock") clock: Clock,
     ): AdminPostStatisticsQuery {
         return JdbcAdminPostStatisticsQuery(jdbc, todayTransaction, periodTransaction, clock)
     }

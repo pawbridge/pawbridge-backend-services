@@ -10,8 +10,8 @@ import com.pawbridge.backend.animal.internal.chatbot.infrastructure.dto.ChatbotM
 import com.pawbridge.backend.animal.internal.chatbot.infrastructure.dto.ChatbotMessageResponse
 import com.pawbridge.backend.animal.internal.chatbot.infrastructure.dto.ChatbotRecentMessage
 import com.pawbridge.backend.animal.internal.chatbot.infrastructure.dto.ShelterChatbotContext
-import com.pawbridge.backend.animal.internal.chatbot.infrastructure.dto.ShelterFacility
-import com.pawbridge.backend.animal.internal.chatbot.infrastructure.dto.ShelterPublicHours
+import com.pawbridge.backend.animal.internal.shelter.domain.ShelterFacility
+import com.pawbridge.backend.animal.internal.shelter.domain.ShelterPublicHours
 import com.pawbridge.backend.animal.internal.chatbot.infrastructure.entity.ChatbotBlockLog
 import com.pawbridge.backend.animal.internal.chatbot.infrastructure.entity.ChatbotDeviceType
 import com.pawbridge.backend.animal.internal.chatbot.infrastructure.entity.ChatbotMessage

@@ -13,9 +13,8 @@ import org.springframework.jdbc.core.JdbcOperations
 import org.springframework.jdbc.core.RowMapper
 import org.springframework.transaction.support.TransactionOperations
 import java.sql.ResultSet
-import java.util.Calendar
+import java.time.LocalDateTime
 import java.util.Optional
-import java.util.TimeZone
 
 class JdbcPostReader(
     private val jdbc: JdbcOperations,
@@ -74,7 +73,6 @@ class JdbcPostReader(
     }
 
     private fun mapPost(row: ResultSet): PostSnapshot {
-        val utc = Calendar.getInstance(TimeZone.getTimeZone("UTC"))
         return PostSnapshot(
             row.getLong("post_id"),
             row.getLong("author_id"),
@@ -82,8 +80,8 @@ class JdbcPostReader(
             row.getString("content"),
             row.getString("board_type"),
             readImageUrls(row.getString("image_urls")),
-            row.getTimestamp("created_at", utc).toLocalDateTime(),
-            row.getTimestamp("updated_at", utc).toLocalDateTime(),
+            row.getObject("created_at", LocalDateTime::class.java),
+            row.getObject("updated_at", LocalDateTime::class.java),
         )
     }
 

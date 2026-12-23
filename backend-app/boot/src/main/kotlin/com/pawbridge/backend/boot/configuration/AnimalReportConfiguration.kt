@@ -11,6 +11,7 @@ import org.springframework.beans.factory.annotation.Qualifier
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
+import org.springframework.context.annotation.Import
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.transaction.support.TransactionTemplate
 import software.amazon.awssdk.services.s3.S3Client
@@ -18,6 +19,7 @@ import java.time.Clock
 
 @Configuration(proxyBeanMethods = false)
 @ConditionalOnProperty(prefix = "pawbridge.animal-reports", name = ["enabled"], havingValue = "true", matchIfMissing = false)
+@Import(ServiceClockConfiguration::class)
 class AnimalReportConfiguration {
     @Bean
     fun animalReports(
@@ -30,7 +32,7 @@ class AnimalReportConfiguration {
         settings: PostWriteSettings,
         remover: PostMediaRemover,
         mapper: ObjectMapper,
-        @Qualifier("readClock") clock: Clock,
+        @Qualifier("serviceClock") clock: Clock,
     ): AnimalReports {
         val uploader = S3AnimalReportMediaUploader(
             client,

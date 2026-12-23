@@ -14,6 +14,7 @@ from app.chatbot.health.answer import (
     strip_citations,
 )
 from app.chatbot.health.knowledge import entries_version, load_entries
+from app.chatbot.health.notes import health_notes
 from app.chatbot.health.retriever import HealthMatch, RuleHealthRetriever
 from app.chatbot.prompt_builder import INTERNAL_MARKERS, PLAIN_SECTION_MARKERS, build_general_prompt, build_prompt
 from app.chatbot.provider import (
@@ -22,6 +23,7 @@ from app.chatbot.provider import (
     ChatbotProviderUpstreamError,
     get_chatbot_provider,
 )
+from app.chatbot.tracing import CHAIN, INPUT, OUTPUT, RETRIEVER, record, record_documents, trace_id, traced
 from app.settings import ChatbotSettings
 
 SAFETY_NOTICE = (
@@ -230,12 +232,16 @@ def log_health_answer(
 ) -> None:
     """어떤 해설을 찾았고 그중 몇 번 근거를 썼는지 남긴다. 질문과 답 내용은 대화 기록에 있으므로 넣지 않는다.
 
+    trace는 이 질문의 추적 기록 번호다(추적이 꺼져 있으면 "-"). 기존 칸 순서를 바꾸지 않으려고 맨 앞에 둔다.
     대체 답변으로 바꿨으면 이유(어느 검사에 걸렸는지)도 남긴다. 이유가 없던 때는 답이 왜 바뀌었는지
     로그로 알 수 없었다(11/29 "감기약 먹여도 돼요?" 질문). 이유는 검사 이름과 규칙이고 답 문장은 들어가지 않는다.
     """
     reason = " / ".join(problems or []) if fallback else ""
+    # 검사 결과를 지금 열려 있는 기록(에이전트는 답 검사, 고정 흐름은 요청)에도 적는다.
+    record(**{"chatbot.check.fallback": fallback, "chatbot.check.problems": problems or [], "chatbot.check.used": used})
     logger.info(
-        "Health RAG answer: entries=%s used=%s fallback=%s knowledge=%s reason=%s",
+        "Health RAG answer: trace=%s entries=%s used=%s fallback=%s knowledge=%s reason=%s",
+        trace_id(),
         ",".join(f"{match.entry.id}:{match.basis}" for match in matches) or "-",
         ",".join(str(number) for number in used) or "-",
         str(fallback).lower(),
@@ -268,9 +274,12 @@ def load_health_retriever_if_enabled() -> None:
         agent_health_retriever()
 
 
+@traced("find_health_evidence", RETRIEVER)
 def find_health_evidence(animal, question: str) -> tuple[list[HealthMatch], list]:
     """공고 특이사항과 질문으로 해설을 찾고 번호 붙은 근거로 묶는다."""
     matches = health_retriever().search(animal.specialMark, question, animal.species)
+    record(**{INPUT: question, "chatbot.notice.special_mark": animal.specialMark})
+    record_documents((match.entry.id, f"{match.entry.title} ({match.basis}: {match.reason})", match.score) for match in matches)
     return matches, build_evidence(matches, animal.species)
 
 
@@ -279,6 +288,13 @@ INTERNALS_FALLBACK = (
     "이 아이의 건강 상태 설명, 입양 자격과 절차, 비용 지원 안내, 생김새가 비슷한 다른 아이 찾기를 도와드릴 수 있어요. "
     "궁금한 점을 물어봐 주세요."
 )
+
+
+def find_health_notes(notice: str | None, species: str | None) -> list[dict]:
+    """공고에 적힌 건강 표현과 풀이. 건강 해설이 꺼져 있으면 빈 목록이다."""
+    if not ChatbotSettings.load().health_rag_enabled:
+        return []
+    return health_notes(health_retriever(), notice, species)
 
 
 def leaked_internals(answer: str) -> list[str]:
@@ -388,6 +404,7 @@ async def answer_general(provider, req, timeout: float | None = None) -> dict:
     except (ChatbotProviderTruncatedError, ChatbotProviderUpstreamError) as exc:
         raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=str(exc)) from exc
     plain = check_plain_answer(answer)
+    record(**{"chatbot.check.fallback": plain.fallback, "chatbot.check.problems": plain.problems})
     logger.info("Chatbot general answer: fallback=%s reason=%s", str(plain.fallback).lower(), " / ".join(plain.problems))
     return chatbot_response(provider.name, plain.answer, [], [], GENERAL_INTERNALS_FALLBACK)
 
@@ -400,8 +417,21 @@ def provider_or_500():
 
 
 class ChatbotService:
+    @traced("chatbot.request", CHAIN)
     async def create_message(self, req):
         settings = ChatbotSettings.load()
+        record(**{
+            INPUT: req.question,
+            "chatbot.mode": settings.chatbot_mode,
+            "chatbot.general": req.animalContext is None,
+            "chatbot.animal_id": req.animalId,
+            "chatbot.recent_messages": len(req.recentMessages),
+        })
+        response = await self._answer(req, settings)
+        record(**{OUTPUT: response["answer"], "chatbot.answer.provider": response["provider"]})
+        return response
+
+    async def _answer(self, req, settings):
         # 에이전트 모드에서는 공고가 있든 없든 같은 상담 에이전트가 답한다(공고 없으면 공고 칸과 비슷한 동물 도구만 빠진다).
         if settings.chatbot_mode == "agent":
             # 에이전트 모드에서만 LangChain을 불러 고정 흐름의 기동 메모리를 늘리지 않는다.

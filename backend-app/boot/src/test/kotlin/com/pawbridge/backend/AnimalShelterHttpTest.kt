@@ -35,7 +35,7 @@ class AnimalShelterHttpTest {
     @Test
     fun `보호소가 켜졌고 postgresql 지정이 없을 때__표준 GET 4개를 요청하면__JWT나 세션 없이 일반 조회에만 닿는다`() {
         // given
-        val detail = ShelterReads.Details(42L, "CARE-42", "fixture", null, null, null, null, null, null, null, null, null, null, null)
+        val detail = ShelterReads.Details(42L, "CARE-42", "fixture", null, null, null, null, null, null, null, null, null, null, null, null)
 
         every { shelters.search(any(), any()) } returns ShelterReads.Page(listOf(), 0)
         every { shelters.findById(42) } returns detail

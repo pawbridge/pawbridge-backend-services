@@ -674,6 +674,25 @@
       "data" : null
     }
   },
+  "GET /api/v1/animals/{id}/health-notes | 경로 값 형식 오류" : {
+    "request" : "GET /api/v1/animals/abc/health-notes",
+    "status" : 403,
+    "body" : {
+      "code" : 403,
+      "message" : "접근할 수 없습니다.",
+      "data" : null
+    }
+  },
+  "GET /api/v1/animals/{id}/health-notes | 기본" : {
+    "request" : "GET /api/v1/animals/999999999/health-notes",
+    "status" : 404,
+    "body" : {
+      "code" : 404,
+      "errorCode" : "ANIMAL_NOT_FOUND",
+      "message" : "동물을 찾을 수 없습니다",
+      "data" : null
+    }
+  },
   "GET /api/v1/animals/{id}/similar | 경로 값 형식 오류" : {
     "request" : "GET /api/v1/animals/abc/similar",
     "status" : 403,

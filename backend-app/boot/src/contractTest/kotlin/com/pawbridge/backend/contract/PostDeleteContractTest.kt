@@ -207,7 +207,7 @@ class PostDeleteContractTest : PostContractTestBase() {
         for (field in listOf("post_id", "author_id", "title", "content", "board_type", "image_urls", "created_at")) {
             assertThat(now.get(field)).`as`("Soft deletion keeps $field").isEqualTo(original.get(field))
         }
-        assertThat(now.get("deleted_at").isNull).isFalse()
+        assertJustNowInKorea(now.get("deleted_at"))
         assertThat(now.get("updated_at").isNull).isFalse()
         assertThat(outboxCount(postId)).`as`("The monolith writes no POST_DELETED outbox row").isZero()
         assertThat(searchDocumentCount(postId)).`as`("The search document is removed").isZero()
