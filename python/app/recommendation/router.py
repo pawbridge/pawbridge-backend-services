@@ -17,9 +17,14 @@ def similar_animals(request: Request, species: Literal['DOG', 'CAT'], animal_id:
         raise HTTPException(503, '추천 자료를 준비하고 있습니다')
     try:
         return recommend_animals(animal_id, species)
+    except RecommendationSourceUnavailable:
+        # 기준 동물의 지금 사진이 없어(원본 404 등) 갤러리에 벡터가 없다. 다시 시도해도 사진이 올라오기
+        # 전에는 같은 결과라 고장(503)이 아니라 "비슷한 동물 없음"으로 답한다. 건수는 이 로그로 센다
+        # (로그 설정이 없어 INFO는 운영에 남지 않으므로 WARNING으로 남긴다).
+        logger.warning('Animal recommendation empty: animal_id=%s reason=SOURCE_FEATURES_NOT_READY', animal_id)
+        return []
     except Exception as exc:
-        reason = ('SOURCE_FEATURES_NOT_READY' if isinstance(exc, RecommendationSourceUnavailable)
-                  else 'GALLERY_CONTRACT_UNAVAILABLE' if isinstance(exc, RecommendationGalleryUnavailable)
+        reason = ('GALLERY_CONTRACT_UNAVAILABLE' if isinstance(exc, RecommendationGalleryUnavailable)
                   else 'QUERY_FAILED')
         # Exception messages may contain DSNs or signed URLs; never log them or a traceback.
         logger.warning('Animal recommendation unavailable: animal_id=%s reason=%s exception_type=%s',
