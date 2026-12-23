@@ -8,11 +8,8 @@ import com.pawbridge.backend.community.internal.post.infrastructure.PostgresqlRo
 import java.sql.Connection
 import java.sql.PreparedStatement
 import java.sql.SQLException
-import java.sql.Timestamp
 import java.time.Clock
 import java.time.LocalDateTime
-import java.util.Calendar
-import java.util.TimeZone
 import org.springframework.jdbc.core.JdbcOperations
 import org.springframework.jdbc.core.PreparedStatementCreator
 import org.springframework.jdbc.core.ResultSetExtractor
@@ -24,9 +21,6 @@ class JdbcCommentWriter(
     private val transactions: TransactionOperations,
     private val clock: Clock,
 ) : CommentWriter, CommentModification {
-
-    constructor(jdbc: JdbcOperations, transactions: TransactionOperations) :
-        this(jdbc, transactions, Clock.systemDefaultZone())
 
     override fun create(postId: Long, authorId: Long, content: String?): CommentSnapshot {
         try {
@@ -92,8 +86,7 @@ class JdbcCommentWriter(
         val statement = connection.prepareStatement(UPDATE_COMMENT)
         try {
             statement.setString(1, content)
-            val utc = Calendar.getInstance(TimeZone.getTimeZone("UTC"))
-            statement.setTimestamp(2, Timestamp.valueOf(updatedAt), utc)
+            statement.setObject(2, updatedAt)
             statement.setLong(3, commentId)
             return statement
         } catch (failure: Exception) {
@@ -118,11 +111,8 @@ class JdbcCommentWriter(
             statement.setLong(1, postId)
             statement.setLong(2, authorId)
             statement.setString(3, content)
-            // Match Hibernate's Timestamp.valueOf binding with its UTC JDBC calendar.
-            val utc = Calendar.getInstance(TimeZone.getTimeZone("UTC"))
-            val timestamp = Timestamp.valueOf(now)
-            statement.setTimestamp(4, timestamp, utc)
-            statement.setTimestamp(5, timestamp, utc)
+            statement.setObject(4, now)
+            statement.setObject(5, now)
             return statement
         } catch (failure: Exception) {
             try {

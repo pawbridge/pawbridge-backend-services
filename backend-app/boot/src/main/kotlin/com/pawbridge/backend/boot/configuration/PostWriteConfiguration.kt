@@ -23,6 +23,7 @@ import com.zaxxer.hikari.HikariDataSource
 import org.springframework.beans.factory.annotation.Qualifier
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
+import org.springframework.context.annotation.Import
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.jdbc.support.JdbcTransactionManager
 import org.springframework.transaction.support.TransactionTemplate
@@ -31,8 +32,10 @@ import software.amazon.awssdk.auth.credentials.StaticCredentialsProvider
 import software.amazon.awssdk.regions.Region
 import software.amazon.awssdk.services.s3.S3Client
 import software.amazon.awssdk.services.s3.S3Configuration
+import java.time.Clock
 
 @Configuration(proxyBeanMethods = false)
+@Import(ServiceClockConfiguration::class)
 class PostWriteConfiguration {
     @Bean
     fun postTokenAuthenticator(settings: PostWriteSettings): PostTokenAuthenticator {
@@ -87,8 +90,9 @@ class PostWriteConfiguration {
         @Qualifier("writeJdbc") jdbc: JdbcTemplate,
         @Qualifier("writeTransaction") transaction: TransactionTemplate,
         mapper: ObjectMapper,
+        @Qualifier("serviceClock") clock: Clock,
     ): JdbcPostWriter {
-        return JdbcPostWriter(jdbc, transaction, mapper)
+        return JdbcPostWriter(jdbc, transaction, mapper, clock)
     }
 
     @Bean
@@ -110,8 +114,9 @@ class PostWriteConfiguration {
     fun postDeletion(
         @Qualifier("writeJdbc") jdbc: JdbcTemplate,
         @Qualifier("writeTransaction") transaction: TransactionTemplate,
+        @Qualifier("serviceClock") clock: Clock,
     ): PostDeletion {
-        return JdbcPostDeletion(jdbc, transaction)
+        return JdbcPostDeletion(jdbc, transaction, clock)
     }
 
     @Bean

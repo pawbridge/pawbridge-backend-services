@@ -16,7 +16,7 @@ import org.springframework.transaction.PlatformTransactionManager
 import org.springframework.transaction.support.TransactionOperations
 import org.springframework.transaction.support.TransactionTemplate
 import java.sql.ResultSet
-import java.sql.SQLException
+import java.time.Clock
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.util.function.Function
@@ -29,12 +29,14 @@ class JdbcAnimalRecommendations : AnimalRecommendations {
     private val python: PythonAnimalRecommendations
     private val jdbc: NamedParameterJdbcOperations
     private val reads: TransactionOperations
+    private val clock: Clock
 
     constructor(
         animals: AnimalDiscovery,
         python: PythonAnimalRecommendations,
         source: DataSource,
         manager: PlatformTransactionManager,
+        clock: Clock,
     ) {
         this.animals = animals
         this.python = python
@@ -45,6 +47,7 @@ class JdbcAnimalRecommendations : AnimalRecommendations {
         transaction.isReadOnly = true
         transaction.timeout = 5
         this.reads = transaction
+        this.clock = clock
     }
 
     // Package-private in Java; public on the JVM here because Kotlin has no package-private.
@@ -53,11 +56,13 @@ class JdbcAnimalRecommendations : AnimalRecommendations {
         python: PythonAnimalRecommendations,
         jdbc: NamedParameterJdbcOperations,
         reads: TransactionOperations,
+        clock: Clock,
     ) {
         this.animals = animals
         this.python = python
         this.jdbc = jdbc
         this.reads = reads
+        this.clock = clock
     }
 
     override fun recommend(animalId: Long): List<Card> {
@@ -84,7 +89,7 @@ class JdbcAnimalRecommendations : AnimalRecommendations {
             jdbc.query(
                 CANDIDATES,
                 MapSqlParameterSource("ids", candidates),
-                RowMapper { row, number -> card(row, number) },
+                RowMapper { row, _ -> card(row) },
             ).stream().collect(Collectors.toMap(Function<Card, Long?> { card -> card.id }, Function.identity()))
         }!!
         return java.util.List.copyOf(
@@ -95,37 +100,35 @@ class JdbcAnimalRecommendations : AnimalRecommendations {
         )
     }
 
+    private fun card(row: ResultSet): Card {
+        val birthYear = row.getObject("birth_year", Int::class.javaObjectType)
+        return Card(
+            row.getObject("id", Long::class.javaObjectType),
+            row.getString("apms_notice_no"),
+            Species.valueOf(row.getString("species")),
+            row.getString("breed"),
+            Gender.valueOf(row.getString("gender")),
+            birthYear,
+            if (birthYear == null) null else LocalDate.now(clock).year - birthYear,
+            row.getString("weight"),
+            row.getString("color"),
+            row.getObject("happen_date", LocalDate::class.java),
+            row.getString("special_mark"),
+            AnimalStatus.valueOf(row.getString("status")),
+            row.getObject("notice_end_date", LocalDate::class.java),
+            row.getString("image_url"),
+            row.getObject("favorite_count", Int::class.javaObjectType),
+            row.getObject("shelter_id", Long::class.javaObjectType),
+            row.getString("shelter_name"),
+            row.getObject("created_at", LocalDateTime::class.java),
+        )
+    }
+
     private companion object {
         private const val CANDIDATES = "SELECT a.id,a.apms_notice_no,a.species,a.breed,a.gender," +
             "a.birth_year,a.weight,a.color,a.happen_date,a.special_mark,a.status,a.notice_end_date," +
             "a.image_url,a.favorite_count,a.created_at,s.id AS shelter_id,s.name AS shelter_name " +
             "FROM pawbridge_animal.animals a JOIN pawbridge_animal.shelters s ON s.id=a.shelter_id " +
             "WHERE a.id IN (:ids)"
-
-        @Throws(SQLException::class)
-        @Suppress("UNUSED_PARAMETER")
-        private fun card(row: ResultSet, number: Int): Card {
-            val birthYear = row.getObject("birth_year", Int::class.javaObjectType)
-            return Card(
-                row.getObject("id", Long::class.javaObjectType),
-                row.getString("apms_notice_no"),
-                Species.valueOf(row.getString("species")),
-                row.getString("breed"),
-                Gender.valueOf(row.getString("gender")),
-                birthYear,
-                if (birthYear == null) null else LocalDate.now().year - birthYear,
-                row.getString("weight"),
-                row.getString("color"),
-                row.getObject("happen_date", LocalDate::class.java),
-                row.getString("special_mark"),
-                AnimalStatus.valueOf(row.getString("status")),
-                row.getObject("notice_end_date", LocalDate::class.java),
-                row.getString("image_url"),
-                row.getObject("favorite_count", Int::class.javaObjectType),
-                row.getObject("shelter_id", Long::class.javaObjectType),
-                row.getString("shelter_name"),
-                row.getObject("created_at", LocalDateTime::class.java),
-            )
-        }
     }
 }

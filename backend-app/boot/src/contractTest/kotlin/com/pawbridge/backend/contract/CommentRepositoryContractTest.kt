@@ -9,10 +9,11 @@ import com.pawbridge.backend.community.internal.comment.infrastructure.JdbcComme
 import java.time.Clock
 import java.time.Instant
 import java.time.LocalDateTime
-import java.time.ZoneOffset
+import java.time.ZoneId
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.beans.factory.annotation.Qualifier
@@ -37,7 +38,8 @@ class CommentRepositoryContractTest : CommentContractTestBase() {
     @Qualifier("readOnlyTransaction")
     private lateinit var readTx: TransactionTemplate
 
-    private val clock: Clock = Clock.fixed(Instant.parse("2026-03-05T01:02:03.456789Z"), ZoneOffset.UTC)
+    /** 10:02 in Korea, 01:02 in UTC: what is stored must be the Korean wall clock in every JVM zone. */
+    private val clock: Clock = Clock.fixed(Instant.parse("2026-03-05T01:02:03.456789Z"), ZoneId.of("Asia/Seoul"))
     private lateinit var writer: JdbcCommentWriter
     private lateinit var reader: JdbcCommentReader
 
@@ -52,6 +54,7 @@ class CommentRepositoryContractTest : CommentContractTestBase() {
     }
 
     @Test
+    @Tag("timezone-sensitive")
     fun `게시글과 내용일 때__작성하면__행이 생기고 전체 정밀도의 시각과 식별자를 돌려준다`() {
         // given
         // when
@@ -59,12 +62,12 @@ class CommentRepositoryContractTest : CommentContractTestBase() {
         val stored = commentRow(saved.commentId)
 
         // then
-        assertThat(saved.createdAt).isEqualTo(LocalDateTime.of(2026, 3, 5, 1, 2, 3, 456_789_000))
+        assertThat(saved.createdAt).isEqualTo(LocalDateTime.of(2026, 3, 5, 10, 2, 3, 456_789_000))
         assertThat(saved.updatedAt).isEqualTo(saved.createdAt)
         assertThat(stored.get("post_id").asLong()).isEqualTo(POST)
         assertThat(stored.get("author_id").asLong()).isEqualTo(AUTHOR)
         assertThat(stored.get("content").asText()).isEqualTo("첫 댓글")
-        assertThat(stored.get("created_at").asText()).isEqualTo("2026-03-05T01:02:03.456789")
+        assertThat(stored.get("created_at").asText()).isEqualTo("2026-03-05T10:02:03.456789")
         assertThat(stored.get("deleted_at").isNull).isTrue()
     }
 
@@ -82,6 +85,7 @@ class CommentRepositoryContractTest : CommentContractTestBase() {
     }
 
     @Test
+    @Tag("timezone-sensitive")
     fun `활성 댓글일 때__내용을 수정하면__내용과 수정 시각만 바뀌고 다른 댓글은 그대로다`() {
         // given
         val id = writer.create(POST, AUTHOR, "수정 전").commentId
@@ -95,13 +99,14 @@ class CommentRepositoryContractTest : CommentContractTestBase() {
 
         // then
         assertThat(stored.get("content").asText()).isEqualTo("수정 후")
-        assertThat(stored.get("updated_at").asText()).isEqualTo("2026-03-05T01:02:03.456789")
-        assertThat(stored.get("created_at").asText()).isEqualTo("2026-03-05T01:02:03.456789")
+        assertThat(stored.get("updated_at").asText()).isEqualTo("2026-03-05T10:02:03.456789")
+        assertThat(stored.get("created_at").asText()).isEqualTo("2026-03-05T10:02:03.456789")
         assertThat(commentRow(other)).isEqualTo(otherBefore)
         assertThatThrownBy { writer.update(COMMENT_BASE + 99, "없음") }.isInstanceOf(IllegalStateException::class.java)
     }
 
     @Test
+    @Tag("timezone-sensitive")
     fun `작성자의 활성 댓글일 때__삭제하면__논리 삭제하고 남의 댓글과 없는 댓글과 이미 지운 댓글은 거부한다`() {
         // given
         val id = writer.create(POST, AUTHOR, "삭제 대상").commentId
@@ -115,13 +120,14 @@ class CommentRepositoryContractTest : CommentContractTestBase() {
 
         // then
         assertThat(untouched).isTrue()
-        assertThat(stored.get("deleted_at").asText()).isEqualTo("2026-03-05T01:02:03.456789")
+        assertThat(stored.get("deleted_at").asText()).isEqualTo("2026-03-05T10:02:03.456789")
         assertThat(stored.get("content").asText()).isEqualTo("삭제 대상")
         assertThatThrownBy { deletion.delete(id, AUTHOR) }.isInstanceOf(CommentNotFoundException::class.java)
         assertThatThrownBy { deletion.delete(COMMENT_BASE + 99, AUTHOR) }.isInstanceOf(CommentNotFoundException::class.java)
     }
 
     @Test
+    @Tag("timezone-sensitive")
     fun `삭제된 댓글이 섞여 있을 때__단건과 게시글별로 읽으면__활성 댓글만 최신순으로 준다`() {
         // given
         seedComment(COMMENT_BASE + 1, POST, AUTHOR, "오래된", createdAt = "2025-01-01 00:00:01")
