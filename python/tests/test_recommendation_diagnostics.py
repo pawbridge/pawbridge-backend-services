@@ -55,14 +55,20 @@ class RecommendationDiagnosticsTest(unittest.TestCase):
 
     def test_source_features_and_gallery_contract_failures_have_distinct_safe_reasons(self):
         from app.gallery.pg_store import RecommendationGalleryUnavailable, RecommendationSourceUnavailable
-        for exception_type, reason in [(RecommendationSourceUnavailable, 'SOURCE_FEATURES_NOT_READY'),
-                                       (RecommendationGalleryUnavailable, 'GALLERY_CONTRACT_UNAVAILABLE')]:
+        # 기준 동물 사진이 없어 벡터가 없는 것은 고장이 아니라 답이 없는 경우라 빈 목록(200)으로 답한다.
+        # 갤러리 계약이 안 맞는 것은 잠깐 생기는 고장이라 503을 유지한다.
+        for exception_type, reason, level, status, body in [
+                (RecommendationSourceUnavailable, 'SOURCE_FEATURES_NOT_READY', 'INFO', 200, '[]'),
+                (RecommendationGalleryUnavailable, 'GALLERY_CONTRACT_UNAVAILABLE', 'WARNING', 503, None)]:
             with self.subTest(reason=reason):
                 with patch('app.recommendation.router.recommend_animals',
                            side_effect=exception_type('private-database-details')):
-                    with self.assertLogs('app.recommendation.router', level='WARNING') as logs:
+                    with self.assertLogs('app.recommendation.router', level='INFO') as logs:
                         response = self.request()
-                self.assertEqual(response.status_code, 503)
+                self.assertEqual(response.status_code, status)
+                if body is not None:
+                    self.assertEqual(response.text, body)
+                self.assertEqual(logs.records[0].levelname, level)
                 self.assertIn(f'reason={reason}', logs.output[0])
                 self.assertNotIn('private', logs.output[0])
                 self.assertNotIn('private', response.text)
