@@ -4,6 +4,7 @@ import com.pawbridge.backend.animal.internal.discovery.application.AnimalDiscove
 import com.pawbridge.backend.animal.internal.discovery.infrastructure.JdbcAnimalDiscovery
 import com.pawbridge.backend.animal.internal.discovery.infrastructure.KoreanSearchAnalyzer
 import com.pawbridge.backend.animal.internal.discovery.web.AnimalDiscoveryController
+import java.time.Clock
 import javax.sql.DataSource
 import org.springframework.beans.factory.annotation.Qualifier
 import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression
@@ -18,15 +19,16 @@ import org.springframework.transaction.PlatformTransactionManager
     "'true'.equalsIgnoreCase('\${pawbridge.animal-discovery.enabled:false}') or " +
         "'true'.equalsIgnoreCase('\${pawbridge.animal-recommendations.enabled:false}')",
 )
-@Import(AnimalSearchConfiguration::class)
+@Import(AnimalSearchConfiguration::class, ServiceClockConfiguration::class)
 class AnimalDiscoveryConfiguration {
     @Bean
     fun animalDiscovery(
         @Qualifier("dataSource") source: DataSource,
         @Qualifier("transactionManager") manager: PlatformTransactionManager,
         analyzer: KoreanSearchAnalyzer,
+        @Qualifier("serviceClock") clock: Clock,
     ): AnimalDiscovery {
-        return JdbcAnimalDiscovery(source, manager, analyzer)
+        return JdbcAnimalDiscovery(source, manager, analyzer, clock)
     }
 
     @Bean

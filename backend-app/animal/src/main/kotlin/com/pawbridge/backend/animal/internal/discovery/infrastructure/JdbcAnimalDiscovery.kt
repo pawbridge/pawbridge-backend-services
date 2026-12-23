@@ -29,7 +29,7 @@ import org.springframework.transaction.support.TransactionTemplate
 import java.io.IOException
 import java.io.UncheckedIOException
 import java.sql.ResultSet
-import java.sql.SQLException
+import java.time.Clock
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.util.Locale
@@ -41,8 +41,9 @@ class JdbcAnimalDiscovery : AnimalDiscovery {
     private val jdbc: NamedParameterJdbcOperations
     private val transactions: TransactionOperations
     private val analyzer: KoreanSearchAnalyzer
+    private val clock: Clock
 
-    constructor(source: DataSource, manager: PlatformTransactionManager, analyzer: KoreanSearchAnalyzer) {
+    constructor(source: DataSource, manager: PlatformTransactionManager, analyzer: KoreanSearchAnalyzer, clock: Clock) {
         val template = JdbcTemplate(source)
         template.queryTimeout = 5
         this.jdbc = NamedParameterJdbcTemplate(template)
@@ -52,6 +53,7 @@ class JdbcAnimalDiscovery : AnimalDiscovery {
         reads.timeout = 5
         this.transactions = reads
         this.analyzer = analyzer
+        this.clock = clock
     }
 
     // Package-private in Java; Kotlin has no package-private, so this is public on the JVM like the store PR's test constructors.
@@ -59,10 +61,12 @@ class JdbcAnimalDiscovery : AnimalDiscovery {
         jdbc: NamedParameterJdbcOperations,
         transactions: TransactionOperations,
         analyzer: KoreanSearchAnalyzer,
+        clock: Clock,
     ) {
         this.jdbc = jdbc
         this.transactions = transactions
         this.analyzer = analyzer
+        this.clock = clock
     }
 
     override fun search(request: Search, page: PageRequest): Page {
@@ -94,7 +98,8 @@ class JdbcAnimalDiscovery : AnimalDiscovery {
             } else if (notice == null) {
                 conditions.where.add("a.status IN ('NOTICE','PROTECT')")
             }
-            val year = LocalDate.now().year
+            val today = LocalDate.now(clock)
+            val year = today.year
             if (request.minAge != null) {
                 conditions.where.add("a.birth_year<=:maxBirthYear")
                 conditions.parameters.addValue("maxBirthYear", year - request.minAge)
@@ -104,7 +109,7 @@ class JdbcAnimalDiscovery : AnimalDiscovery {
                 conditions.parameters.addValue("minBirthYear", year - request.maxAge)
             }
             ageGroups(conditions, request.ageGroups, year)
-            noticeEndWithin(conditions, request.noticeEndWithinDays)
+            noticeEndWithin(conditions, request.noticeEndWithinDays, today)
             region(conditions, request.region)
             address(conditions, "city", request.city)
             if (breed != null) {
@@ -125,7 +130,7 @@ class JdbcAnimalDiscovery : AnimalDiscovery {
             jdbc.query(
                 "SELECT " + DETAIL_COLUMNS + FROM + "WHERE a.id=:id",
                 MapSqlParameterSource("id", id),
-                RowMapper { row, index -> detail(row, index) },
+                RowMapper { row, _ -> detail(row) },
             ).firstOrNull() ?: throw AnimalNotFoundException()
         }!!
     }
@@ -135,7 +140,7 @@ class JdbcAnimalDiscovery : AnimalDiscovery {
             jdbc.query(
                 "SELECT " + DETAIL_COLUMNS + FROM + "WHERE a.apms_desertion_no=:number",
                 MapSqlParameterSource("number", number),
-                RowMapper { row, index -> detail(row, index) },
+                RowMapper { row, _ -> detail(row) },
             ).firstOrNull() ?: throw AnimalNotFoundException()
         }!!
     }
@@ -146,7 +151,7 @@ class JdbcAnimalDiscovery : AnimalDiscovery {
             val conditions = Conditions()
             conditions.equal("a.status", "status", AnimalStatus.PROTECT)
             conditions.where.add("a.notice_end_date BETWEEN :today AND :deadline")
-            val today = LocalDate.now()
+            val today = LocalDate.now(clock)
             conditions.parameters.addValue("today", today).addValue("deadline", today.plusDays(3))
             page(conditions, page, "a.notice_end_date ASC NULLS LAST,a.id ASC")
         }!!
@@ -168,10 +173,67 @@ class JdbcAnimalDiscovery : AnimalDiscovery {
             "SELECT " + COLUMNS + ",(" + score + ") AS relevance" + conditions.from + where +
                 " ORDER BY " + ordering + " LIMIT :limit OFFSET :offset",
             conditions.parameters,
-            RowMapper { row, index -> summary(row, index) },
+            RowMapper { row, _ -> summary(row) },
         )
         return Page.from(content, pageable, total)
     }
+
+    private fun summary(row: ResultSet): Summary {
+        val year = row.getObject("birth_year", Int::class.javaObjectType)
+        return Summary(
+            row.getLong("id"),
+            row.getString("apms_notice_no"),
+            Species.valueOf(row.getString("species")),
+            row.getString("breed"),
+            Gender.valueOf(row.getString("gender")),
+            year,
+            age(year),
+            row.getString("special_mark"),
+            AnimalStatus.valueOf(row.getString("status")),
+            row.getObject("notice_end_date", LocalDate::class.java),
+            row.getString("image_url"),
+            row.getObject("favorite_count", Int::class.javaObjectType),
+            row.getLong("shelter_id"),
+            row.getString("shelter_name"),
+            row.getObject("created_at", LocalDateTime::class.java),
+        )
+    }
+
+    private fun detail(row: ResultSet): Details {
+        val year = row.getObject("birth_year", Int::class.javaObjectType)
+        return Details(
+            row.getLong("id"),
+            row.getString("apms_notice_no"),
+            Species.valueOf(row.getString("species")),
+            row.getString("breed"),
+            Gender.valueOf(row.getString("gender")),
+            NeuterStatus.valueOf(row.getString("neuter_status")),
+            year,
+            age(year),
+            row.getString("weight"),
+            row.getString("color"),
+            row.getString("special_mark"),
+            AnimalStatus.valueOf(row.getString("status")),
+            row.getObject("notice_start_date", LocalDate::class.java),
+            row.getObject("notice_end_date", LocalDate::class.java),
+            row.getString("happen_place"),
+            row.getObject("happen_date", LocalDate::class.java),
+            row.getString("image_url"),
+            row.getString("image_url2"),
+            row.getString("description"),
+            row.getObject("favorite_count", Int::class.javaObjectType),
+            row.getLong("shelter_id"),
+            row.getString("shelter_name"),
+            row.getString("apms_desertion_no"),
+            row.getString("apms_process_state"),
+            row.getObject("apms_updated_at", LocalDateTime::class.java),
+            ApiSource.valueOf(row.getString("api_source")),
+            row.getObject("created_at", LocalDateTime::class.java),
+            row.getObject("updated_at", LocalDateTime::class.java),
+        )
+    }
+
+    private fun age(year: Int?): Int? = if (year == null) null else LocalDate.now(clock).year - year
 
     /** Keep the source's related dirty-row scope; the separate projector owns integrity audits. */
     private fun requirePrepared(conditions: Conditions) {
@@ -380,14 +442,13 @@ class JdbcAnimalDiscovery : AnimalDiscovery {
         }
 
         /** 오늘부터 정한 날수 안에 공고가 끝나는 동물. 이미 끝난 공고는 빠진다. */
-        private fun noticeEndWithin(conditions: Conditions, days: Int?) {
+        private fun noticeEndWithin(conditions: Conditions, days: Int?, today: LocalDate) {
             if (days == null) {
                 return
             }
             if (days < 1 || days > 30) {
                 throw AnimalInvalidRequestException("공고 기한은 1일 이상 30일 이하여야 합니다.")
             }
-            val today = LocalDate.now()
             conditions.where.add("a.notice_end_date BETWEEN :noticeEndFrom AND :noticeEndTo")
             conditions.parameters.addValue("noticeEndFrom", today).addValue("noticeEndTo", today.plusDays(days.toLong()))
         }
@@ -477,68 +538,5 @@ class JdbcAnimalDiscovery : AnimalDiscovery {
             }
             return column + (if (ascending) " ASC" else " DESC") + " NULLS LAST,a.id ASC"
         }
-
-        @JvmStatic
-        @Throws(SQLException::class)
-        @Suppress("UNUSED_PARAMETER")
-        fun summary(row: ResultSet, index: Int): Summary {
-            val year = row.getObject("birth_year", Int::class.javaObjectType)
-            return Summary(
-                row.getLong("id"),
-                row.getString("apms_notice_no"),
-                Species.valueOf(row.getString("species")),
-                row.getString("breed"),
-                Gender.valueOf(row.getString("gender")),
-                year,
-                age(year),
-                row.getString("special_mark"),
-                AnimalStatus.valueOf(row.getString("status")),
-                row.getObject("notice_end_date", LocalDate::class.java),
-                row.getString("image_url"),
-                row.getObject("favorite_count", Int::class.javaObjectType),
-                row.getLong("shelter_id"),
-                row.getString("shelter_name"),
-                row.getObject("created_at", LocalDateTime::class.java),
-            )
-        }
-
-        @JvmStatic
-        @Throws(SQLException::class)
-        @Suppress("UNUSED_PARAMETER")
-        fun detail(row: ResultSet, index: Int): Details {
-            val year = row.getObject("birth_year", Int::class.javaObjectType)
-            return Details(
-                row.getLong("id"),
-                row.getString("apms_notice_no"),
-                Species.valueOf(row.getString("species")),
-                row.getString("breed"),
-                Gender.valueOf(row.getString("gender")),
-                NeuterStatus.valueOf(row.getString("neuter_status")),
-                year,
-                age(year),
-                row.getString("weight"),
-                row.getString("color"),
-                row.getString("special_mark"),
-                AnimalStatus.valueOf(row.getString("status")),
-                row.getObject("notice_start_date", LocalDate::class.java),
-                row.getObject("notice_end_date", LocalDate::class.java),
-                row.getString("happen_place"),
-                row.getObject("happen_date", LocalDate::class.java),
-                row.getString("image_url"),
-                row.getString("image_url2"),
-                row.getString("description"),
-                row.getObject("favorite_count", Int::class.javaObjectType),
-                row.getLong("shelter_id"),
-                row.getString("shelter_name"),
-                row.getString("apms_desertion_no"),
-                row.getString("apms_process_state"),
-                row.getObject("apms_updated_at", LocalDateTime::class.java),
-                ApiSource.valueOf(row.getString("api_source")),
-                row.getObject("created_at", LocalDateTime::class.java),
-                row.getObject("updated_at", LocalDateTime::class.java),
-            )
-        }
-
-        private fun age(year: Int?): Int? = if (year == null) null else LocalDate.now().year - year
     }
 }
