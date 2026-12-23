@@ -81,11 +81,13 @@ class PhotoArchiveStoreRepositoryContractTest : AnimalRepositoryContractBase() {
         apms(11, "https://fixture.invalid/old.jpg")
         apms(12, null)
         apms(13, "\thttps://fixture.invalid/same.jpg\n", "\t")
+        apms(14, "https://fixture.invalid/first.jpg")
         execute("UPDATE pawbridge_animal.animals SET status = 'NOTICE' WHERE id = 11")
         execute("UPDATE pawbridge_animal.animals SET status = 'ADOPTED' WHERE id = 12")
         store.discover(10)
         execute("UPDATE pawbridge_animal.animals SET image_url = 'https://fixture.invalid/late.jpg' WHERE id IN (10, 12)")
-        execute("UPDATE pawbridge_animal.animals SET image_url = 'https://fixture.invalid/OLD.jpg', image_url2 = 'https://fixture.invalid/second.jpg' WHERE id = 11")
+        execute("UPDATE pawbridge_animal.animals SET image_url = 'https://fixture.invalid/OLD.jpg' WHERE id = 11")
+        execute("UPDATE pawbridge_animal.animals SET image_url2 = 'https://fixture.invalid/second.jpg' WHERE id = 14")
 
         // when
         val seen = store.discover(10)
@@ -93,9 +95,9 @@ class PhotoArchiveStoreRepositoryContractTest : AnimalRepositoryContractBase() {
         // then
         assertThat(archive(10, 1)).isEqualTo("PENDING|1|0|https://fixture.invalid/late.jpg")
         assertThat(archive(11, 1)).`as`("주소는 대소문자까지 비교한다").isEqualTo("PENDING|2|0|https://fixture.invalid/OLD.jpg")
-        assertThat(archive(11, 2)).isEqualTo("PENDING|1|0|https://fixture.invalid/second.jpg")
+        assertThat(archive(14, 2)).isEqualTo("PENDING|1|0|https://fixture.invalid/second.jpg")
         assertThat(archive(12, 1)).`as`("보호소를 떠난 동물은 전체 훑기가 맡는다").isNull()
-        assertThat(seen).`as`("앞뒤 공백만 다른 13번은 바뀐 것이 아니다").isEqualTo(2)
+        assertThat(seen).`as`("앞뒤 공백만 다른 13번은 바뀐 것이 아니다").isEqualTo(3)
     }
 
     @Test
