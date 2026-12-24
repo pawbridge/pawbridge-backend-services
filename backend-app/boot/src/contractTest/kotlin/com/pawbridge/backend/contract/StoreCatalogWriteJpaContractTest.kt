@@ -1,6 +1,11 @@
 package com.pawbridge.backend.contract
 
+import ch.qos.logback.classic.Level
+import ch.qos.logback.classic.Logger
+import ch.qos.logback.classic.spi.ILoggingEvent
+import ch.qos.logback.core.read.ListAppender
 import com.fasterxml.jackson.databind.ObjectMapper
+import com.pawbridge.backend.common.error.BusinessException
 import com.pawbridge.backend.store.internal.application.StoreConflictException
 import com.pawbridge.backend.store.internal.application.StoreInvalidRequestException
 import com.pawbridge.backend.store.internal.catalogwrite.infrastructure.JpaCatalogCategories
@@ -12,9 +17,11 @@ import com.pawbridge.backend.store.internal.catalogwrite.web.OptionGroupRequest
 import com.pawbridge.backend.store.internal.catalogwrite.web.OptionValueRequest
 import com.pawbridge.backend.store.internal.catalogwrite.web.ProductCreateRequest
 import com.pawbridge.backend.store.internal.catalogwrite.web.ProductUpdateRequest
+import com.pawbridge.backend.store.internal.infrastructure.StoreConstraintConflictTranslator
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
+import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.annotation.Autowired
 
 /** The catalog write adapters (JPA): categories, option groups and values, products with their SKUs. */
@@ -41,8 +48,31 @@ class StoreCatalogWriteJpaContractTest : JpaContractBase() {
         json.writeValueAsString(mapOf("name" to name, "description" to description, "parentId" to parent)),
     )
 
-    /** The SQLState of the database error a call ends with. */
-    private fun sqlStateOf(action: () -> Unit): String? = sqlState(runCatching(action).exceptionOrNull())
+    private val constraints = StoreConstraintConflictTranslator()
+
+    /** 호출이 DB 제약에 걸려 끝났을 때, 공통 처리기가 응답하기 전에 상점 변환기가 붙이는 오류 코드. */
+    private fun conflictOf(action: () -> Unit): String? =
+        runCatching(action).exceptionOrNull()?.let { constraints.translate(it) }?.errorCode
+
+    /**
+     * 호출이 업무 오류로 거절됐을 때 그 오류 코드. 그동안 ERROR 로그가 없어야 한다.
+     * 운영 Slack 경보는 ERROR 로그 수로 울리고, DB 제약에 걸리면 Hibernate가 SQL 오류를 ERROR로 남긴다.
+     * 그래서 흔한 충돌은 저장 전에 확인해 DB까지 가지 않아야 한다.
+     */
+    private fun refusedWith(action: () -> Unit): String? {
+        val root = LoggerFactory.getLogger(Logger.ROOT_LOGGER_NAME) as Logger
+        val logs = ListAppender<ILoggingEvent>()
+        logs.start()
+        root.addAppender(logs)
+        val failure = try {
+            runCatching(action).exceptionOrNull()
+        } finally {
+            root.detachAppender(logs)
+        }
+        assertThat(logs.list.filter { it.level.isGreaterOrEqual(Level.ERROR) }.map { "${it.loggerName}: ${it.formattedMessage}" })
+            .`as`("A refused request logs no ERROR").isEmpty()
+        return (failure as? BusinessException)?.errorCode
+    }
 
     private fun productRows() = count("SELECT count(*) FROM pawbridge_store.products")
 
@@ -72,7 +102,7 @@ class StoreCatalogWriteJpaContractTest : JpaContractBase() {
         assertThat(row("pawbridge_store.categories", "id", child.id!!).get("parent_id").asLong()).isEqualTo(root.id)
         assertThat(child.parentId).isEqualTo(root.id)
         assertThatThrownBy { category("고아", parent = 99_999_999L) }.isInstanceOf(StoreInvalidRequestException::class.java)
-        assertThat(sqlStateOf { category("사료 루트") }).`as`("Unique category name").isEqualTo(UNIQUE_VIOLATION)
+        assertThat(refusedWith { category("사료 루트") }).`as`("Unique category name").isEqualTo("CATEGORY_NAME_ALREADY_EXISTS")
         assertThat(count("SELECT count(*) FROM pawbridge_store.categories")).isEqualTo(2)
     }
 
@@ -91,6 +121,7 @@ class StoreCatalogWriteJpaContractTest : JpaContractBase() {
         assertThat(row("pawbridge_store.categories", "id", c.id!!).let { listOf(it.get("name").asText(), it.get("description").asText(), it.get("parent_id").asLong()) })
             .isEqualTo(listOf("C2", "새 설명", a.id))
         assertThatThrownBy { categories.updateCategory(a.id, categoryUpdate("A", a.id)) }.isInstanceOf(StoreInvalidRequestException::class.java)
+        assertThat(refusedWith { categories.updateCategory(b.id, categoryUpdate("A", a.id)) }).`as`("Renamed to a taken name").isEqualTo("CATEGORY_NAME_ALREADY_EXISTS")
         assertThatThrownBy { categories.updateCategory(a.id, categoryUpdate("A", b.id)) }.isInstanceOf(StoreInvalidRequestException::class.java)
         assertThatThrownBy { categories.updateCategory(99_999_999L, categoryUpdate("X", null)) }.isInstanceOf(StoreInvalidRequestException::class.java)
         assertThat(row("pawbridge_store.categories", "id", a.id!!).get("parent_id").isNull).isTrue()
@@ -99,22 +130,76 @@ class StoreCatalogWriteJpaContractTest : JpaContractBase() {
     }
 
     @Test
-    fun `자식이 있거나 상품이 쓰는 카테고리일 때__삭제하면__거부하고 잎 카테고리만 지운다`() {
+    fun `자식이 있거나 삭제되지 않은 상품이 쓰는 카테고리일 때__삭제하면__거부하고 삭제된 상품만 쓰는 카테고리는 그 연결을 비우고 지운다`() {
         // given
         val parent = category("부모")
         val used = category("사용 중", parent = parent.id)
         val leaf = category("잎", parent = parent.id)
+        val retired = category("삭제된 상품만", parent = parent.id)
         seedProduct(7_700_001, "상품", category = used.id)
+        seedProduct(7_700_002, "숨긴 상품", status = "HIDDEN", category = used.id)
+        seedProduct(7_700_003, "삭제된 상품", status = "DELETED", category = retired.id)
+        seedProduct(7_700_004, "삭제된 상품 2", status = "DELETED", category = used.id)
 
         // when
         categories.deleteCategory(leaf.id)
+        categories.deleteCategory(retired.id)
 
         // then
-        assertThat(count("SELECT count(*) FROM pawbridge_store.categories WHERE id = ?", leaf.id!!)).isZero()
+        assertThat(count("SELECT count(*) FROM pawbridge_store.categories WHERE id IN (?, ?)", leaf.id!!, retired.id!!)).isZero()
+        assertThat(row("pawbridge_store.products", "id", 7_700_003L).get("category_id").isNull).`as`("The deleted product loses only its link").isTrue()
+        assertThat(row("pawbridge_store.products", "id", 7_700_003L).get("status").asText()).isEqualTo("DELETED")
         assertThatThrownBy { categories.deleteCategory(parent.id) }.isInstanceOf(StoreConflictException::class.java).hasFieldOrPropertyWithValue("errorCode", "CATEGORY_HAS_CHILDREN")
-        assertThat(sqlStateOf { categories.deleteCategory(used.id) }).`as`("A product references it").isEqualTo(FOREIGN_KEY_VIOLATION)
+        assertThat(refusedWith { categories.deleteCategory(used.id) }).`as`("Live and hidden products use it").isEqualTo("CATEGORY_IN_USE")
+        assertThat(row("pawbridge_store.products", "id", 7_700_004L).get("category_id").asLong()).`as`("A refused delete changes nothing").isEqualTo(used.id)
         assertThatThrownBy { categories.deleteCategory(99_999_999L) }.isInstanceOf(StoreInvalidRequestException::class.java)
         assertThat(count("SELECT count(*) FROM pawbridge_store.categories")).isEqualTo(2)
+    }
+
+    /**
+     * [table]에 [event] 문장이 돌 때 [statement]를 먼저 실행하게 해, 앱의 저장 전 확인과 저장 사이에 끼어든 다른 요청을
+     * 흉내 낸다. 시각에 기대지 않고 앱 경로 그대로 같은 DB 거절을 일으키려는 것이다. [statement]에서 NEW와 OLD를 쓸 수
+     * 있고, [statement]가 같은 표에 쓰더라도 다시 불리지 않는다.
+     */
+    private fun <T> whileWriting(table: String, event: String, statement: String, action: () -> T): T {
+        execute(
+            "CREATE FUNCTION pawbridge_store.contract_cut_in() RETURNS trigger LANGUAGE plpgsql AS " +
+                "\$contract\$ BEGIN IF pg_trigger_depth() = 1 THEN $statement; END IF; " +
+                "IF TG_OP = 'DELETE' THEN RETURN OLD; END IF; RETURN NEW; END \$contract\$",
+        )
+        execute("CREATE TRIGGER contract_cut_in BEFORE $event ON pawbridge_store.$table FOR EACH ROW EXECUTE FUNCTION pawbridge_store.contract_cut_in()")
+        try {
+            return action()
+        } finally {
+            execute("DROP TRIGGER contract_cut_in ON pawbridge_store.$table")
+            execute("DROP FUNCTION pawbridge_store.contract_cut_in()")
+        }
+    }
+
+    @Test
+    fun `확인 뒤 삭제 전에 다른 요청이 카테고리를 쓰게 됐을 때__삭제하면__상품이 붙은 경우만 사용 중 충돌로 바꾸고 아무것도 바꾸지 않는다`() {
+        // given
+        val used = category("나중에 쓰임")
+        val before = ContractPostgres.snapshot()
+
+        // when
+        val product = whileWriting(
+            "categories",
+            "DELETE",
+            "INSERT INTO pawbridge_store.products(id, name, status, view_count, category_id, created_at, updated_at, description, image_url) " +
+                "VALUES (7700011, '끼어든 상품', 'ACTIVE', 0, OLD.id, now(), now(), '설명', 'https://fixture.invalid/race.jpg')",
+        ) { runCatching { categories.deleteCategory(used.id) }.exceptionOrNull() }
+        val child = whileWriting(
+            "categories",
+            "DELETE",
+            "INSERT INTO pawbridge_store.categories(id, name, parent_id) VALUES (7700012, '끼어든 하위', OLD.id)",
+        ) { runCatching { categories.deleteCategory(used.id) }.exceptionOrNull() }
+
+        // then
+        assertThat(product).isInstanceOf(StoreConflictException::class.java).hasFieldOrPropertyWithValue("errorCode", "CATEGORY_IN_USE")
+        assertThat(child).`as`("Another constraint stays as it was").isNotInstanceOf(BusinessException::class.java)
+        assertThat(sqlState(child)).isEqualTo("23503")
+        assertThat(ContractPostgres.snapshot()).`as`("The refused deletes roll back with what cut in").isEqualTo(before)
     }
 
     @Test
@@ -146,7 +231,9 @@ class StoreCatalogWriteJpaContractTest : JpaContractBase() {
 
         // when
         // then
-        assertThat(sqlStateOf { createProduct("중복", skus = listOf(skuSpec("DUP", 1_000, 1))) }).`as`("Unique SKU code").isEqualTo(UNIQUE_VIOLATION)
+        assertThat(refusedWith { createProduct("중복", skus = listOf(skuSpec("DUP", 1_000, 1))) }).`as`("Unique SKU code").isEqualTo("SKU_CODE_ALREADY_EXISTS")
+        assertThat(refusedWith { createProduct("요청 안 중복", skus = listOf(skuSpec("TWIN", 1_000, 1), skuSpec("TWIN", 2_000, 1))) })
+            .`as`("The same code twice in one request").isEqualTo("INVALID_REQUEST")
         assertThatThrownBy { createProduct("옵션 없음", skus = listOf(skuSpec("NEW-1", 1_000, 1, 99_999_999L))) }.isInstanceOf(StoreInvalidRequestException::class.java)
         assertThatThrownBy { createProduct("분류 없음", category = 99_999_999L, skus = listOf(skuSpec("NEW-2", 1_000, 1))) }.isInstanceOf(StoreInvalidRequestException::class.java)
         assertThat(ContractPostgres.snapshot()).isEqualTo(before)
@@ -248,12 +335,43 @@ class StoreCatalogWriteJpaContractTest : JpaContractBase() {
         assertThat(count("SELECT count(*) FROM pawbridge_store.option_values")).isEqualTo(1)
         assertThatThrownBy { options.deleteOptionValue(used.values!!.single().id) }.isInstanceOf(StoreConflictException::class.java).hasFieldOrPropertyWithValue("errorCode", "OPTION_VALUE_IN_USE")
         assertThatThrownBy { options.deleteOptionGroup(used.id) }.isInstanceOf(StoreConflictException::class.java).hasFieldOrPropertyWithValue("errorCode", "OPTION_GROUP_IN_USE")
-        assertThatThrownBy { options.createOptionGroup(request(OptionGroupRequest::class.java, """{"name":"쓰임"}""")) }
-            .isInstanceOf(StoreConflictException::class.java).hasFieldOrPropertyWithValue("errorCode", "OPTION_GROUP_ALREADY_EXISTS")
+        assertThat(refusedWith { options.createOptionGroup(request(OptionGroupRequest::class.java, """{"name":"쓰임"}""")) })
+            .isEqualTo("OPTION_GROUP_ALREADY_EXISTS")
+        val other = options.createOptionGroup(request(OptionGroupRequest::class.java, """{"name":"다른 그룹"}"""))
+        assertThat(refusedWith { options.updateOptionGroup(other.id, request(OptionGroupRequest::class.java, """{"name":"쓰임"}""")) })
+            .`as`("Renamed to a taken name").isEqualTo("OPTION_GROUP_ALREADY_EXISTS")
     }
 
-    private companion object {
-        const val UNIQUE_VIOLATION = "23505"
-        const val FOREIGN_KEY_VIOLATION = "23503"
+    @Test
+    fun `확인 뒤 저장 전에 다른 요청이 같은 이름이나 코드를 저장했을 때__저장하면__같은 409로 바꾸고 다른 제약은 그대로 둔다`() {
+        // given
+        val renamed = category("바꿀 카테고리")
+        val group = options.createOptionGroup(request(OptionGroupRequest::class.java, """{"name":"바꿀 그룹"}"""))
+        val before = ContractPostgres.snapshot()
+
+        // when
+        // 저장은 생성에서는 save 때, 이름 변경에서는 커밋 때 실패한다. 둘 다 앱이 받는 예외 그대로 변환기에 넘긴다.
+        val created = whileWriting("categories", "INSERT", "INSERT INTO pawbridge_store.categories(name) VALUES (NEW.name)") {
+            conflictOf { category("새 카테고리") }
+        }
+        val renamedTo = whileWriting("categories", "UPDATE", "INSERT INTO pawbridge_store.categories(name) VALUES (NEW.name)") {
+            conflictOf { categories.updateCategory(renamed.id, categoryUpdate("바뀐 카테고리", null)) }
+        }
+        val groupRenamedTo = whileWriting("option_groups", "UPDATE", "INSERT INTO pawbridge_store.option_groups(name) VALUES (NEW.name)") {
+            conflictOf { options.updateOptionGroup(group.id, request(OptionGroupRequest::class.java, """{"name":"바뀐 그룹"}""")) }
+        }
+        val skuCode = whileWriting(
+            "product_skus",
+            "INSERT",
+            "INSERT INTO pawbridge_store.product_skus(product_id, sku_code, price, stock_quantity) VALUES (NEW.product_id, NEW.sku_code, 1, 1)",
+        ) { conflictOf { createProduct("경쟁 상품", skus = listOf(skuSpec("RACE", 1_000, 1))) } }
+        val primaryKey = runCatching { execute("INSERT INTO pawbridge_store.categories(id, name) VALUES (?, '다른 이름')", renamed.id) }.exceptionOrNull()
+
+        // then
+        assertThat(listOf(created, renamedTo, groupRenamedTo, skuCode))
+            .isEqualTo(listOf("CATEGORY_NAME_ALREADY_EXISTS", "CATEGORY_NAME_ALREADY_EXISTS", "OPTION_GROUP_ALREADY_EXISTS", "SKU_CODE_ALREADY_EXISTS"))
+        assertThat(ContractPostgres.snapshot()).`as`("Each refused write rolls back with what cut in").isEqualTo(before)
+        assertThat(sqlState(primaryKey)).isEqualTo("23505")
+        assertThat(constraints.translate(primaryKey!!)).`as`("A constraint outside the list stays a server error").isNull()
     }
 }
