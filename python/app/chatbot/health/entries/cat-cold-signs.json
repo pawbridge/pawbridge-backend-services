@@ -1,0 +1,91 @@
+{
+  "id": "cat-cold-signs",
+  "title": "고양이 감기 증상(콧물, 눈곱, 재채기, 기침)",
+  "species": [
+    "cat"
+  ],
+  "match": {
+    "aliases": [
+      "감기",
+      "고양이 감기",
+      "콧물",
+      "눈곱",
+      "눈꼽",
+      "재채기",
+      "기침",
+      "호흡기",
+      "상부호흡기"
+    ],
+    "context": "any"
+  },
+  "summary": [
+    {
+      "text": "콧물, 눈곱, 재채기, 기침은 고양이 상부 호흡기 감염에서 보이는 증상이며, 병 이름이 아닙니다.",
+      "sources": [
+        "cornell-uri"
+      ]
+    },
+    {
+      "text": "원인은 허피스나 칼리시 같은 바이러스, 클라미디아나 보르데텔라 같은 세균, 곰팡이 등 여러 가지입니다.",
+      "sources": [
+        "cornell-uri"
+      ]
+    },
+    {
+      "text": "허피스와 칼리시는 증상만으로 구분하기 어려운 경우가 많습니다. 원인은 PCR이나 배양 같은 검사로 확인합니다.",
+      "sources": [
+        "merck-cat-uri",
+        "cornell-uri"
+      ]
+    }
+  ],
+  "cautions": [
+    {
+      "text": "콧물과 눈곱은 닦아 주면 고양이가 편안해진다고 합니다. 다만 식욕이 떨어지거나 탈수가 보이면 수의사 진료가 필요합니다.",
+      "sources": [
+        "merck-cat-uri"
+      ]
+    },
+    {
+      "text": "고양이끼리 옮는 원인도 있으므로, 이미 고양이를 키운다면 입양 직후 분리해서 지내게 하고 수의사 검진을 먼저 받으세요.",
+      "sources": [
+        "merck-cat-uri",
+        "cornell-uri"
+      ]
+    },
+    {
+      "text": "이 고양이의 실제 상태는 동물병원 진료로 확인해야 합니다.",
+      "sources": [
+        "merck-cat-uri"
+      ]
+    }
+  ],
+  "ask_shelter": [
+    "콧물, 눈곱, 재채기, 기침이 언제부터이고 지금도 있는지",
+    "밥을 잘 먹는지",
+    "병원 진료나 검사를 받았는지, 결과는 무엇인지",
+    "같은 공간의 다른 고양이도 비슷한 증상이 있는지",
+    "백신 접종 날짜"
+  ],
+  "sources": {
+    "merck-cat-uri": {
+      "org": "Merck Veterinary Manual",
+      "title": "Feline Respiratory Disease Complex (보호자용)",
+      "url": "https://www.merckvetmanual.com/cat-owners/lung-and-airway-disorders-of-cats/feline-respiratory-disease-complex-feline-viral-rhinotracheitis-feline-calicivirus",
+      "tier": "A",
+      "language": "en",
+      "checked_at": "2026-11-06"
+    },
+    "cornell-uri": {
+      "org": "Cornell Feline Health Center",
+      "title": "Respiratory Infections",
+      "url": "https://www.vet.cornell.edu/departments-centers-and-institutes/cornell-feline-health-center/health-information/respiratory-infections",
+      "tier": "A",
+      "language": "en",
+      "checked_at": "2026-12-24"
+    }
+  },
+  "review": {
+    "status": "approved"
+  }
+}
