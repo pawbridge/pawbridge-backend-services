@@ -203,7 +203,10 @@ class JpaPaymentsTest {
 
     @ParameterizedTest
     @ValueSource(booleans = [true, false])
-    fun `다른 회원의 주문이거나 없는 주문일 때__승인하면__제공사 호출 전에 똑같이 거부한다`(exists: Boolean) {
+    fun `다른 회원의 주문이거나 없는 주문일 때__승인하면__제공사 호출 전에 똑같이 거부하고 없는 주문만 기록한다`(
+        exists: Boolean,
+        output: CapturedOutput,
+    ) {
         // given
         val f = Fixture()
 
@@ -219,6 +222,15 @@ class JpaPaymentsTest {
         thrown.isInstanceOf(PaymentOrderAccessDeniedException::class.java)
         assertThat(f.events).containsExactly("order")
         confirmVerified(f.toss, f.store)
+        // 응답이 같아 화면으로는 구분할 수 없으므로, 없는 주문은 서버 로그로만 알 수 있다.
+        val warnings = output.all.lines().filter { "WARN" in it }
+        if (exists) {
+            assertThat(warnings).isEmpty()
+        } else {
+            assertThat(warnings).singleElement().asString()
+                .contains("없는 주문의 결제 확인 orderId=order-uuid userId=8").doesNotContain("synthetic-key")
+        }
+        assertThat(output.all).doesNotContain("ERROR")
     }
 
     @ParameterizedTest
