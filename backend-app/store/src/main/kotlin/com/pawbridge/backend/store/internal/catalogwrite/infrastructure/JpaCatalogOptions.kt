@@ -76,6 +76,10 @@ class JpaCatalogOptions internal constructor(
                 .orElseThrow { StoreInvalidRequestException("옵션 그룹을 찾을 수 없습니다: $id") }
             values.findAllByOptionGroupIdWithLock(id)
             val affected = skus.findProductIdsByOptionGroupId(id)
+            // 흔한 이름 충돌은 DB까지 보내지 않는다. 제약에 걸리면 SQL 오류가 ERROR로 남아 경보가 울린다.
+            if (request.name != group.name && groups.existsByName(request.name)) {
+                throw StoreConflictException(StoreConflictException.Conflict.OPTION_GROUP_ALREADY_EXISTS)
+            }
             group.updateName(request.name)
             publishAffected(affected)
             OptionGroupResponse.from(group)
