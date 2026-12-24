@@ -1,10 +1,16 @@
 package com.pawbridge.backend.boot.web
 
+import com.pawbridge.backend.boot.configuration.NulInJsonException
 import com.pawbridge.backend.common.error.BusinessException
 import com.pawbridge.backend.common.error.BusinessExceptionTranslator
 import com.pawbridge.backend.common.error.ErrorResponse
 import java.util.Collections
 import java.util.IdentityHashMap
+import org.apache.coyote.BadRequestException
+import org.apache.tomcat.util.http.fileupload.FileUploadException
+import org.apache.tomcat.util.http.fileupload.InvalidFileNameException
+import org.apache.tomcat.util.http.fileupload.MultipartStream
+import org.apache.tomcat.util.http.fileupload.impl.IOFileUploadException
 import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.ObjectProvider
 import org.springframework.beans.TypeMismatchException
@@ -17,6 +23,7 @@ import org.springframework.http.ResponseEntity
 import org.springframework.http.converter.HttpMessageNotReadableException
 import org.springframework.security.access.AccessDeniedException
 import org.springframework.security.core.AuthenticationException
+import org.springframework.security.web.firewall.RequestRejectedException
 import org.springframework.validation.BindException
 import org.springframework.web.HttpMediaTypeNotAcceptableException
 import org.springframework.web.HttpMediaTypeNotSupportedException
@@ -29,6 +36,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice
 import org.springframework.web.context.request.WebRequest
 import org.springframework.web.method.annotation.HandlerMethodValidationException
 import org.springframework.web.multipart.MaxUploadSizeExceededException
+import org.springframework.web.multipart.MultipartException
 import org.springframework.web.multipart.support.MissingServletRequestPartException
 import org.springframework.web.server.ResponseStatusException
 import org.springframework.web.servlet.NoHandlerFoundException
@@ -71,6 +79,22 @@ class CommonExceptionHandler(
         return handleExceptionInternal(failure, null, HttpHeaders(), HttpStatus.BAD_REQUEST, request)
     }
 
+    // 쿼리와 폼 값은 컨트롤러 인자를 만들며 처음 읽을 때 검사되어, 방화벽의 거절이 필터가 아니라 여기로 온다.
+    @ExceptionHandler(RequestRejectedException::class)
+    fun rejected(failure: RequestRejectedException, request: WebRequest): ResponseEntity<Any>? {
+        return handleExceptionInternal(failure, null, HttpHeaders(), HttpStatus.BAD_REQUEST, request)
+    }
+
+    // 크기 초과(MaxUploadSizeExceededException)는 ResponseEntityExceptionHandler가 먼저 받아 413으로 답한다.
+    @ExceptionHandler(MultipartException::class)
+    fun upload(failure: MultipartException, request: WebRequest): ResponseEntity<Any>? {
+        // 원인이 없는 것은 업로드 API에 업로드 형식이 아닌 요청이 온 경우다.
+        if (failure.cause != null && causes(failure).none(::isBrokenUpload)) {
+            return unexpected(failure, request)
+        }
+        return handleExceptionInternal(failure, null, HttpHeaders(), HttpStatus.BAD_REQUEST, request)
+    }
+
     @ExceptionHandler(Exception::class)
     fun unexpected(failure: Exception, request: WebRequest): ResponseEntity<Any>? {
         val translated = translate(failure)
@@ -110,7 +134,9 @@ class CommonExceptionHandler(
             is TypeMismatchException -> failure.propertyName
                 ?.let { name -> "요청 값 '$name'의 형식이 올바르지 않습니다." }
                 ?: "요청 값의 형식이 올바르지 않습니다."
-            is HttpMessageNotReadableException -> "요청 본문 형식이 올바르지 않습니다."
+            is RequestRejectedException -> UNUSABLE_CHARACTER_MESSAGE
+            is HttpMessageNotReadableException ->
+                if (failure.cause is NulInJsonException) UNUSABLE_CHARACTER_MESSAGE else "요청 본문 형식이 올바르지 않습니다."
             is BindException -> bindingMessage(failure)
             is HandlerMethodValidationException -> "요청 값이 올바르지 않습니다."
             is HttpMediaTypeNotSupportedException -> "지원하지 않는 요청 형식입니다."
@@ -118,11 +144,26 @@ class CommonExceptionHandler(
             is HttpRequestMethodNotSupportedException -> "지원하지 않는 요청 방식입니다."
             is NoResourceFoundException, is NoHandlerFoundException -> "요청한 주소를 찾을 수 없습니다."
             is MaxUploadSizeExceededException -> "업로드할 수 있는 크기를 넘었습니다."
+            is MultipartException ->
+                if (causes(failure).any { it is InvalidFileNameException }) UNUSABLE_CHARACTER_MESSAGE else "업로드 요청 형식이 올바르지 않습니다."
             // 이 저장소는 ResponseStatusException의 사유를 사용자 문구로 쓴다(예: 실종 동물 사진 검색).
             is ResponseStatusException -> failure.reason?.takeIf { it.isNotBlank() } ?: "요청을 처리할 수 없습니다."
             else -> "요청을 처리할 수 없습니다."
         }
     }
+
+    /**
+     * 보낸 쪽 문제인 경우만 고른다: 형식, 파일 이름, 파일 수, 이름의 퍼센트 표기. `IOFileUploadException`은 디스크
+     * 부족처럼 서버 쪽 원인도 담으므로 빼서 500과 오류 로그로 남긴다. 끝 표시가 없는 본문(`MalformedStreamException`)과
+     * 보내다 끊긴 연결(`ClientAbortException`, `BadRequestException`의 하위)도 이것으로 오므로 그 안의 원인으로 알아본다.
+     */
+    private fun isBrokenUpload(cause: Throwable): Boolean =
+        (cause is FileUploadException && cause !is IOFileUploadException) ||
+            cause is MultipartStream.MalformedStreamException || cause is BadRequestException ||
+            cause is InvalidFileNameException || cause is IllegalArgumentException
+
+    private fun causes(failure: Throwable): Sequence<Throwable> =
+        generateSequence(failure.cause) { it.cause }.take(MAX_LOGGED_CAUSES)
 
     private fun translate(failure: Exception): BusinessException? {
         for (translator in translators.orderedStream()) {
@@ -180,6 +221,7 @@ class CommonExceptionHandler(
     private companion object {
         private val LOG = LoggerFactory.getLogger(CommonExceptionHandler::class.java)
         private const val INTERNAL_ERROR_MESSAGE = "서버 내부 오류가 발생했습니다."
+        private const val UNUSABLE_CHARACTER_MESSAGE = "요청에 사용할 수 없는 문자가 있습니다."
         private const val MAX_LOGGED_CAUSES = 4
         private const val MAX_LOGGED_FRAMES = 6
         private const val MAX_DIAGNOSTIC_LENGTH = 4096

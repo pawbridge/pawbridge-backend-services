@@ -79,7 +79,12 @@ class JpaPayments internal constructor(
         // then existing DONE re-response, then amount/state checks before the provider.
         val order = storeServiceClient.getOrder(orderId)
         // 없는 주문도 남의 주문과 똑같이 거절한다. 응답이 다르면 주문 번호를 넣어 보며 있는 주문을 알아낼 수 있다.
-        if (order == null || order.userId == null || order.userId != verifiedUserId) {
+        // 대신 화면 오류를 알아챌 수 있게 서버에만 남긴다.
+        if (order == null) {
+            LOG.warn("없는 주문의 결제 확인 orderId=${safe(orderId)} userId=$verifiedUserId")
+            throw PaymentOrderAccessDeniedException()
+        }
+        if (order.userId == null || order.userId != verifiedUserId) {
             throw PaymentOrderAccessDeniedException()
         }
         val existing = reads.execute { doneFor(orderId) }
