@@ -33,17 +33,11 @@
       "sources": [
         "acvo-blind"
       ]
-    },
-    {
-      "text": "백내장은 가벼운 시력 저하부터 실명까지 일으킬 수 있습니다.",
-      "sources": [
-        "merck-lens-dog"
-      ]
     }
   ],
   "cautions": [
     {
-      "text": "실명의 원인과 다른 건강 문제 여부에 따라 생활이 달라지므로, 이 동물의 시력과 원인은 수의사 눈 검사로 확인해야 합니다.",
+      "text": "입양한다면 동물병원 진료부터 받아 이 동물의 시력과 실명의 원인을 확인하세요. 원인과 다른 건강 문제 여부에 따라 생활이 달라집니다.",
       "sources": [
         "acvo-blind"
       ]
@@ -66,14 +60,6 @@
       "org": "American College of Veterinary Ophthalmologists (ACVO)",
       "title": "Living with a Blind Pet",
       "url": "https://acvo.org/tips-treatments-tricks/k3j54gbjrz2jtbltleld8festlsj8j",
-      "tier": "A",
-      "language": "en",
-      "checked_at": "2026-11-06"
-    },
-    "merck-lens-dog": {
-      "org": "Merck Veterinary Manual",
-      "title": "Disorders of the Lens in Dogs (보호자용)",
-      "url": "https://www.merckvetmanual.com/dog-owners/eye-disorders-of-dogs/disorders-of-the-lens-in-dogs",
       "tier": "A",
       "language": "en",
       "checked_at": "2026-11-06"
