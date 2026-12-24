@@ -51,7 +51,7 @@ class PostUpdateContractTest : PostContractTestBase() {
     }
 
     @Test
-    fun `제목과 빈 내용과 새 영상일 때__작성자가 수정하면__이전 값을 응답하고 저장소는 삭제 뒤 업로드 순서다`() {
+    fun `제목과 빈 내용과 새 영상일 때__작성자가 수정하면__이전 값을 응답하고 저장소는 업로드 뒤 삭제 순서다`() {
         // given
         val token = accessToken(OWNER)
         val first = createPost(token, files = listOf(Upload("old.jpg", "image/jpeg", "F5-old".toByteArray())))
@@ -78,8 +78,8 @@ class PostUpdateContractTest : PostContractTestBase() {
             assertThat(current.get(field)).`as`(field).isEqualTo(reply.data.get(field))
         }
         val changed = ContractFakeS3.requests().drop(requestsBefore)
-        assertThat(changed.map { it.method }).isEqualTo(listOf("DELETE", "PUT"))
-        assertThat(changed[0].key).isEqualTo(storageKeyOf(first.get("imageUrls").get(0)))
+        assertThat(changed.map { it.method }).isEqualTo(listOf("PUT", "DELETE"))
+        assertThat(changed[1].key).isEqualTo(storageKeyOf(first.get("imageUrls").get(0)))
         val newKey = storageKeyOf(reply.data.get("imageUrls").get(0))
         val stored = ContractFakeS3.objects().getValue(newKey)
         assertThat(stored.sha256).isEqualTo(ContractFakeS3.sha256("F5-new-video".toByteArray()))
@@ -129,7 +129,7 @@ class PostUpdateContractTest : PostContractTestBase() {
         val heic = listOf(Upload("new.heic", "image/heic", "unsupported".toByteArray()))
 
         // when
-        // then: 기존 사진을 지우기 전에 거절해야, 고치기에 실패한 글에서 사진이 사라지지 않는다.
+        // then: 저장소에 아무 요청도 보내지 않고 거절한다.
         assertNoSideEffects {
             val byAuthor = put(postId, mapOf("title" to "바뀌면 안 됨"), heic, token)
             val byAdmin = multipart(
@@ -143,11 +143,12 @@ class PostUpdateContractTest : PostContractTestBase() {
     }
 
     @Test
-    fun `이전 객체 삭제가 거부될 때__수정하면__삭제는 최선 노력이라 새 업로드를 막지 않는다`() {
+    fun `이전 객체 삭제가 거부될 때__수정하면__삭제는 최선 노력이라 수정은 성공한다`() {
         // given
         val token = accessToken(OWNER)
         val postId = createPost(token, files = listOf(Upload("old.jpg", "image/jpeg", "best-effort-old".toByteArray()))).get("postId").asLong()
         val putsBefore = ContractFakeS3.requestCount("PUT")
+        val deletesBefore = ContractFakeS3.requestCount("DELETE")
         ContractFakeS3.failNextDelete(after = 0, count = 1)
 
         // when
@@ -156,15 +157,18 @@ class PostUpdateContractTest : PostContractTestBase() {
         // then
         assertThat(reply.status).isEqualTo(200)
         assertThat(ContractFakeS3.requestCount("PUT")).isEqualTo(putsBefore + 1)
+        assertThat(ContractFakeS3.requestCount("DELETE")).isEqualTo(deletesBefore + 1)
+        val saved = ContractFakeS3.objects().getValue(storageKeyOf(readPost(postId).data.get("imageUrls").get(0)))
+        assertThat(saved.sha256).isEqualTo(ContractFakeS3.sha256("best-effort-new".toByteArray()))
     }
 
     @Test
-    fun `새 업로드가 거부될 때__수정하면__500이고 DB는 그대로이며 지운 이전 객체는 되살리지 않는다`() {
+    fun `새 업로드가 거부될 때__수정하면__500이고 글과 기존 사진이 그대로다`() {
         // given
         val token = accessToken(OWNER)
-        val postId = createPost(token, files = listOf(Upload("old.jpg", "image/jpeg", "upload-failure-old".toByteArray()))).get("postId").asLong()
+        val first = createPost(token, files = listOf(Upload("old.jpg", "image/jpeg", "upload-failure-old".toByteArray())))
+        val postId = first.get("postId").asLong()
         val unchanged = postBusinessState(postId)
-        val deletesBefore = ContractFakeS3.requestCount("DELETE")
         ContractFakeS3.failNextPut(after = 0, count = 1)
 
         // when
@@ -173,31 +177,35 @@ class PostUpdateContractTest : PostContractTestBase() {
         // then
         assertThat(failed.status).isEqualTo(500)
         assertThat(postBusinessState(postId)).isEqualTo(unchanged)
-        assertThat(ContractFakeS3.requestCount("DELETE")).isEqualTo(deletesBefore + 1)
+        assertThat(ContractFakeS3.objects()).containsKey(storageKeyOf(first.get("imageUrls").get(0)))
         val recovered = put(postId, mapOf("title" to "복구 변경"), listOf(Upload("new.jpg", "image/jpeg", "upload-recovered".toByteArray())), token)
         assertThat(recovered.status).isEqualTo(200)
         assertThat(recovered.data.get("title").asText()).isEqualTo("복구 변경")
     }
 
     @Test
-    fun `검색 투영 쓰기 권한이 없을 때__수정하면__500이고 행은 롤백되며 외부 보상은 없고 복구 후 수정된다`() {
+    fun `저장이 실패하거나 거절될 때__새 사진으로 수정하면__글과 기존 사진이 그대로고 복구 후 수정된다`() {
         // given
         val token = accessToken(OWNER)
-        val postId = createPost(token, files = listOf(Upload("old.jpg", "image/jpeg", "rollback-old".toByteArray()))).get("postId").asLong()
+        val first = createPost(token, files = listOf(Upload("old.jpg", "image/jpeg", "rollback-old".toByteArray())))
+        val postId = first.get("postId").asLong()
+        val oldPhoto = storageKeyOf(first.get("imageUrls").get(0))
         val unchanged = postBusinessState(postId)
         val putsBefore = ContractFakeS3.requestCount("PUT")
-        val deletesBefore = ContractFakeS3.requestCount("DELETE")
+        val newPhoto = listOf(Upload("new.jpg", "image/jpeg", "rollback-new".toByteArray()))
 
         // when
         val failed = ContractPostgres.withRevoked("INSERT", "pawbridge_community.post_search_documents") {
-            put(postId, mapOf("title" to "rollback"), listOf(Upload("new.jpg", "image/jpeg", "rollback-new".toByteArray())), token)
+            put(postId, mapOf("title" to "rollback"), newPhoto, token)
         }
+        val emoji = put(postId, mapOf("title" to "이모지 😀"), newPhoto, token)
 
         // then
         assertThat(failed.status).isEqualTo(500)
+        assertThat(emoji.status).isEqualTo(400)
         assertThat(postBusinessState(postId)).isEqualTo(unchanged)
-        assertThat(ContractFakeS3.requestCount("DELETE")).isEqualTo(deletesBefore + 1)
-        assertThat(ContractFakeS3.requestCount("PUT")).isEqualTo(putsBefore + 1)
+        assertThat(ContractFakeS3.objects()).containsKey(oldPhoto)
+        assertThat(ContractFakeS3.requestCount("PUT")).`as`("올린 새 사진은 따로 지우지 않는다").isEqualTo(putsBefore + 2)
         val recovered = put(postId, mapOf("title" to "복구"), listOf(Upload("new.jpg", "image/jpeg", "rollback-recovered".toByteArray())), token)
         assertThat(recovered.status).isEqualTo(200)
     }

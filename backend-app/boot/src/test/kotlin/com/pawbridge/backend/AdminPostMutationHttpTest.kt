@@ -159,7 +159,7 @@ class AdminPostMutationHttpTest {
     }
 
     @Test
-    fun `빈 파일 하나__관리자가 수정하면__기존 순서대로 미디어를 빈 목록으로 교체한다`() {
+    fun `빈 파일 하나__관리자가 수정하면__저장한 뒤 기존 미디어를 지우고 빈 목록을 돌려준다`() {
         // given
         every { reader.findById(any()) } returns Optional.of(existing)
         justRun { remover.remove(any()) }
@@ -191,15 +191,15 @@ class AdminPostMutationHttpTest {
             .andExpect(jsonPath("$.data.imageUrls").isEmpty())
         verifyOrder {
             reader.findById(42)
-            remover.remove(existing.imageUrls())
             uploader.upload(match { files -> files != null && files.size == 1 && files.first().size == 0L })
             users.findNickname(7)
             writer.update(42, 7, null, null, listOf())
+            remover.remove(existing.imageUrls())
         }
     }
 
     @Test
-    fun `이전 미디어 삭제 시도 뒤 업로드 실패__관리자가 수정하면__DB 접근과 보상 없이 안전한 500을 돌려준다`() {
+    fun `업로드 실패__관리자가 수정하면__DB 접근과 기존 미디어 삭제 없이 안전한 500을 돌려준다`() {
         // given
         every { reader.findById(42) } returns Optional.of(existing)
         justRun { remover.remove(any()) }
@@ -217,8 +217,7 @@ class AdminPostMutationHttpTest {
             .andExpect(status().isInternalServerError())
             .andExpect(jsonPath("$.message").value("서버 내부 오류가 발생했습니다."))
             .andExpect(content().string(Matchers.not(Matchers.containsString(PRIVATE))))
-        verify(exactly = 1) { remover.remove(existing.imageUrls()) }
-        confirmVerified(remover)
+        verify(exactly = 0) { remover.remove(any()) }
         confirmVerified(users, writer, deletion)
     }
 
