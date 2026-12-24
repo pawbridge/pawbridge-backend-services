@@ -8,8 +8,8 @@ object PostMediaTypes {
     private val VIDEO_TYPES = setOf("video/mp4", "video/quicktime", "video/x-msvideo", "video/x-matroska")
 
     /**
-     * 저장소를 건드리기 전에 모든 파일을 한꺼번에 검사한다. 하나씩 올리며 검사하면 앞 파일이 저장소에 남고, 글을 고칠
-     * 때는 기존 사진을 지운 뒤에야 거절하게 된다. 빈 파일은 올리지 않으므로 형식을 보지 않는다.
+     * 저장소를 건드리기 전에 모든 파일을 한꺼번에 검사한다. 하나씩 올리며 검사하면 앞 파일이 저장소에 남는다. 빈 파일은
+     * 올리지 않으므로 형식을 보지 않는다.
      */
     fun requireSupported(files: List<PostUpload>?) {
         val unsupported = files.orEmpty().any { file ->
