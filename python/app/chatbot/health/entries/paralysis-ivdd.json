@@ -36,25 +36,19 @@
       "sources": [
         "acvs-ivdd"
       ]
-    },
-    {
-      "text": "신경이 마비된 다리는 가볍지만 조이지 않는 붕대로 끌림에 따른 발의 손상을 막을 수 있습니다.",
-      "sources": [
-        "merck-legpar"
-      ]
     }
   ],
   "cautions": [
     {
-      "text": "마비된 동물은 스스로 배뇨가 어려울 수 있고 피부 상처가 생기기 쉬워, 수의사에게 관리 방법을 배워야 합니다. 보조 기구(슬링, 하네스, 휠체어)가 도움이 될 수 있습니다.",
+      "text": "입양한다면 동물병원 진료부터 받아 지금 상태를 확인하세요. 추간판 파열은 수술이 필요한 응급으로 여겨지며, 예후는 평가와 수술 시점에 남은 기능에 따라 크게 달라진다고 합니다.",
       "sources": [
-        "vca-paralyzed"
+        "acvs-ivdd"
       ]
     },
     {
-      "text": "추간판 파열은 수술이 필요한 응급으로 여겨지며 예후는 평가와 수술 시점의 남은 기능 정도에 따라 크게 달라진다고 합니다. 이 동물의 실제 상태는 신경학적 검사와 영상 검사로 확인해야 합니다.",
+      "text": "마비된 동물은 스스로 배뇨가 어려울 수 있고 피부 상처가 생기기 쉬워, 수의사에게 관리 방법을 배워야 합니다. 보조 기구(슬링, 하네스, 휠체어)가 도움이 될 수 있습니다.",
       "sources": [
-        "acvs-ivdd"
+        "vca-paralyzed"
       ]
     }
   ],
@@ -77,14 +71,6 @@
       "org": "American College of Veterinary Surgeons (ACVS)",
       "title": "Intervertebral Disc Disease",
       "url": "https://www.acvs.org/small-animal/intervertebral-disc-disease/",
-      "tier": "A",
-      "language": "en",
-      "checked_at": "2026-11-06"
-    },
-    "merck-legpar": {
-      "org": "Merck Veterinary Manual",
-      "title": "Leg Paralysis in Dogs (보호자용)",
-      "url": "https://www.merckvetmanual.com/dog-owners/brain-spinal-cord-and-nerve-disorders-of-dogs/leg-paralysis-in-dogs",
       "tier": "A",
       "language": "en",
       "checked_at": "2026-11-06"

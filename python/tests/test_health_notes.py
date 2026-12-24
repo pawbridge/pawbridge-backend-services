@@ -488,6 +488,25 @@ class RealDictionaryTest(unittest.TestCase):
                     texts = [note["title"], *note["summary"], *note["cautions"], *note["askShelter"]]
                     self.assertNotRegex(" ".join(texts), diseases)
 
+    def test_vet_visit_comes_first_and_home_treatment_is_not_taught(self):
+        """주의는 동물병원 진료로 시작하고, 집에서 하는 처치나 투약 일정을 알려 주지 않는다."""
+        notices = {
+            "cat": ("콧물", "눈곱", "마비", "진드기", "허피스", "결막염", "각막궤양", "옴 감염"),
+            "dog": (
+                *("콧물", "눈곱", "마비", "진드기", "켄넬코프", "기관지염"),
+                *("결막염", "백내장", "각막궤양", "디스크", "모낭충", "홍역 양성"),
+            ),
+        }
+        for species, texts in notices.items():
+            for notice in texts:
+                with self.subTest(species=species, notice=notice):
+                    [expression] = health_notes(self.retriever, notice, species)
+                    [note] = expression["notes"]
+                    self.assertIn("동물병원 진료부터", note["cautions"][0].split(".")[0])
+                    self.assertNotRegex(
+                        " ".join(note["summary"] + note["cautions"]), "핀셋|닦아 주|붕대|한 달에 한 번"
+                    )
+
     def test_parentheses_are_not_cut(self):
         self.assert_notes({
             "사상충(음성)": [("사상충(음성)", ["heartworm-negative"])],
