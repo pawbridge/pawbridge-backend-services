@@ -15,6 +15,8 @@ import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.EnumSource
+import org.junit.jupiter.params.provider.NullSource
+import org.junit.jupiter.params.provider.ValueSource
 import java.time.LocalDateTime
 import java.util.Optional
 import java.util.concurrent.atomic.AtomicInteger
@@ -74,6 +76,52 @@ class CreatePostTest {
 
         // then
         assertEquals("실종·목격 제보는 전용 등록 화면에서 작성해 주세요.", failure.message)
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+        strings = [
+            "image/jpeg", "image/jpg", "image/png", "image/gif", "image/webp", "IMAGE/PNG",
+            "video/mp4", "video/quicktime", "video/x-msvideo", "video/x-matroska",
+        ],
+    )
+    fun `지원하는 형식의 파일일 때__생성하면__업로드한다`(contentType: String) {
+        // given
+        val file = PostUpload("pet", contentType, 1, PostUpload.Content { throw AssertionError("Must not be opened") })
+        val uploaded = ArrayList<PostUpload>()
+        val create = CreatePost(
+            postMediaUploader { files ->
+                uploaded.addAll(files.orEmpty())
+                URLS
+            },
+            userNicknameQuery { Optional.of("반려친구") },
+            postWriter { post -> snapshot(post) },
+        )
+
+        // when
+        create.create(7L, "제목", "본문", PostBoardType.COMMUNICATION, listOf(file))
+
+        // then
+        assertEquals(listOf(file), uploaded)
+    }
+
+    @ParameterizedTest
+    @NullSource
+    @ValueSource(strings = ["text/plain", "image/svg+xml", "image/heic"])
+    fun `지원하지 않는 형식의 파일일 때__생성하면__업로드 전에 거부한다`(contentType: String?) {
+        // given
+        val create = CreatePost(
+            postMediaUploader { throw AssertionError("No media upload") },
+            userNicknameQuery { throw AssertionError("No nickname read") },
+            postWriter { throw AssertionError("No post write") },
+        )
+        val file = PostUpload("pet.txt", contentType, 1, PostUpload.Content { throw AssertionError("Must not be opened") })
+
+        // when
+        // then
+        assertThrows(UnsupportedPostMediaException::class.java) {
+            create.create(7L, "제목", "본문", PostBoardType.COMMUNICATION, listOf(file))
+        }
     }
 
     @Test
