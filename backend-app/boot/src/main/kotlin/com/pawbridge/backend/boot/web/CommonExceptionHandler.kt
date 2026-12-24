@@ -1,5 +1,6 @@
 package com.pawbridge.backend.boot.web
 
+import com.pawbridge.backend.boot.configuration.NulInJsonException
 import com.pawbridge.backend.common.error.BusinessException
 import com.pawbridge.backend.common.error.BusinessExceptionTranslator
 import com.pawbridge.backend.common.error.ErrorResponse
@@ -17,6 +18,7 @@ import org.springframework.http.ResponseEntity
 import org.springframework.http.converter.HttpMessageNotReadableException
 import org.springframework.security.access.AccessDeniedException
 import org.springframework.security.core.AuthenticationException
+import org.springframework.security.web.firewall.RequestRejectedException
 import org.springframework.validation.BindException
 import org.springframework.web.HttpMediaTypeNotAcceptableException
 import org.springframework.web.HttpMediaTypeNotSupportedException
@@ -71,6 +73,12 @@ class CommonExceptionHandler(
         return handleExceptionInternal(failure, null, HttpHeaders(), HttpStatus.BAD_REQUEST, request)
     }
 
+    // 쿼리와 폼 값은 컨트롤러 인자를 만들며 처음 읽을 때 검사되어, 방화벽의 거절이 필터가 아니라 여기로 온다.
+    @ExceptionHandler(RequestRejectedException::class)
+    fun rejected(failure: RequestRejectedException, request: WebRequest): ResponseEntity<Any>? {
+        return handleExceptionInternal(failure, null, HttpHeaders(), HttpStatus.BAD_REQUEST, request)
+    }
+
     @ExceptionHandler(Exception::class)
     fun unexpected(failure: Exception, request: WebRequest): ResponseEntity<Any>? {
         val translated = translate(failure)
@@ -110,7 +118,9 @@ class CommonExceptionHandler(
             is TypeMismatchException -> failure.propertyName
                 ?.let { name -> "요청 값 '$name'의 형식이 올바르지 않습니다." }
                 ?: "요청 값의 형식이 올바르지 않습니다."
-            is HttpMessageNotReadableException -> "요청 본문 형식이 올바르지 않습니다."
+            is RequestRejectedException -> UNUSABLE_CHARACTER_MESSAGE
+            is HttpMessageNotReadableException ->
+                if (failure.cause is NulInJsonException) UNUSABLE_CHARACTER_MESSAGE else "요청 본문 형식이 올바르지 않습니다."
             is BindException -> bindingMessage(failure)
             is HandlerMethodValidationException -> "요청 값이 올바르지 않습니다."
             is HttpMediaTypeNotSupportedException -> "지원하지 않는 요청 형식입니다."
@@ -180,6 +190,7 @@ class CommonExceptionHandler(
     private companion object {
         private val LOG = LoggerFactory.getLogger(CommonExceptionHandler::class.java)
         private const val INTERNAL_ERROR_MESSAGE = "서버 내부 오류가 발생했습니다."
+        private const val UNUSABLE_CHARACTER_MESSAGE = "요청에 사용할 수 없는 문자가 있습니다."
         private const val MAX_LOGGED_CAUSES = 4
         private const val MAX_LOGGED_FRAMES = 6
         private const val MAX_DIAGNOSTIC_LENGTH = 4096
