@@ -7,24 +7,28 @@ import com.fasterxml.jackson.databind.deser.std.StdScalarDeserializer
 import com.fasterxml.jackson.databind.deser.std.StringDeserializer
 import com.fasterxml.jackson.databind.exc.MismatchedInputException
 import com.fasterxml.jackson.databind.module.SimpleModule
+import jakarta.servlet.http.HttpServletRequest
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 import org.springframework.http.MediaType
 import org.springframework.http.converter.HttpMessageConverter
 import org.springframework.http.converter.json.AbstractJackson2HttpMessageConverter
 import org.springframework.http.converter.json.MappingJackson2HttpMessageConverter
+import org.springframework.security.web.firewall.RequestRejectedException
 import org.springframework.security.web.firewall.StrictHttpFirewall
+import org.springframework.web.multipart.MultipartHttpServletRequest
+import org.springframework.web.multipart.support.StandardServletMultipartResolver
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer
 
 /**
  * 요청 글자에 든 NUL(U+0000)을 API 코드에 닿기 전에 거절한다.
  *
  * PostgreSQL은 NUL을 저장하지도 비교하지도 못한다. 그대로 두면 누구나 부를 수 있는 검색에서도 DB 오류가 나 500과
- * 경보가 된다. API마다 검사하면 새 API에서 빠지므로 값이 들어오는 입구 두 곳에서 막고 400으로 답한다. 모든 API가 그런지는
+ * 경보가 된다. API마다 검사하면 새 API에서 빠지므로 값이 들어오는 입구 세 곳에서 막고 400으로 답한다. 모든 API가 그런지는
  * 계약 시험(`ErrorResponseContractTest`)이 확인한다.
  *
- * 이 두 곳을 지나지 않는 입력: 경로의 NUL은 톰캣과 방화벽이, WebSocket 채팅 본문은 채팅 코드가, 필터가 직접 읽는 로그인
- * 본문은 로그인 조회가 막는다. 올린 파일의 이름은 검사하지 않는다.
+ * 이 세 곳을 지나지 않는 입력: 경로의 NUL은 톰캣과 방화벽이, WebSocket 채팅 본문은 채팅 코드가, 필터가 직접 읽는 로그인
+ * 본문은 로그인 조회가 막는다.
  */
 @Configuration(proxyBeanMethods = false)
 class NulInputConfiguration : WebMvcConfigurer {
@@ -34,6 +38,21 @@ class NulInputConfiguration : WebMvcConfigurer {
         val firewall = StrictHttpFirewall()
         firewall.setAllowedParameterValues { value -> value == null || NUL !in value }
         return firewall
+    }
+
+    /**
+     * 올린 파일의 이름. 확장자가 저장소 키와 사진 주소에 그대로 들어간다. 이름 가운데의 NUL은 톰캣이 거절하지만 끝의
+     * NUL은 통과한다. 나머지 동작은 Spring Boot가 등록하던 것과 같다.
+     */
+    @Bean
+    fun multipartResolver(): StandardServletMultipartResolver = object : StandardServletMultipartResolver() {
+        override fun resolveMultipart(request: HttpServletRequest): MultipartHttpServletRequest {
+            val resolved = super.resolveMultipart(request)
+            if (resolved.multiFileMap.values.flatten().any { NUL in it.originalFilename.orEmpty() }) {
+                throw RequestRejectedException("NUL character in an uploaded file name")
+            }
+            return resolved
+        }
     }
 
     /**

@@ -155,6 +155,57 @@ class ErrorResponseContractTest : AllRoutesContractTestBase() {
     }
 
     @Test
+    fun `업로드 요청이 깨졌을 때__로그인 없이 보내면__400으로 거절하고 오류 로그를 남기지 않는다`() {
+        // given: 업로드 형식은 컨트롤러를 고르기 전에 읽으므로, 업로드를 받지 않는 공개 API에서도 실패한다.
+        val file = "--nul\r\nContent-Disposition: form-data; name=\"file\"; filename=\"a.png\"\r\n\r\nabc\r\n"
+        val broken = mapOf(
+            "끝 표시 없음" to file,
+            "머리글 중간에서 끊김" to "--nul\r\nContent-Disposition: form-da",
+            "파일이 너무 많음" to file.repeat(60) + "--nul--\r\n",
+            "이름의 퍼센트 표기 오류" to file.replace("filename=\"a.png\"", "filename*=UTF-8''%ZZ") + "--nul--\r\n",
+        ).map { (key, body) -> Probe(key, "POST", "/api/v1/chat/messages", body.toByteArray(), "multipart/form-data; boundary=nul") } +
+            Probe("경계 표시 없음", "POST", "/api/v1/chat/messages", file.toByteArray(), "multipart/form-data")
+
+        // when
+        val (replies, log) = capturingLogs {
+            broken.associate { it.key to call(it.method, it.path, body = it.body, contentType = it.contentType) }
+        }
+
+        // then
+        assertThat(replies.mapValues { (_, reply) -> reply.status to reply.text }.values)
+            .allSatisfy { (status, text) ->
+                assertThat(status).isEqualTo(400)
+                assertThat(text).contains("\"errorCode\":\"BAD_REQUEST\"", "업로드 요청 형식이 올바르지 않습니다.")
+            }
+        assertThat(log).isBlank()
+    }
+
+    @Test
+    fun `파일 이름에 NUL이 들었을 때__게시글을 올리면__저장소에 보내기 전에 400과 문자 안내로 거절한다`() {
+        // given: 이름 가운데의 NUL은 톰캣이 거절하지만, 끝의 NUL은 통과해 저장소 키와 사진 주소에 들어간다.
+        seedUser(ADMIN_ID, "오류기록관리자", role = "ROLE_ADMIN")
+        val token = accessToken(ADMIN_ID, "ROLE_ADMIN")
+        val fields = mapOf("title" to "제목", "content" to "본문", "boardType" to "COMMUNICATION")
+            .map { (name, value) -> "--nul\r\nContent-Disposition: form-data; name=\"$name\"\r\n\r\n$value\r\n" }
+            .joinToString("")
+        val names = listOf("filename*=UTF-8''a%00b.png", "filename*=UTF-8''a.png%00", "filename=\"a.png$NUL\"")
+
+        // when
+        val (replies, log) = capturingLogs {
+            names.map { name ->
+                val file = "--nul\r\nContent-Disposition: form-data; name=\"files\"; $name\r\nContent-Type: image/png\r\n\r\nabc\r\n--nul--\r\n"
+                call("POST", "/api/v1/posts", token, body = (fields + file).toByteArray(), contentType = "multipart/form-data; boundary=nul")
+            }
+        }
+
+        // then
+        assertThat(replies.map { it.status }).containsOnly(400)
+        assertThat(replies.map { it.text }).allSatisfy { assertThat(it).contains(NUL_MESSAGE) }
+        assertThat(ContractFakeS3.requests()).isEmpty()
+        assertThat(log).isBlank()
+    }
+
+    @Test
     fun `이메일에 NUL이 들었을 때__로그인하면__없는 계정과 같은 401이고 오류 로그를 남기지 않는다`() {
         // given: 로그인은 보안 필터가 본문을 직접 읽어 위의 공통 거절을 지나지 않는다.
         val unknown = postJson("/api/v1/auth/login", """{"email":"none@fixture.invalid","password":"x"}""")
