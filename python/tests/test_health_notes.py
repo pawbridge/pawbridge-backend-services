@@ -479,33 +479,14 @@ class RealDictionaryTest(unittest.TestCase):
 
     def test_symptom_note_does_not_bring_up_a_disease_not_in_the_notice(self):
         """증상만 적힌 공고의 풀이에서는 제목과 모든 문장에 공고에 없는 병 이름을 쓰지 않는다."""
-        diseases = "허피스|칼리시|켄넬코프|결막염|각막|백내장|디스크|추간판|홍역|옴|모낭충"
+        diseases = "허피스|칼리시|켄넬코프|결막염|각막|백내장|디스크|추간판|홍역|파보|범백|옴|모낭충"
         for species in ("dog", "cat"):
-            for notice in ("콧물", "눈곱", "마비", "진드기", "외부기생충"):
+            for notice in ("콧물", "눈곱", "마비", "진드기", "외부기생충", "기립불능", "설사", "파행"):
                 with self.subTest(species=species, notice=notice):
                     [expression] = health_notes(self.retriever, notice, species)
                     [note] = expression["notes"]
                     texts = [note["title"], *note["summary"], *note["cautions"], *note["askShelter"]]
                     self.assertNotRegex(" ".join(texts), diseases)
-
-    def test_vet_visit_comes_first_and_home_treatment_is_not_taught(self):
-        """주의는 동물병원 진료로 시작하고, 집에서 하는 처치나 투약 일정을 알려 주지 않는다."""
-        notices = {
-            "cat": ("콧물", "눈곱", "마비", "진드기", "허피스", "결막염", "각막궤양", "옴 감염"),
-            "dog": (
-                *("콧물", "눈곱", "마비", "진드기", "켄넬코프", "기관지염"),
-                *("결막염", "백내장", "각막궤양", "디스크", "모낭충", "홍역 양성"),
-            ),
-        }
-        for species, texts in notices.items():
-            for notice in texts:
-                with self.subTest(species=species, notice=notice):
-                    [expression] = health_notes(self.retriever, notice, species)
-                    [note] = expression["notes"]
-                    self.assertIn("동물병원 진료부터", note["cautions"][0].split(".")[0])
-                    self.assertNotRegex(
-                        " ".join(note["summary"] + note["cautions"]), "핀셋|닦아 주|붕대|한 달에 한 번"
-                    )
 
     def test_parentheses_are_not_cut(self):
         self.assert_notes({

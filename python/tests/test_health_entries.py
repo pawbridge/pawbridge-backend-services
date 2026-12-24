@@ -14,6 +14,18 @@ from app.chatbot.health.retriever import RuleHealthRetriever
 # 검색기의 결과 낱말(retriever.py의 POSITIVE_WORDS, NEGATIVE_WORDS)
 RESULT_WORDS = re.compile(r"양성|음성|\(\+\)|\(-\)|감염|확진|의심|증상|소견|positive|negative")
 
+# 병이나 증상이 아니라 접종과 검사 기록, 나이, 임신을 설명하는 해설. 진료부터 받으라고 시작하지 않는다.
+NOT_A_CONDITION = {
+    *("vaccination-notation-cat", "vaccination-notation-dog", "rabies-vaccination"),
+    *("heartworm-negative", "infection-test-negative"),
+    *("neonatal-young", "pregnant-nursing-mother", "senior-animal"),
+}
+# 보호자가 집에서 따라 할 수 있는 처치, 먹이는 방법, 약을 쓰는 시기
+HOME_TREATMENT = re.compile(
+    r"핀셋|닦아 주|붕대|단단히 누|압박해서|서서히|자세를 자주|나누어 주|소량에서|들어 올렸을 때"
+    r"|한 달에 한 번|연중|몇 주부터 구충"
+)
+
 
 class ShippedEntriesTest(unittest.TestCase):
     def setUp(self):
@@ -39,6 +51,22 @@ class ShippedEntriesTest(unittest.TestCase):
             for fact in entry.summary + entry.cautions:
                 with self.subTest(entry=entry.id, text=fact.text):
                     self.assertNotIn("공고의", fact.text)
+
+    def test_vet_visit_comes_first(self):
+        # 저희는 수의사가 아니다. 병이나 증상을 풀이하면 그 동물에게 보이는 첫 주의는 늘 동물병원 진료다.
+        for entry in load_entries():
+            if entry.id in NOT_A_CONDITION:
+                continue
+            for species in entry.species:
+                with self.subTest(entry=entry.id, species=species):
+                    _, cautions = entry.facts_for(species)
+                    self.assertRegex(cautions[0].text, r"^입양한다면 동물병원 진료부터 받아 [^.]+세요\.")
+
+    def test_home_treatment_is_not_taught(self):
+        for entry in load_entries():
+            for fact in entry.summary + entry.cautions:
+                with self.subTest(entry=entry.id, text=fact.text):
+                    self.assertNotRegex(fact.text, HOME_TREATMENT)
 
     def test_all_entries_load_and_are_approved(self):
         entries = load_entries()
