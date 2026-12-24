@@ -67,7 +67,8 @@ class UpdatePostTest {
     @Test
     fun `빈 파일 하나와 명시적 빈 문자열이 있을 때__수정하면__삭제와 업로드와 조회와 저장을 순서대로 한다`() {
         // given
-        val file = PostUpload("empty.png", "image/png", 0, PostUpload.Content { ByteArrayInputStream(ByteArray(0)) })
+        // 파일을 고르지 않은 HTML 폼을 그대로 제출하면 브라우저가 보내는 모양. 기존 첨부를 모두 비우는 요청이다.
+        val file = PostUpload("", "application/octet-stream", 0, PostUpload.Content { ByteArrayInputStream(ByteArray(0)) })
 
         every { reader.findById(any()) } returns Optional.of(previous)
         justRun { remover.remove(any()) }

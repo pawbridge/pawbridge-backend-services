@@ -122,6 +122,27 @@ class PostUpdateContractTest : PostContractTestBase() {
     }
 
     @Test
+    fun `지원하지 않는 형식의 파일일 때__작성자나 관리자가 수정하면__400이고 기존 사진과 글이 그대로다`() {
+        // given
+        val token = accessToken(OWNER)
+        val postId = createPost(token, files = listOf(Upload("old.jpg", "image/jpeg", "keep-old".toByteArray()))).get("postId").asLong()
+        val heic = listOf(Upload("new.heic", "image/heic", "unsupported".toByteArray()))
+
+        // when
+        // then: 기존 사진을 지우기 전에 거절해야, 고치기에 실패한 글에서 사진이 사라지지 않는다.
+        assertNoSideEffects {
+            val byAuthor = put(postId, mapOf("title" to "바뀌면 안 됨"), heic, token)
+            val byAdmin = multipart(
+                "PUT", "/api/v1/admin/posts/$postId", mapOf("title" to "바뀌면 안 됨"), heic, accessToken(OTHER, "ROLE_ADMIN"),
+            )
+            for (reply in listOf(byAuthor, byAdmin)) {
+                assertThat(reply.status).isEqualTo(400)
+                assertThat(reply.message).startsWith("지원하지 않는 파일 형식입니다.")
+            }
+        }
+    }
+
+    @Test
     fun `이전 객체 삭제가 거부될 때__수정하면__삭제는 최선 노력이라 새 업로드를 막지 않는다`() {
         // given
         val token = accessToken(OWNER)
