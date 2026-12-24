@@ -1,5 +1,6 @@
 package com.pawbridge.backend.contract
 
+import com.fasterxml.jackson.databind.JavaType
 import com.fasterxml.jackson.databind.JsonNode
 import com.pawbridge.backend.boot.web.CommonExceptionHandler
 import com.fasterxml.jackson.databind.ObjectMapper
@@ -17,6 +18,8 @@ import org.springframework.beans.factory.annotation.Qualifier
 import org.springframework.core.DefaultParameterNameDiscoverer
 import org.springframework.core.MethodParameter
 import org.springframework.http.MediaType
+import org.springframework.http.converter.json.AbstractJackson2HttpMessageConverter
+import org.springframework.http.converter.json.MappingJackson2HttpMessageConverter
 import org.springframework.web.bind.annotation.ModelAttribute
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.RequestBody
@@ -28,6 +31,7 @@ import org.springframework.web.servlet.HandlerExceptionResolver
 import org.springframework.web.servlet.handler.HandlerExceptionResolverComposite
 import org.springframework.web.servlet.mvc.method.RequestMappingInfo
 import org.springframework.web.servlet.mvc.method.annotation.ExceptionHandlerExceptionResolver
+import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerAdapter
 import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping
 
 /**
@@ -56,6 +60,12 @@ class ErrorResponseContractTest : AllRoutesContractTestBase() {
     @Autowired
     @Qualifier("handlerExceptionResolver")
     private lateinit var resolvers: HandlerExceptionResolver
+
+    @Autowired
+    private lateinit var converters: RequestMappingHandlerAdapter
+
+    @Autowired
+    private lateinit var sharedMapper: ObjectMapper
 
     @Test
     fun `운영 앱 구성일 때__어드바이스 순서를 보면__모든 예외를 받는 공통 어드바이스가 맨 뒤다`() {
@@ -100,6 +110,69 @@ class ErrorResponseContractTest : AllRoutesContractTestBase() {
         assertThat(differences)
             .`as`("오류 응답이 기록과 다르다(%d건). 의도한 변경이면 -PupdateErrorResponses로 다시 기록한다", differences.size)
             .isEmpty()
+    }
+
+    @Test
+    fun `등록된 모든 API의 입력 칸에 NUL을 보내면__400과 문자 안내로 거절한다`() {
+        // given: PostgreSQL은 NUL을 저장하지도 비교하지도 못해, DB까지 가면 500과 경보가 된다.
+        seedUser(ADMIN_ID, "오류기록관리자", role = "ROLE_ADMIN")
+        val token = accessToken(ADMIN_ID, "ROLE_ADMIN")
+        val probes = mapping.handlerMethods.entries.flatMap { (info, method) -> nulProbesFor(info, method) } +
+            Probe("정렬 값", "GET", "/api/v1/shelters?sort=$NUL_IN_QUERY") +
+            Probe("파라미터 이름", "GET", "/api/v1/animals?$NUL_IN_QUERY=1")
+
+        // when
+        val accepted = probes.mapNotNull { probe ->
+            val reply = call(probe.method, probe.path, token = token, body = probe.body, contentType = probe.contentType)
+            "${probe.key}: ${reply.status} ${reply.text.take(TEXT_LIMIT)}".takeUnless { reply.status == 400 && NUL_MESSAGE in it }
+        }
+
+        // then
+        assertThat(probes.map { it.key }).contains(
+            "GET /api/v1/shelters | keyword",
+            "POST /api/v1/payments/confirm | {\"orderId\":\"a\\u0000\"}",
+            "POST /api/v1/posts | title",
+            "POST /api/v1/reports | report {\"region\":\"a\\u0000\"}",
+        )
+        assertThat(accepted).`as`("NUL을 거절하지 않은 입력(보낸 %d건 중 %d건)", probes.size, accepted.size).isEmpty()
+    }
+
+    @Test
+    fun `JSON이 아닌 형식일 때__본문을 보내면__NUL 검사를 피해 읽지 않고 415로 거절한다`() {
+        // given: 간접 의존성 때문에 Spring Boot가 YAML 본문을 읽는 변환기를 자동으로 등록한다.
+        seedUser(ADMIN_ID, "오류기록관리자", role = "ROLE_ADMIN")
+        val yaml = "name: \"a\\0\"".toByteArray()
+
+        // when
+        val reply = call(
+            "POST", "/api/v1/option-groups", accessToken(ADMIN_ID, "ROLE_ADMIN"), body = yaml, contentType = "application/yaml",
+        )
+
+        // then: 요청뿐 아니라 등록된 변환기도 봐서, 다른 형식의 Jackson 변환기가 새로 끼어들면 알아챈다.
+        assertThat(reply.status).isEqualTo(415)
+        assertThat(converters.messageConverters.filterIsInstance<AbstractJackson2HttpMessageConverter>())
+            .isNotEmpty().allMatch { it is MappingJackson2HttpMessageConverter }
+    }
+
+    @Test
+    fun `이메일에 NUL이 들었을 때__로그인하면__없는 계정과 같은 401이고 오류 로그를 남기지 않는다`() {
+        // given: 로그인은 보안 필터가 본문을 직접 읽어 위의 공통 거절을 지나지 않는다.
+        val unknown = postJson("/api/v1/auth/login", """{"email":"none@fixture.invalid","password":"x"}""")
+
+        // when
+        val (reply, log) = capturingLogs {
+            postJson("/api/v1/auth/login", """{"email":"a\u0000@fixture.invalid","password":"x"}""")
+        }
+
+        // then
+        assertThat(unknown.status).isEqualTo(401)
+        assertThat(reply.status to reply.text).isEqualTo(unknown.status to unknown.text)
+        assertThat(log).isBlank()
+    }
+
+    @Test
+    fun `외부 응답과 DB 값을 읽는 공용 변환기일 때__NUL이 든 JSON을 읽으면__요청 본문과 달리 거절하지 않는다`() {
+        assertThat(sharedMapper.readValue("\"a\\u0000\"", String::class.java)).hasSize(2)
     }
 
     private class Probe(
@@ -149,6 +222,70 @@ class ErrorResponseContractTest : AllRoutesContractTestBase() {
             }
         }
         return probes
+    }
+
+    /** 쿼리, 폼, 본문 칸마다 그 칸에만 NUL을 넣은 요청 하나. 경로의 NUL은 서버가 먼저 거절해 뺀다. */
+    private fun nulProbesFor(info: RequestMappingInfo, handler: HandlerMethod): List<Probe> {
+        val pattern = info.pathPatternsCondition?.patternValues?.singleOrNull { it != "/error" } ?: return emptyList()
+        val httpMethod = info.methodsCondition.methods.single().name
+        val parameters = handler.methodParameters.toList().onEach { it.initParameterNameDiscovery(NAMES) }
+        val pathParameters = parameters.filter { it.hasParameterAnnotation(PathVariable::class.java) }
+        val variables = variables(pattern).map { it.name }
+        val path = fill(pattern) { name -> missingValue(pathType(name, variables, pathParameters)) }
+        val label = "$httpMethod $pattern"
+        val multipart = info.consumesCondition.consumableMediaTypes.any { it.type == "multipart" }
+        val names = valueNames(parameters)
+        val dates = valueNames(parameters.filter { it.parameterType == LocalDate::class.java })
+        return names.map { name ->
+            // 앞선 필수 칸이 없으면 누락 오류가 먼저 나므로, 폼은 나머지 칸을, 쿼리는 나머지 날짜 칸을 채워 보낸다.
+            if (multipart) {
+                formProbe("$label | $name", httpMethod, path, names.map { FormPart(it, "text/plain", if (it == name) "a$NUL" else "a") })
+            } else {
+                val query = (dates - name).map { "$it=2026-01-01" } + "$name=$NUL_IN_QUERY"
+                Probe("$label | $name", httpMethod, "$path?${query.joinToString("&")}")
+            }
+        } + parameters.filter { it.hasParameterAnnotation(RequestPart::class.java) }.flatMap { parameter ->
+            val name = parameter.getParameterAnnotation(RequestPart::class.java)!!.let { it.name.ifEmpty { it.value } }
+            nulJson(sharedMapper.constructType(parameter.genericParameterType)).map { json ->
+                formProbe("$label | $name $json", httpMethod, path, listOf(FormPart(name, MediaType.APPLICATION_JSON_VALUE, json)))
+            }
+        } + parameters.filter { it.hasParameterAnnotation(RequestBody::class.java) }
+            .flatMap { nulJson(sharedMapper.constructType(it.genericParameterType)) }
+            .map { json -> Probe("$label | $json", httpMethod, path, json.toByteArray(), MediaType.APPLICATION_JSON_VALUE) }
+    }
+
+    private class FormPart(val name: String, val type: String, val value: String)
+
+    private fun formProbe(key: String, method: String, path: String, parts: List<FormPart>): Probe {
+        val body = parts.joinToString("", postfix = "--nul--\r\n") {
+            "--nul\r\nContent-Disposition: form-data; name=\"${it.name}\"\r\nContent-Type: ${it.type}\r\n\r\n${it.value}\r\n"
+        }
+        return Probe(key, method, path, body.toByteArray(), "multipart/form-data; boundary=nul")
+    }
+
+    /** 파일이 아닌 쿼리나 폼 칸: `@RequestParam`과 `@ModelAttribute` 객체의 칸. 숫자나 UUID 칸도 글자로 들어온다. */
+    private fun valueNames(parameters: List<MethodParameter>): List<String> = parameters.flatMap { parameter ->
+        val requestParam = parameter.getParameterAnnotation(RequestParam::class.java)
+        when {
+            requestParam != null && !parameter.parameterType.isArray && parameter.parameterType != MultipartFile::class.java ->
+                listOf(requestParam.name.ifEmpty { requestParam.value }.ifEmpty { parameter.parameterName!! })
+            parameter.hasParameterAnnotation(ModelAttribute::class.java) ->
+                parameter.parameterType.declaredFields.filter { !java.lang.reflect.Modifier.isStatic(it.modifiers) }.map { it.name }
+            else -> emptyList()
+        }
+    }
+
+    /** 본문 형식 안의 글자 칸마다, 그 칸만 NUL로 채운 JSON. */
+    private fun nulJson(type: JavaType): List<String> = when {
+        type.rawClass == String::class.java -> listOf("\"a\\u0000\"")
+        type.isCollectionLikeType -> nulJson(type.contentType).map { "[$it]" }
+        type.rawClass.name.startsWith("com.pawbridge.") && !type.isEnumType ->
+            sharedMapper.deserializationConfig.introspect(type).findProperties()
+                .flatMap { property -> nulJson(property.primaryType).map { "{\"${property.name}\":$it}" } }
+        // 칸을 미리 알 수 없는 본문이 생기면 조용히 건너뛰지 않고 여기서 멈춰, 시험에 경우를 더하게 한다.
+        type.isMapLikeType || type.rawClass == Any::class.java || JsonNode::class.java.isAssignableFrom(type.rawClass) ->
+            error("NUL 칸을 만들 수 없는 본문 형식: $type")
+        else -> emptyList()
     }
 
     private fun pathType(name: String, order: List<String>, parameters: List<MethodParameter>): Class<*>? {
@@ -280,6 +417,9 @@ class ErrorResponseContractTest : AllRoutesContractTestBase() {
         const val BAD = "abc"
         const val TEXT_LIMIT = 300
         const val ERROR_STATUS = 400
+        const val NUL = '\u0000'
+        const val NUL_IN_QUERY = "a%00"
+        const val NUL_MESSAGE = "\"message\":\"요청에 사용할 수 없는 문자가 있습니다.\""
         const val UPDATE_PROPERTY = "pawbridge.contract.update-error-responses"
         val BROKEN_JSON = "{".toByteArray()
         val VOLATILE_FIELDS = listOf("timestamp", "traceId", "requestId")
