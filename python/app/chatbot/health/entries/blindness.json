@@ -33,12 +33,6 @@
       "sources": [
         "acvo-blind"
       ]
-    },
-    {
-      "text": "백내장은 가벼운 시력 저하부터 실명까지 일으킬 수 있습니다.",
-      "sources": [
-        "merck-lens-dog"
-      ]
     }
   ],
   "cautions": [
@@ -66,14 +60,6 @@
       "org": "American College of Veterinary Ophthalmologists (ACVO)",
       "title": "Living with a Blind Pet",
       "url": "https://acvo.org/tips-treatments-tricks/k3j54gbjrz2jtbltleld8festlsj8j",
-      "tier": "A",
-      "language": "en",
-      "checked_at": "2026-11-06"
-    },
-    "merck-lens-dog": {
-      "org": "Merck Veterinary Manual",
-      "title": "Disorders of the Lens in Dogs (보호자용)",
-      "url": "https://www.merckvetmanual.com/dog-owners/eye-disorders-of-dogs/disorders-of-the-lens-in-dogs",
       "tier": "A",
       "language": "en",
       "checked_at": "2026-11-06"

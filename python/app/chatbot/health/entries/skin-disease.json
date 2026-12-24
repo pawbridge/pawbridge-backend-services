@@ -104,15 +104,6 @@
         "merck-itching",
         "merck-cat-itching"
       ]
-    },
-    {
-      "text": "국내 강연 보도에 따르면 고양이 알레르기성 피부염은 증상을 줄이고 유지하는 것이 치료 목표라고 합니다.",
-      "sources": [
-        "dailyvet-cat-itch"
-      ],
-      "species": [
-        "cat"
-      ]
     }
   ],
   "ask_shelter": [
@@ -152,14 +143,6 @@
       "url": "https://icatcare.org/articles/itchy-cat-when-it-is-not-fleas",
       "tier": "A",
       "language": "en",
-      "checked_at": "2026-11-07"
-    },
-    "dailyvet-cat-itch": {
-      "org": "데일리벳(황철용 서울대 수의대 교수 KSFM 2024 강연 보도)",
-      "title": "고양이 피부 가려움증, 어떻게 관리해야 할까",
-      "url": "https://www.dailyvet.co.kr/news/academy/209061",
-      "tier": "B",
-      "language": "ko",
       "checked_at": "2026-11-07"
     }
   },

@@ -479,9 +479,12 @@ class RealDictionaryTest(unittest.TestCase):
 
     def test_symptom_note_does_not_bring_up_a_disease_not_in_the_notice(self):
         """증상만 적힌 공고의 풀이에서는 제목과 모든 문장에 공고에 없는 병 이름을 쓰지 않는다."""
-        diseases = "허피스|칼리시|켄넬코프|결막염|각막|백내장|디스크|추간판|홍역|파보|범백|옴|모낭충"
+        diseases = "허피스|칼리시|켄넬코프|결막염|각막|백내장|디스크|추간판|홍역|파보|범백|옴|모낭충|알레르기성 피부염"
         for species in ("dog", "cat"):
-            for notice in ("콧물", "눈곱", "마비", "진드기", "외부기생충", "기립불능", "설사", "파행"):
+            for notice in (
+                *("콧물", "눈곱", "마비", "진드기", "외부기생충", "기립불능", "설사", "구토", "파행", "실명"),
+                *("탈모", "피부병", "탈수", "기력저하", "저체온", "영양불량", "상처", "전염병 감염위험"),
+            ):
                 with self.subTest(species=species, notice=notice):
                     [expression] = health_notes(self.retriever, notice, species)
                     [note] = expression["notes"]

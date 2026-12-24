@@ -128,15 +128,6 @@
       "species": [
         "cat"
       ]
-    }
-  ],
-  "cautions": [
-    {
-      "text": "입양한다면 동물병원 진료부터 받아 입안 상태와 필요한 치료를 확인하세요.",
-      "sources": [
-        "merck-dental",
-        "merck-cat-dental"
-      ]
     },
     {
       "text": "국내 치과 전문병원 기록에서 개 발치의 82%가 치주질환 때문이었다고 보도되었으며, 두 병원의 후향 조사라는 한계가 있습니다.",
@@ -145,6 +136,15 @@
       ],
       "species": [
         "dog"
+      ]
+    }
+  ],
+  "cautions": [
+    {
+      "text": "입양한다면 동물병원 진료부터 받아 입안 상태와 필요한 치료를 확인하세요.",
+      "sources": [
+        "merck-dental",
+        "merck-cat-dental"
       ]
     },
     {

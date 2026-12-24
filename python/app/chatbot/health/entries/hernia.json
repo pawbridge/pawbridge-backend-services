@@ -50,6 +50,15 @@
       "species": [
         "cat"
       ]
+    },
+    {
+      "text": "고양이의 탈장은 증상이 없는 경우부터 심한 경우까지 다양합니다.",
+      "sources": [
+        "merck-hernia-cat"
+      ],
+      "species": [
+        "cat"
+      ]
     }
   ],
   "cautions": [
@@ -76,15 +85,6 @@
       ],
       "species": [
         "dog"
-      ]
-    },
-    {
-      "text": "고양이의 탈장은 증상이 없는 경우부터 심한 경우까지 다양합니다.",
-      "sources": [
-        "merck-hernia-cat"
-      ],
-      "species": [
-        "cat"
       ]
     }
   ],
