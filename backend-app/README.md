@@ -985,7 +985,7 @@ The same flag also assembles the original category POST `/api/v1/categories`, PU
 `pawbridge.payments.enabled=true`는 POST `/api/v1/payments/confirm`을 조립하고, 결제 결과를 Store 주문에 **직접 호출로** 반영한다(Kafka·outbox 없음). 요청·응답 형태는 원래와 같다. 이 기능은 기본 비활성이다.
 
 흐름:
-1. 트랜잭션 밖: reader로 주문을 조회해 **로그인 회원이 주문자인지(아니면 403)** 먼저 확인한다. 그다음 짧은 읽기 TX로 이 주문의 DONE 결제를 찾아 있으면 DONE으로 다시 응답하고(금액이 다르면 기존 오류), 없으면 금액이 같은지, **주문이 PENDING인지(아니면 409)** 확인한다. 다른 회원은 기존 결제의 paymentKey를 받을 수 없다. 이 검사는 모두 Toss 호출 전이다.
+1. 트랜잭션 밖: reader로 주문을 조회해 **로그인 회원이 주문자인지(아니면 403)** 먼저 확인한다. 없는 주문도 같은 403이다(응답 차이로 있는 주문 번호를 알아낼 수 없게). 그다음 짧은 읽기 TX로 이 주문의 DONE 결제를 찾아 있으면 DONE으로 다시 응답하고, 없으면 **주문이 PENDING인지(아니면 409)** 확인한다. 두 경우 모두 그 전에 금액을 비교해, 맞지 않으면 400 `PAYMENT_AMOUNT_MISMATCH`와 WARN 로그로 거부한다. 단 요청이 주문 금액과 같은데 저장된 결제 금액만 다르면 데이터 결함이라 500이다. 다른 회원은 기존 결제의 paymentKey를 받을 수 없다. 이 검사는 모두 Toss 호출 전이다.
 2. Toss 승인 호출은 트랜잭션·쓰기 연결을 잡지 않은 상태에서 한다.
 3. 결과 반영은 Store writer 트랜잭션 하나다. 주문 행을 `SELECT ... FOR UPDATE`로 잠그고 PENDING·금액·이 주문의 기존 DONE 결제 여부를 다시 확인한 뒤 Payment INSERT와 주문 PAID를 함께 커밋한다. 일간 랭킹(Redis ZINCRBY)은 커밋과 writer 연결 반환이 끝난 뒤 트랜잭션 밖에서 실행하며, 실패해도 로그만 남기고 결제 응답·환불에 영향을 주지 않는다(느린 Redis가 writer 연결을 잡지 않는다).
 

@@ -1,5 +1,6 @@
 package com.pawbridge.backend.payment.internal.confirmation.infrastructure
 
+import com.pawbridge.backend.payment.internal.confirmation.application.PaymentAmountMismatchException
 import com.pawbridge.backend.payment.internal.confirmation.application.PaymentOrderAccessDeniedException
 import com.pawbridge.backend.payment.internal.confirmation.application.PaymentOrderNotPayableException
 import com.pawbridge.backend.payment.internal.confirmation.application.Payments
@@ -77,19 +78,24 @@ class JpaPayments internal constructor(
         // A. Outside any transaction: owner first (no stored payment is revealed to another member),
         // then existing DONE re-response, then amount/state checks before the provider.
         val order = storeServiceClient.getOrder(orderId)
-        if (order.userId == null || order.userId != verifiedUserId) {
+        // 없는 주문도 남의 주문과 똑같이 거절한다. 응답이 다르면 주문 번호를 넣어 보며 있는 주문을 알아낼 수 있다.
+        if (order == null || order.userId == null || order.userId != verifiedUserId) {
             throw PaymentOrderAccessDeniedException()
         }
         val existing = reads.execute { doneFor(orderId) }
         if (existing != null && existing.isPresent) {
             val payment = existing.get()
             if (payment.amount != amount) {
+                if (order.totalAmount != amount) {
+                    throw amountMismatch(order, verifiedUserId, amount)
+                }
+                // 요청은 주문 금액과 같은데 저장된 결제 금액이 다르다. 요청 탓이 아니라 데이터 결함이라 500과 경보로 둔다.
                 throw IllegalStateException("Payment exists but amount mismatch")
             }
             return stored(payment)
         }
         if (order.totalAmount == null || order.totalAmount != amount) {
-            throw IllegalStateException("Payment Amount Mismatch")
+            throw amountMismatch(order, verifiedUserId, amount)
         }
         if (order.status != "PENDING") {
             throw PaymentOrderNotPayableException()
@@ -130,6 +136,19 @@ class JpaPayments internal constructor(
             return compensate(verifiedUserId, response, "ORDER_MISMATCH", null)
         }
         return applySuccess(verifiedUserId, response)
+    }
+
+    /** 금액을 바꿔 보낸 시도일 수 있어 기록을 남긴다. 이 요청으로 결제사를 부르기 전이라 새로 오간 돈이 없으므로 경보(ERROR)로 두지 않는다. */
+    private fun amountMismatch(
+        order: StorePaymentOrders.Order,
+        userId: Long?,
+        requestedAmount: Long?,
+    ): PaymentAmountMismatchException {
+        LOG.warn(
+            "결제 금액 불일치 orderId=${safe(order.orderUuid)} userId=$userId " +
+                "orderAmount=${order.totalAmount} requestedAmount=$requestedAmount",
+        )
+        return PaymentAmountMismatchException()
     }
 
     /**
