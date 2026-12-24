@@ -1,5 +1,6 @@
 package com.pawbridge.backend.payment.internal.confirmation.infrastructure
 
+import com.pawbridge.backend.payment.internal.confirmation.application.PaymentAmountMismatchException
 import com.pawbridge.backend.payment.internal.confirmation.application.PaymentOrderAccessDeniedException
 import com.pawbridge.backend.payment.internal.confirmation.application.PaymentOrderNotPayableException
 import com.pawbridge.backend.payment.internal.confirmation.application.dto.TossPaymentConfirmRequest
@@ -23,6 +24,7 @@ import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
 import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.CsvSource
 import org.junit.jupiter.params.provider.ValueSource
 import org.springframework.boot.test.system.CapturedOutput
 import org.springframework.boot.test.system.OutputCaptureExtension
@@ -156,7 +158,7 @@ class JpaPaymentsTest {
     }
 
     @Test
-    fun `금액이 다른 완료 결제가 이미 있을 때__반복하면__원래의 불일치 실패를 유지한다`() {
+    fun `금액이 다른 완료 결제가 이미 있을 때__반복하면__금액 불일치로 거부하고 경고를 남긴다`(output: CapturedOutput) {
         // given
         val f = Fixture()
         val existing = f.existing("stored-synthetic-key")
@@ -173,19 +175,41 @@ class JpaPaymentsTest {
         val thrown = assertThatThrownBy { f.service.confirmPayment(7L, request) }
 
         // then
-        thrown.isInstanceOf(IllegalStateException::class.java)
-            .hasMessage("Payment exists but amount mismatch")
+        thrown.isInstanceOf(PaymentAmountMismatchException::class.java)
+        assertMismatchWarning(output, "orderId=order-uuid userId=7 orderAmount=200 requestedAmount=201")
         confirmVerified(f.toss, f.store)
     }
 
     @Test
-    fun `다른 회원의 주문일 때__승인하면__제공사 호출 전에 거부한다`() {
+    fun `저장된 결제 금액이 주문 금액과 어긋나 있을 때__주문 금액으로 반복하면__요청 탓으로 돌리지 않고 서버 오류로 둔다`() {
+        // given
+        val f = Fixture()
+        val request = TossPaymentConfirmRequest.builder().paymentKey("synthetic-key").orderId("order-uuid").amount(300L).build()
+
+        every { f.orders.getOrder("order-uuid") } answers {
+            f.outside("order")
+            StorePaymentOrders.Order(8L, "order-uuid", 7L, 300L, "PAID")
+        }
+        every { f.payments.findFirstByOrderIdAndStatusOrderByIdAsc("order-uuid", PaymentStatus.DONE) } returns
+            Optional.of(f.existing("stored-synthetic-key"))
+
+        // when
+        val thrown = assertThatThrownBy { f.service.confirmPayment(7L, request) }
+
+        // then
+        thrown.isInstanceOf(IllegalStateException::class.java)
+        confirmVerified(f.toss, f.store)
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = [true, false])
+    fun `다른 회원의 주문이거나 없는 주문일 때__승인하면__제공사 호출 전에 똑같이 거부한다`(exists: Boolean) {
         // given
         val f = Fixture()
 
         every { f.orders.getOrder("order-uuid") } answers {
             f.outside("order")
-            f.pendingOrder
+            if (exists) f.pendingOrder else null
         }
 
         // when
@@ -193,6 +217,7 @@ class JpaPaymentsTest {
 
         // then
         thrown.isInstanceOf(PaymentOrderAccessDeniedException::class.java)
+        assertThat(f.events).containsExactly("order")
         confirmVerified(f.toss, f.store)
     }
 
@@ -217,24 +242,30 @@ class JpaPaymentsTest {
         confirmVerified(f.toss, f.store)
     }
 
-    @Test
-    fun `주문 금액이 다를 때__승인하면__제공사 호출 전에 원래의 불일치 실패를 유지한다`() {
+    @ParameterizedTest
+    @CsvSource("200,PENDING", ",PENDING", "200,PAID")
+    fun `요청 금액이 주문과 다르거나 없을 때__승인하면__주문 상태보다 먼저 금액 불일치로 거부하고 경고를 남긴다`(
+        amount: Long?,
+        status: String,
+        output: CapturedOutput,
+    ) {
         // given
         val f = Fixture()
+        val request = TossPaymentConfirmRequest.builder().paymentKey("synthetic-key").orderId("order-uuid").amount(amount).build()
 
         every { f.orders.getOrder("order-uuid") } answers {
             f.outside("order")
-            StorePaymentOrders.Order(8L, "order-uuid", 7L, 300L, "PENDING")
+            StorePaymentOrders.Order(8L, "order-uuid", 7L, 300L, status)
         }
         every { f.payments.findFirstByOrderIdAndStatusOrderByIdAsc("order-uuid", PaymentStatus.DONE) } returns
             Optional.empty()
 
         // when
-        val thrown = assertThatThrownBy { f.service.confirmPayment(7L, f.request) }
+        val thrown = assertThatThrownBy { f.service.confirmPayment(7L, request) }
 
         // then
-        thrown.isInstanceOf(IllegalStateException::class.java)
-            .hasMessage("Payment Amount Mismatch")
+        thrown.isInstanceOf(PaymentAmountMismatchException::class.java)
+        assertMismatchWarning(output, "orderId=order-uuid userId=7 orderAmount=300 requestedAmount=$amount")
         confirmVerified(f.toss, f.store)
     }
 
@@ -1065,6 +1096,13 @@ class JpaPaymentsTest {
         assertThat(exactlyAtLimit).hasSize(200)
         assertThat(truncated).hasSize(200)
         assertThat(missing).isNull()
+    }
+
+    // 금액을 바꿔 보낸 시도일 수 있어 기록은 남기되, ERROR가 아니라서 경보는 울리지 않는다. 결제 키는 남기지 않는다.
+    private fun assertMismatchWarning(output: CapturedOutput, fields: String) {
+        val line = output.all.lines().single { "결제 금액 불일치" in it }
+        assertThat(line).contains("WARN", fields).doesNotContain("synthetic-key")
+        assertThat(output.all).doesNotContain("ERROR")
     }
 
     /** Mocks, the writer/reader manager and data builders; each test stubs exactly what its flow needs. */
