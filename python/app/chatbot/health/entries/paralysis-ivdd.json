@@ -1,20 +1,14 @@
 {
   "id": "paralysis-ivdd",
-  "title": "마비, 디스크(추간판 질환)",
+  "title": "디스크(추간판 질환)",
   "species": [
     "dog"
   ],
   "match": {
     "aliases": [
-      "마비",
-      "하반신 마비",
-      "후지마비",
       "디스크",
       "추간판",
-      "IVDD",
-      "척추",
-      "뒷다리 마비",
-      "휠체어"
+      "IVDD"
     ],
     "context": "any"
   },

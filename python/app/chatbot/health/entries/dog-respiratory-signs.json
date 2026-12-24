@@ -1,0 +1,103 @@
+{
+  "id": "dog-respiratory-signs",
+  "title": "개 호흡기 증상(감기, 콧물, 재채기, 기침)",
+  "species": [
+    "dog"
+  ],
+  "match": {
+    "aliases": [
+      "감기",
+      "콧물",
+      "재채기",
+      "기침",
+      "호흡기"
+    ],
+    "context": "any"
+  },
+  "summary": [
+    {
+      "text": "기침, 재채기, 콧물은 개의 호흡기에 문제가 있을 때 보이는 증상이며, 병 이름이 아닙니다.",
+      "sources": [
+        "cornell-cird"
+      ]
+    },
+    {
+      "text": "원인은 여러 바이러스나 세균 감염일 수 있고, 기침은 기관허탈이나 심장 질환 때문일 수도 있습니다.",
+      "sources": [
+        "cornell-kennel-risks",
+        "cornell-trachea",
+        "cornell-heart"
+      ]
+    },
+    {
+      "text": "감염이 원인이면 개끼리의 접촉, 침방울, 함께 쓴 물건으로 옮을 수 있습니다.",
+      "sources": [
+        "cornell-cird"
+      ]
+    }
+  ],
+  "cautions": [
+    {
+      "text": "숨쉬기 힘들어하거나 기운이 없거나 식욕이 떨어지면 빨리 수의사 진료를 받아야 합니다.",
+      "sources": [
+        "cornell-cird"
+      ]
+    },
+    {
+      "text": "이미 개를 키운다면, 옮기지 않는다는 것을 확인할 때까지 따로 지내게 하고 수의사와 상의하세요.",
+      "sources": [
+        "cornell-cird"
+      ]
+    },
+    {
+      "text": "이 동물의 실제 상태는 수의사 진료로 확인해야 합니다.",
+      "sources": [
+        "cornell-cird"
+      ]
+    }
+  ],
+  "ask_shelter": [
+    "콧물, 재채기, 기침이 언제부터이고 지금도 있는지",
+    "밥을 잘 먹고 기운이 있는지",
+    "병원 진료나 검사를 받았는지, 결과는 무엇인지",
+    "같은 공간의 다른 개도 비슷한 증상이 있는지",
+    "백신 접종 날짜"
+  ],
+  "sources": {
+    "cornell-cird": {
+      "org": "Cornell Riney Canine Health Center",
+      "title": "Canine respiratory disease outbreaks",
+      "url": "https://www.vet.cornell.edu/departments-centers-and-institutes/riney-canine-health-center/canine-health-topics/canine-respiratory-disease-outbreaks",
+      "tier": "A",
+      "language": "en",
+      "checked_at": "2026-12-24"
+    },
+    "cornell-kennel-risks": {
+      "org": "Cornell Riney Canine Health Center",
+      "title": "The risks of kennel cough",
+      "url": "https://www.vet.cornell.edu/departments-centers-and-institutes/riney-canine-health-center/health-info/risks-kennel-cough",
+      "tier": "A",
+      "language": "en",
+      "checked_at": "2026-12-24"
+    },
+    "cornell-trachea": {
+      "org": "Cornell Riney Canine Health Center",
+      "title": "Tracheal collapse",
+      "url": "https://www.vet.cornell.edu/departments-centers-and-institutes/riney-canine-health-center/canine-health-topics/tracheal-collapse",
+      "tier": "A",
+      "language": "en",
+      "checked_at": "2026-12-24"
+    },
+    "cornell-heart": {
+      "org": "Cornell Riney Canine Health Center",
+      "title": "Get a jump on heart murmurs",
+      "url": "https://www.vet.cornell.edu/departments-centers-and-institutes/riney-canine-health-center/canine-health-information/get-jump-heart-murmurs",
+      "tier": "A",
+      "language": "en",
+      "checked_at": "2026-12-24"
+    }
+  },
+  "review": {
+    "status": "approved"
+  }
+}

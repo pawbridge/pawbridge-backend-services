@@ -8,21 +8,18 @@
   "match": {
     "aliases": [
       "결막염",
-      "눈 충혈",
-      "눈곱",
-      "눈 충혈됨",
-      "눈 분비물",
-      "눈 붉음",
-      "conjunctivitis",
-      "눈꼽",
-      "눈이 충혈",
-      "눈이충혈",
-      "결막 충혈",
-      "결막충혈"
+      "conjunctivitis"
     ],
     "context": "any"
   },
   "summary": [
+    {
+      "text": "결막염은 원인이 여러 가지라 수의사가 여러 치료를 함께 처방할 수 있습니다.",
+      "sources": [
+        "merck-conj-cat",
+        "merck-conj-dog"
+      ]
+    },
     {
       "text": "고양이 결막염은 흔히 고양이 허피스바이러스 1형 감염의 결과로 생깁니다.",
       "sources": [
@@ -48,13 +45,6 @@
       ],
       "species": [
         "dog"
-      ]
-    },
-    {
-      "text": "결막염은 원인이 여러 가지라 수의사가 여러 치료를 함께 처방할 수 있습니다.",
-      "sources": [
-        "merck-conj-cat",
-        "merck-conj-dog"
       ]
     },
     {

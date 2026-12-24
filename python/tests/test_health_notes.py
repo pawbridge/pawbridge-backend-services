@@ -255,7 +255,7 @@ class RealDictionaryTest(unittest.TestCase):
             "파보, 심장사상충 치료": [("심장사상충 치료", ["heartworm-positive"])],
             "심장사상충 치료제 급여": [],
             "종합백신, 구충제, 심장사상충": [("종합백신", [dog])],
-            "옴피부병 심함": [("옴피부병", ["external-parasites", "skin-disease"])],
+            "옴피부병 심함": [("옴피부병", ["mange", "skin-disease"])],
             "피부가안좋은편": [("피부가안좋은", ["skin-disease"])],
             "가슴쪽 혹.": [("가슴쪽 혹", ["lump-tumor"])],
             "왼쪽다리 혹만져짐": [("혹만져짐", ["lump-tumor"])],
@@ -264,7 +264,7 @@ class RealDictionaryTest(unittest.TestCase):
             "광견병, 종합 백신 완료": [("광견병, 종합 백신 완료", [rabies, dog])],
         })
         self.assert_notes({
-            "눈꼽, 콧물": [("눈꼽", ["cat-cold-signs", "conjunctivitis"])],
+            "눈꼽, 콧물": [("눈꼽", ["eye-disease-general"]), ("콧물", ["cat-respiratory-signs"])],
         }, species="cat")
 
     def test_young_or_mother_is_not_a_health_expression(self):
@@ -425,7 +425,7 @@ class RealDictionaryTest(unittest.TestCase):
 
     def test_confirmed_expression_is_kept_when_the_note_is_the_same(self):
         self.assert_notes({
-            "기침 있음, 켄넬코프 확진": [("켄넬코프 확진", ["dog-respiratory"])],
+            "모낭충 있음, 옴 감염 확진": [("옴 감염 확진", ["mange"])],
             "파보 의심, 격리중, 파보 키트 양성": [
                 ("격리", ["shelter-infection-risk"]), ("파보 키트 양성", ["parvovirus-positive"]),
             ],
@@ -433,21 +433,60 @@ class RealDictionaryTest(unittest.TestCase):
 
     def test_each_note_appears_once(self):
         self.assert_notes({
-            "콧물, 눈곱": [("콧물", ["cat-cold-signs"]), ("눈곱", ["conjunctivitis"])],
+            "콧물, 결막염, 재채기": [("콧물", ["cat-respiratory-signs"]), ("결막염", ["conjunctivitis"])],
         }, species="cat")
 
-    def test_cat_cold_signs_are_not_explained_as_a_named_disease(self):
-        """공고에 감기 증상만 있으면 허피스, 칼리시 풀이를 붙이지 않는다. 병명이 적혀 있을 때만 붙인다."""
+    def test_symptoms_are_not_explained_as_a_disease(self):
+        """공고에 증상만 있으면 병 풀이를 붙이지 않는다. 증상 하나에는 그 증상의 풀이 하나만 붙인다."""
+        eye, nerve, parasite = "eye-disease-general", "neurologic-signs", "external-parasites"
+        both = {
+            "눈곱": [("눈곱", [eye])],
+            "양 눈 충혈": [("눈 충혈", [eye])],
+            "결막충혈": [("결막충혈", [eye])],
+            "한쪽 눈 뿌옇게 변함": [("눈 뿌옇게", [eye])],
+            "왼쪽 눈 상처": [("눈 상처", [eye])],
+            "왼쪽눈상처": [("왼쪽눈상처", [eye])],
+            "교통사고로 후지마비": [("후지마비", [nerve])],
+            "하반신 마비": [("하반신 마비", [nerve])],
+            "진드기 오염": [("진드기", [parasite])],
+            "외부기생충 감염": [("외부기생충 감염", [parasite])],
+        }
         self.assert_notes({
-            "감기,콧물,기침": [("감기,콧물,기침", ["cat-cold-signs"])],
-            "기침함": [("기침", ["cat-cold-signs"])],
-            "호흡기 질환 치료중": [("호흡기", ["cat-cold-signs"])],
-            "허피스, 콧물": [("허피스", ["cat-upper-respiratory"]), ("콧물", ["cat-cold-signs"])],
+            **both,
+            "감기,콧물,기침": [("감기,콧물,기침", ["dog-respiratory-signs"])],
+            "재채기": [("재채기", ["dog-respiratory-signs"])],
+            "호흡기 치료 요함": [("호흡기", ["dog-respiratory-signs"])],
+            "척추 이상": [],
+        })
+        self.assert_notes({
+            **both,
+            "감기,콧물,기침": [("감기,콧물,기침", ["cat-respiratory-signs"])],
+            "호흡기 질환 치료중": [("호흡기", ["cat-respiratory-signs"])],
+        }, species="cat")
+
+    def test_named_diseases_keep_their_own_note(self):
+        self.assert_notes({
+            "켄넬코프, 콧물": [("켄넬코프", ["dog-respiratory"]), ("콧물", ["dog-respiratory-signs"])],
+            "기관지염": [("기관지염", ["dog-bronchitis"])],
+            "디스크 의심": [("디스크 의심", ["paralysis-ivdd"])],
+            "결막염, 눈곱": [("결막염", ["conjunctivitis"]), ("눈곱", ["eye-disease-general"])],
+            "모낭충": [("모낭충", ["mange"])],
+        })
+        self.assert_notes({
+            "허피스, 콧물": [("허피스", ["cat-upper-respiratory"]), ("콧물", ["cat-respiratory-signs"])],
             "칼리시 양성": [("칼리시 양성", ["cat-upper-respiratory"])],
         }, species="cat")
-        [expression] = health_notes(self.retriever, "감기", "cat")
-        [note] = expression["notes"]
-        self.assertNotRegex(note["title"] + note["summary"][0], "허피스|칼리시")
+
+    def test_symptom_note_does_not_bring_up_a_disease_not_in_the_notice(self):
+        """증상만 적힌 공고의 풀이에서는 제목과 모든 문장에 공고에 없는 병 이름을 쓰지 않는다."""
+        diseases = "허피스|칼리시|켄넬코프|결막염|각막|백내장|디스크|추간판|홍역|옴|모낭충"
+        for species in ("dog", "cat"):
+            for notice in ("콧물", "눈곱", "마비", "진드기", "외부기생충"):
+                with self.subTest(species=species, notice=notice):
+                    [expression] = health_notes(self.retriever, notice, species)
+                    [note] = expression["notes"]
+                    texts = [note["title"], *note["summary"], *note["cautions"], *note["askShelter"]]
+                    self.assertNotRegex(" ".join(texts), diseases)
 
     def test_parentheses_are_not_cut(self):
         self.assert_notes({
