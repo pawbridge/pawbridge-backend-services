@@ -1,16 +1,12 @@
 {
   "id": "dog-respiratory",
-  "title": "개 호흡기 질환(기침, 켄넬코프)",
+  "title": "켄넬코프(개)",
   "species": [
     "dog"
   ],
   "match": {
     "aliases": [
-      "기침",
-      "켄넬코프",
-      "기관지염",
-      "호흡기",
-      "감기"
+      "켄넬코프"
     ],
     "context": "any"
   },

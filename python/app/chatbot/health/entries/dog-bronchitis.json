@@ -1,0 +1,68 @@
+{
+  "id": "dog-bronchitis",
+  "title": "기관지염(개)",
+  "species": [
+    "dog"
+  ],
+  "match": {
+    "aliases": [
+      "기관지염"
+    ],
+    "context": "any"
+  },
+  "summary": [
+    {
+      "text": "기관과 기관지에 염증이 생기는 개의 호흡기 질환에서는 기침 발작이 가장 두드러진 증상입니다.",
+      "sources": [
+        "merck-tracheobronchitis"
+      ]
+    }
+  ],
+  "cautions": [
+    {
+      "text": "숨쉬기 힘들어하거나 기운이 없거나 식욕이 떨어지면 빨리 수의사 진료를 받아야 합니다.",
+      "sources": [
+        "cornell-cird"
+      ]
+    },
+    {
+      "text": "이미 개를 키운다면, 옮기지 않는다는 것을 확인할 때까지 따로 지내게 하고 수의사와 상의하세요.",
+      "sources": [
+        "cornell-cird"
+      ]
+    },
+    {
+      "text": "이 동물의 실제 상태는 수의사 진료로 확인해야 합니다.",
+      "sources": [
+        "cornell-cird"
+      ]
+    }
+  ],
+  "ask_shelter": [
+    "기침이 언제부터이고 지금도 하는지",
+    "밥을 잘 먹고 기운이 있는지",
+    "어떤 진료와 검사를 받았는지, 지금 치료 중인지",
+    "같은 공간의 다른 개도 기침을 하는지"
+  ],
+  "sources": {
+    "cornell-cird": {
+      "org": "Cornell Riney Canine Health Center",
+      "title": "Canine respiratory disease outbreaks",
+      "url": "https://www.vet.cornell.edu/departments-centers-and-institutes/riney-canine-health-center/canine-health-topics/canine-respiratory-disease-outbreaks",
+      "tier": "A",
+      "language": "en",
+      "checked_at": "2026-12-24"
+    },
+    "merck-tracheobronchitis": {
+      "org": "Merck Veterinary Manual",
+      "title": "Tracheobronchitis (Bronchitis) in Dogs (보호자판)",
+      "url": "https://www.merckvetmanual.com/dog-owners/lung-and-airway-disorders-of-dogs/tracheobronchitis-bronchitis-in-dogs",
+      "tier": "A",
+      "language": "en",
+      "checked_at": "2026-11-07"
+    }
+  },
+  "review": {
+    "status": "approved"
+  }
+}

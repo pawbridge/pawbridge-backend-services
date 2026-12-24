@@ -46,6 +46,12 @@
       "sources": [
         "merck-distemper"
       ]
+    },
+    {
+      "text": "홍역에서 회복한 개에도 근육 떨림이나 발작이 남을 수 있다고 보고되므로, 과거 신경 증상 이력을 입양 전에 확인해 두세요.",
+      "sources": [
+        "cornell-cdv"
+      ]
     }
   ],
   "ask_shelter": [
@@ -69,6 +75,14 @@
       "url": "https://www.gunsan.go.kr/_cms/board/eFileDownload/455/967062/d9af2cbab7fcba8e4669ffbf43b170bd",
       "tier": "A",
       "language": "ko",
+      "checked_at": "2026-11-06"
+    },
+    "cornell-cdv": {
+      "org": "Cornell Riney Canine Health Center",
+      "title": "Canine distemper virus",
+      "url": "https://www.vet.cornell.edu/departments-centers-and-institutes/riney-canine-health-center/canine-health-topics/canine-distemper-virus",
+      "tier": "A",
+      "language": "en",
       "checked_at": "2026-11-06"
     }
   },

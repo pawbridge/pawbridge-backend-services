@@ -1,6 +1,6 @@
 {
   "id": "external-parasites",
-  "title": "외부기생충(진드기, 옴, 모낭충)",
+  "title": "외부기생충(진드기 등)",
   "species": [
     "dog",
     "cat"
@@ -8,23 +8,10 @@
   "match": {
     "aliases": [
       "진드기",
-      "개선충",
-      "모낭충",
       "외부기생충",
-      "demodex",
-      "scabies",
-      "(옴)",
-      "옴진드기",
-      "옴 진드기",
-      "옴 감염",
-      "옴감염",
-      "옴 치료",
-      "옴치료",
-      "옴 의심",
       "외부 기생충",
       "외부생충감염",
-      "외부기생춤",
-      "옴피부병"
+      "외부기생춤"
     ],
     "context": "any",
     "exclude_in_notice": [
@@ -33,84 +20,22 @@
   },
   "summary": [
     {
-      "text": "옴은 전염성이 매우 높아 다른 동물과 사람에게도 쉽게 옮을 수 있습니다.",
+      "text": "참진드기는 반려동물에게 여러 병을 옮길 수 있어, 야외 활동 뒤에 몸에 붙어 있는지 확인하라고 안내합니다.",
       "sources": [
-        "merck-mange"
-      ],
-      "species": [
-        "dog"
+        "mafra-ticks"
       ]
     },
     {
-      "text": "함께 지낸 동물이 있으면 접촉한 동물도 함께 치료 대상에 포함된다고 합니다.",
+      "text": "참진드기를 예방하려면 3월부터 12월까지 한 달에 한 번 정도, 동물병원에서 처방받은 구충제를 쓰는 것이 권장됩니다.",
       "sources": [
-        "merck-mange"
-      ],
-      "species": [
-        "dog"
+        "mafra-ticks"
       ]
     },
     {
-      "text": "옴은 피부를 긁어 하는 검사가 음성이어도 감염을 배제하기 어려울 때가 있습니다.",
+      "text": "기생충은 가려움의 흔한 원인 가운데 하나입니다.",
       "sources": [
-        "msd-mange"
-      ],
-      "species": [
-        "dog"
-      ]
-    },
-    {
-      "text": "모낭충은 모든 개의 털구멍과 피지샘에 소수가 살고 있습니다.",
-      "sources": [
-        "merck-mange"
-      ],
-      "species": [
-        "dog"
-      ]
-    },
-    {
-      "text": "모낭충증은 전염성 질환으로 보지 않습니다.",
-      "sources": [
-        "msd-mange"
-      ],
-      "species": [
-        "dog"
-      ]
-    },
-    {
-      "text": "진드기는 평생 연중 예방이 권고됩니다.",
-      "sources": [
-        "capc-ticks"
-      ],
-      "species": [
-        "dog"
-      ]
-    },
-    {
-      "text": "고양이는 개옴, 고양이옴, 귀진드기 같은 여러 종류의 옴에 걸릴 수 있습니다.",
-      "sources": [
-        "merck-cat-mange"
-      ],
-      "species": [
-        "cat"
-      ]
-    },
-    {
-      "text": "고양이옴은 흔하지는 않지만 전염성이 매우 높은 피부병이며, 건강한 고양이에게도 생깁니다.",
-      "sources": [
-        "merck-cat-mange"
-      ],
-      "species": [
-        "cat"
-      ]
-    },
-    {
-      "text": "모낭충증은 옴으로 분류하지 않지만, 역시 진드기가 원인입니다.",
-      "sources": [
-        "merck-cat-mange"
-      ],
-      "species": [
-        "cat"
+        "merck-itching",
+        "merck-cat-itching"
       ]
     },
     {
@@ -134,71 +59,34 @@
   ],
   "cautions": [
     {
-      "text": "진드기를 직접 제거할 때는 피부에서 짓누르거나 비틀거나 잡아채지 않도록 주의해야 합니다. 직접 제거가 어렵다면 수의사에게 맡기세요.",
+      "text": "진드기를 손으로 잡아떼면 입 부분이 피부에 남을 수 있습니다. 핀셋으로 피부 가까이를 잡아 천천히 떼고, 어려우면 동물병원에 맡기세요.",
       "sources": [
-        "capc-ticks"
-      ],
-      "species": [
-        "dog"
+        "mafra-ticks"
       ]
     },
     {
-      "text": "옴은 사람에게도 옮을 수 있으므로, 가려움이나 피부 증상이 있는 동물을 만진 뒤에는 손을 씻고 증상이 생기면 병원에 문의하세요. 이 동물의 실제 감염 여부는 수의사 검사로 확인해야 합니다.",
+      "text": "바르거나 목에 거는 진드기 약에는 고양이가 매우 민감할 수 있으므로, 수의사의 권고 없이 쓰지 말아야 합니다.",
       "sources": [
-        "merck-mange"
-      ],
-      "species": [
-        "dog"
-      ]
-    },
-    {
-      "text": "고양이옴은 전염성이 매우 높으므로, 여러 마리가 함께 지냈다면 같이 지낸 고양이의 상태도 확인하세요. 이 동물의 실제 감염 여부는 수의사 검사로 확인해야 합니다.",
-      "sources": [
-        "merck-cat-mange"
+        "cornell-cat-ticks"
       ],
       "species": [
         "cat"
       ]
+    },
+    {
+      "text": "이 동물의 실제 상태는 수의사 진료로 확인해야 합니다.",
+      "sources": [
+        "mafra-ticks"
+      ]
     }
   ],
   "ask_shelter": [
-    "어떤 외부기생충인지 검사로 확인했는지",
+    "어떤 외부기생충인지 확인했는지",
     "구충이나 치료를 받았고 마지막 날짜가 언제인지",
+    "진드기가 옮기는 병을 검사했는지",
     "같은 공간의 다른 동물도 처치했는지"
   ],
   "sources": {
-    "merck-mange": {
-      "org": "Merck Veterinary Manual",
-      "title": "Mite Infestation (Mange, Acariasis, Scabies) in Dogs (보호자용)",
-      "url": "https://www.merckvetmanual.com/dog-owners/skin-disorders-of-dogs/mite-infestation-mange-acariasis-scabies-in-dogs",
-      "tier": "A",
-      "language": "en",
-      "checked_at": "2026-11-06"
-    },
-    "msd-mange": {
-      "org": "MSD Veterinary Manual",
-      "title": "Mange in Dogs and Cats (전문가판)",
-      "url": "https://www.msdvetmanual.com/integumentary-system/mange/mange-in-dogs-and-cats",
-      "tier": "A",
-      "language": "en",
-      "checked_at": "2026-11-06"
-    },
-    "capc-ticks": {
-      "org": "Companion Animal Parasite Council (CAPC)",
-      "title": "Ticks (Dog)",
-      "url": "https://capcvet.org/guidelines/ticks/",
-      "tier": "A",
-      "language": "en",
-      "checked_at": "2026-11-06"
-    },
-    "merck-cat-mange": {
-      "org": "Merck Veterinary Manual",
-      "title": "Mite Infestation (Mange, Acariasis, Scabies) of Cats (보호자판)",
-      "url": "https://www.merckvetmanual.com/cat-owners/skin-disorders-of-cats/mite-infestation-mange-acariasis-scabies-of-cats",
-      "tier": "A",
-      "language": "en",
-      "checked_at": "2026-11-07"
-    },
     "merck-cat-ticks": {
       "org": "Merck Veterinary Manual",
       "title": "Ticks of Cats (보호자판)",
@@ -214,6 +102,38 @@
       "tier": "A",
       "language": "en",
       "checked_at": "2026-11-07"
+    },
+    "merck-itching": {
+      "org": "Merck Veterinary Manual",
+      "title": "Itching (Pruritus) in Dogs (보호자용)",
+      "url": "https://www.merckvetmanual.com/dog-owners/skin-disorders-of-dogs/itching-pruritus-in-dogs",
+      "tier": "A",
+      "language": "en",
+      "checked_at": "2026-11-06"
+    },
+    "merck-cat-itching": {
+      "org": "Merck Veterinary Manual",
+      "title": "Itching (Pruritus) in Cats (보호자판)",
+      "url": "https://www.merckvetmanual.com/cat-owners/skin-disorders-of-cats/itching-pruritus-in-cats",
+      "tier": "A",
+      "language": "en",
+      "checked_at": "2026-11-07"
+    },
+    "mafra-ticks": {
+      "org": "농림축산식품부, 농림축산검역본부",
+      "title": "봄철의 불청객 '참진드기' 활동 본격화 반려동물과 가축 건강 관리는 필수",
+      "url": "https://www.mafra.go.kr/bbs/home/792/577767/artclView.do",
+      "tier": "A",
+      "language": "ko",
+      "checked_at": "2026-12-24"
+    },
+    "cornell-cat-ticks": {
+      "org": "Cornell Feline Health Center",
+      "title": "Ticks and Your Cat",
+      "url": "https://www.vet.cornell.edu/departments-centers-and-institutes/cornell-feline-health-center/health-information/feline-health-topics/ticks-and-your-cat",
+      "tier": "A",
+      "language": "en",
+      "checked_at": "2026-12-24"
     }
   },
   "review": {
