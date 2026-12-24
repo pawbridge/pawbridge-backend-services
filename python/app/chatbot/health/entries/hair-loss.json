@@ -63,15 +63,6 @@
       ]
     },
     {
-      "text": "서울대 동물병원 피부과는 알레르기성 피부염에서 탈모, 구진, 비듬, 딱지가 함께 나타나는 경우가 흔하다고 안내합니다.",
-      "sources": [
-        "snu-derm"
-      ],
-      "species": [
-        "dog"
-      ]
-    },
-    {
       "text": "고양이도 털이 빠지면서 그 부위를 심하게 긁으면 가려움의 원인부터 조사합니다.",
       "sources": [
         "merck-cat-hairloss"
@@ -151,15 +142,6 @@
       "species": [
         "cat"
       ]
-    },
-    {
-      "text": "국내 강연 보도는 알레르기가 있는 고양이에서 나타나는 특징적인 피부 병변으로 좁쌀피부염과 자발성 탈모를 들었습니다.",
-      "sources": [
-        "dailyvet-cat-itch"
-      ],
-      "species": [
-        "cat"
-      ]
     }
   ],
   "ask_shelter": [
@@ -208,14 +190,6 @@
       "language": "en",
       "checked_at": "2026-11-07"
     },
-    "dailyvet-cat-itch": {
-      "org": "데일리벳(황철용 서울대 수의대 교수 KSFM 2024 강연 보도)",
-      "title": "고양이 피부 가려움증, 어떻게 관리해야 할까",
-      "url": "https://www.dailyvet.co.kr/news/academy/209061",
-      "tier": "B",
-      "language": "ko",
-      "checked_at": "2026-11-07"
-    },
     "merck-cat-itching": {
       "org": "Merck Veterinary Manual",
       "title": "Itching (Pruritus) in Cats (보호자판)",
@@ -230,14 +204,6 @@
       "url": "https://www.vet.cornell.edu/departments-centers-and-institutes/riney-canine-health-center/canine-health-information/cushings-syndrome",
       "tier": "A",
       "language": "en",
-      "checked_at": "2026-11-07"
-    },
-    "snu-derm": {
-      "org": "서울대학교 수의과대학 동물병원",
-      "title": "피부과 진료 안내",
-      "url": "https://vmth.snu.ac.kr/subject/dermatology.do",
-      "tier": "A",
-      "language": "ko",
       "checked_at": "2026-11-07"
     }
   },
