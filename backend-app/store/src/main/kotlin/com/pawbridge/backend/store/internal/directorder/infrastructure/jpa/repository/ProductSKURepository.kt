@@ -18,6 +18,8 @@ interface ProductSKURepository : JpaRepository<ProductSKU, Long> {
 
     fun findBySkuCode(skuCode: String?): Optional<ProductSKU>
 
+    fun existsBySkuCodeIn(skuCodes: Collection<String>): Boolean
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT s FROM ProductSKU s WHERE s.product.id = :productId ORDER BY s.id")
     fun findAllByProductIdWithLock(@Param("productId") productId: Long?): List<ProductSKU>

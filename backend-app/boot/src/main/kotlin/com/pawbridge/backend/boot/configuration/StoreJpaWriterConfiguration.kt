@@ -1,6 +1,7 @@
 package com.pawbridge.backend.boot.configuration
 
 import com.pawbridge.backend.store.api.StoreOrderActors
+import com.pawbridge.backend.store.internal.infrastructure.StoreConstraintConflictTranslator
 import com.pawbridge.backend.store.internal.infrastructure.StoreRollbackCharsetTranslator
 import com.pawbridge.backend.user.internal.storeorder.infrastructure.JdbcStoreOrderActors
 import jakarta.persistence.EntityManager
@@ -26,6 +27,12 @@ class StoreJpaWriterConfiguration {
     @Bean
     fun storeRollbackCharsetTranslator(): StoreRollbackCharsetTranslator {
         return StoreRollbackCharsetTranslator()
+    }
+
+    // 같은 조건으로, 저장 전 확인을 지난 경쟁에서 난 상점 고유 제약 위반을 409로 바꾼다.
+    @Bean
+    fun storeConstraintConflictTranslator(): StoreConstraintConflictTranslator {
+        return StoreConstraintConflictTranslator()
     }
 
     @Bean
