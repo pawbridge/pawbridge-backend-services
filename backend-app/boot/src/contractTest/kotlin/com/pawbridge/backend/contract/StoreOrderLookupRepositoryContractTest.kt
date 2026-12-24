@@ -36,20 +36,21 @@ class StoreOrderLookupRepositoryContractTest : StoreRepositoryContractBase() {
     private fun documents() = count("SELECT count(*) FROM pawbridge_store.product_search_documents")
 
     @Test
-    fun `주문 UUID가 있을 때__결제용으로 읽으면__주문의 핵심 값을 주고 없는 UUID는 예외다`() {
+    fun `주문 UUID가 있을 때__결제용으로 읽으면__주문의 핵심 값을 주고 없는 UUID는 null을 준다`() {
         // given
         seedOrder(1, 9_933_001, uuid = "11111111-1111-1111-1111-111111111111", status = "PENDING", total = 12_345)
         val orders = JdbcStorePaymentOrders(JdbcTemplate(source), readTransaction())
 
         // when
-        val order = orders.getOrder("11111111-1111-1111-1111-111111111111")
+        val order = orders.getOrder("11111111-1111-1111-1111-111111111111")!!
+        val missing = listOf("none", null).map { uuid -> runCatching { orders.getOrder(uuid) } }
 
         // then
         assertThat(order.orderId).isEqualTo(1)
         assertThat(order.userId).isEqualTo(9_933_001)
         assertThat(order.totalAmount).isEqualTo(12_345)
         assertThat(order.status).isEqualTo("PENDING")
-        assertThatThrownBy { orders.getOrder("none") }.isInstanceOf(IllegalArgumentException::class.java)
+        assertThat(missing).allSatisfy { found -> assertThat(found).isEqualTo(Result.success(null)) }
     }
 
     @Test
