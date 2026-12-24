@@ -264,7 +264,7 @@ class RealDictionaryTest(unittest.TestCase):
             "광견병, 종합 백신 완료": [("광견병, 종합 백신 완료", [rabies, dog])],
         })
         self.assert_notes({
-            "눈꼽, 콧물": [("눈꼽", ["cat-upper-respiratory", "conjunctivitis"])],
+            "눈꼽, 콧물": [("눈꼽", ["cat-cold-signs", "conjunctivitis"])],
         }, species="cat")
 
     def test_young_or_mother_is_not_a_health_expression(self):
@@ -433,8 +433,21 @@ class RealDictionaryTest(unittest.TestCase):
 
     def test_each_note_appears_once(self):
         self.assert_notes({
-            "콧물, 눈곱": [("콧물", ["cat-upper-respiratory"]), ("눈곱", ["conjunctivitis"])],
+            "콧물, 눈곱": [("콧물", ["cat-cold-signs"]), ("눈곱", ["conjunctivitis"])],
         }, species="cat")
+
+    def test_cat_cold_signs_are_not_explained_as_a_named_disease(self):
+        """공고에 감기 증상만 있으면 허피스, 칼리시 풀이를 붙이지 않는다. 병명이 적혀 있을 때만 붙인다."""
+        self.assert_notes({
+            "감기,콧물,기침": [("감기,콧물,기침", ["cat-cold-signs"])],
+            "기침함": [("기침", ["cat-cold-signs"])],
+            "호흡기 질환 치료중": [("호흡기", ["cat-cold-signs"])],
+            "허피스, 콧물": [("허피스", ["cat-upper-respiratory"]), ("콧물", ["cat-cold-signs"])],
+            "칼리시 양성": [("칼리시 양성", ["cat-upper-respiratory"])],
+        }, species="cat")
+        [expression] = health_notes(self.retriever, "감기", "cat")
+        [note] = expression["notes"]
+        self.assertNotRegex(note["title"] + note["summary"][0], "허피스|칼리시")
 
     def test_parentheses_are_not_cut(self):
         self.assert_notes({
