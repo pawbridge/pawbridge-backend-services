@@ -143,7 +143,6 @@ class PostDeleteHttpTest {
     fun `인증 뒤 작성기 실패가 주어졌을 때__삭제하면__안전한 500을 돌려주고 신원을 비운다`() {
         // given
         every { posts.findById(any()) } returns Optional.of(snapshot(7))
-        justRun { media.remove(any()) }
         every { deletion.delete(any(), any()) } throws IllegalStateException("private-db-detail")
 
         // when
