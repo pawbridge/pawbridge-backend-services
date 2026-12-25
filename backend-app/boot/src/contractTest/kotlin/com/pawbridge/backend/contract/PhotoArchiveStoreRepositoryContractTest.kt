@@ -75,7 +75,7 @@ class PhotoArchiveStoreRepositoryContractTest : AnimalRepositoryContractBase() {
     }
 
     @Test
-    fun `이미 훑고 지나간 동물의 사진 주소가 나중에 생기거나 바뀌었을 때__탐색하면__보호소에 있는 동물은 다음 회차에 떠난 동물은 훑기 차례에 대기로 만든다`() {
+    fun `지나간 동물의 사진 주소가 바뀌었을 때__탐색하면__보호 중이면 다음 회차에 떠났으면 훑기 차례에 대기로 만든다`() {
         // given
         apms(10, null)
         apms(11, "https://fixture.invalid/old.jpg")
