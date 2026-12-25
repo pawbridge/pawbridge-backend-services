@@ -75,6 +75,56 @@ class PhotoArchiveStoreRepositoryContractTest : AnimalRepositoryContractBase() {
     }
 
     @Test
+    fun `지나간 동물의 사진 주소가 바뀌었을 때__탐색하면__보호 중이면 다음 회차에 떠났으면 훑기 차례에 대기로 만든다`() {
+        // given
+        apms(10, null)
+        apms(11, "https://fixture.invalid/old.jpg")
+        apms(12, null)
+        apms(13, "\thttps://fixture.invalid/same.jpg\n", "\t")
+        apms(14, "https://fixture.invalid/first.jpg")
+        execute("UPDATE pawbridge_animal.animals SET status = 'NOTICE' WHERE id = 11")
+        execute("UPDATE pawbridge_animal.animals SET status = 'ADOPTED' WHERE id = 12")
+        store.discover(10)
+        execute("UPDATE pawbridge_animal.animals SET image_url = 'https://fixture.invalid/late.jpg' WHERE id IN (10, 12)")
+        execute("UPDATE pawbridge_animal.animals SET image_url = 'https://fixture.invalid/OLD.jpg' WHERE id = 11")
+        execute("UPDATE pawbridge_animal.animals SET image_url2 = 'https://fixture.invalid/second.jpg' WHERE id = 14")
+
+        // when
+        val seen = store.discover(10)
+
+        // then
+        assertThat(archive(10, 1)).isEqualTo("PENDING|1|0|https://fixture.invalid/late.jpg")
+        assertThat(archive(11, 1)).`as`("주소는 대소문자까지 비교한다").isEqualTo("PENDING|2|0|https://fixture.invalid/OLD.jpg")
+        assertThat(archive(14, 2)).isEqualTo("PENDING|1|0|https://fixture.invalid/second.jpg")
+        assertThat(archive(12, 1)).`as`("보호소를 떠난 동물은 전체 훑기가 맡는다").isNull()
+        assertThat(seen).`as`("앞뒤 공백만 다른 13번은 바뀐 것이 아니다").isEqualTo(3)
+
+        // when: 훑기 위치가 맨 위로 돌아온 다음 회차
+        store.discover(10)
+
+        // then
+        assertThat(archive(12, 1)).isEqualTo("PENDING|1|0|https://fixture.invalid/late.jpg")
+    }
+
+    @Test
+    fun `사진 주소가 바뀐 동물이 한도보다 많을 때__탐색을 거듭하면__한도만큼 최근 동물부터 처리하고 다음 회차에 이어 간다`() {
+        // given
+        (10L..12L).forEach { apms(it, null) }
+        store.discover(10)
+        execute("UPDATE pawbridge_animal.animals SET image_url = 'https://fixture.invalid/' || id || '.jpg' WHERE id IN (10, 11, 12)")
+
+        // when
+        store.discover(2)
+        val afterFirst = (10L..12L).filter { archive(it, 1) != null }
+        store.discover(2)
+        val afterSecond = (10L..12L).filter { archive(it, 1) != null }
+
+        // then
+        assertThat(afterFirst).containsExactly(11L, 12L)
+        assertThat(afterSecond).containsExactly(10L, 11L, 12L)
+    }
+
+    @Test
     fun `기한이 된 사진과 안 된 사진과 만료된 임대가 있을 때__받아 가면__기한 순서로 하나만 주고 임대를 건다`() {
         // given
         apms(10, "https://fixture.invalid/a.jpg", "https://fixture.invalid/b.jpg")
