@@ -12,9 +12,7 @@ import org.springframework.transaction.support.TransactionOperations
 import java.time.Clock
 import java.time.Instant
 import java.time.LocalDate
-import java.time.ZoneId
-import java.util.Calendar
-import java.util.TimeZone
+import java.time.LocalDateTime
 
 class JdbcFavoriteNotifications(
     private val jdbc: JdbcOperations,
@@ -28,7 +26,7 @@ class JdbcFavoriteNotifications(
         val favoritedAt: Map<Long, Instant> = read.execute {
             jdbc.query(
                 SELECT_FAVORITES,
-                RowMapper { rs, _ -> rs.getLong("animal_id") to rs.getTimestamp("created_at", utc()).toInstant() },
+                RowMapper { rs, _ -> rs.getLong("animal_id") to koreanTime(rs.getObject("created_at", LocalDateTime::class.java)) },
                 currentUserId,
             ).toMap()
         }!!
@@ -51,7 +49,10 @@ class JdbcFavoriteNotifications(
 
     // The change day is day one: a change on the 2nd is listed through the 16th and gone at 00:00 on the 17th.
     private fun windowStart(): Instant =
-        LocalDate.ofInstant(clock.instant(), SEOUL).minusDays(WINDOW_DAYS - 1).atStartOfDay(SEOUL).toInstant()
+        LocalDate.now(clock).minusDays(WINDOW_DAYS - 1).atStartOfDay(clock.zone).toInstant()
+
+    // Favorites store the Korean wall clock in a timestamp without time zone; status changes carry the instant.
+    private fun koreanTime(stored: LocalDateTime): Instant = stored.atZone(clock.zone).toInstant()
 
     private fun notification(change: StatusChange, animal: Animal) = Notification(
         change.animalId,
@@ -68,9 +69,5 @@ class JdbcFavoriteNotifications(
     private companion object {
         private const val SELECT_FAVORITES = "SELECT animal_id,created_at FROM pawbridge_user.favorites WHERE user_id=?"
         private const val WINDOW_DAYS = 15L
-        private val SEOUL: ZoneId = ZoneId.of("Asia/Seoul")
-
-        // Favorites store the UTC wall clock in a timestamp without time zone.
-        private fun utc(): Calendar = Calendar.getInstance(TimeZone.getTimeZone("UTC"))
     }
 }

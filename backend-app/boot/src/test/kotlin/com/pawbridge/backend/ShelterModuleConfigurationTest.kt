@@ -18,7 +18,6 @@ import org.springframework.boot.test.context.runner.ApplicationContextRunner
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.transaction.PlatformTransactionManager
 import org.springframework.transaction.TransactionDefinition
-import java.time.Clock
 import java.util.function.Supplier
 import javax.sql.DataSource
 
@@ -62,7 +61,6 @@ class ShelterModuleConfigurationTest {
             .withBean("transactionManager", PlatformTransactionManager::class.java, Supplier { readerManager })
             .withBean("writeJdbc", JdbcTemplate::class.java, Supplier { writer })
             .withBean("writeTransactionManager", PlatformTransactionManager::class.java, Supplier { writerManager })
-            .withBean("readClock", Clock::class.java, Supplier { Clock.systemUTC() })
             .withBean(ObjectMapper::class.java, Supplier { ObjectMapper() })
             .withPropertyValues(
                 "pawbridge.shelter-membership.enabled=true",

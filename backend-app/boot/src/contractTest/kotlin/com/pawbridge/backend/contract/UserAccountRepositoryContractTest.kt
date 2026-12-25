@@ -103,7 +103,7 @@ class UserAccountRepositoryContractTest : UserRepositoryContractBase() {
         assertThat(stored.get("provider").asText()).isEqualTo("GOOGLE")
         assertThat(stored.get("provider_id").asText()).isEqualTo("sub-1")
         assertThat(stored.get("role").asText()).isEqualTo("ROLE_USER")
-        assertThat(stored.get("created_at").asText()).isEqualTo(storedWallClock(created))
+        assertThat(stored.get("created_at").asText()).isEqualTo(created.toString())
         assertThat(stored.get("updated_at")).isEqualTo(stored.get("created_at"))
         assertThat(sessionCount(user.userId)).isZero()
     }
@@ -239,7 +239,7 @@ class UserAccountRepositoryContractTest : UserRepositoryContractBase() {
     }
 
     private fun socialLogin(nicknames: () -> String): JdbcSocialLogin {
-        return JdbcSocialLogin(write, writeTransaction(), store, Supplier { nicknames() }, Supplier { created })
+        return JdbcSocialLogin(write, writeTransaction(), store, Supplier { nicknames() }, koreanClock(created))
     }
 
     private fun google(subject: String, email: String, name: String): MutableMap<String, Any?> =

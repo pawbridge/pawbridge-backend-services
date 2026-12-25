@@ -7,19 +7,14 @@ import org.springframework.jdbc.core.ResultSetExtractor
 import java.sql.Connection
 import java.sql.PreparedStatement
 import java.sql.SQLException
-import java.sql.Timestamp
+import java.time.Clock
 import java.time.LocalDateTime
-import java.util.Calendar
 import java.util.Optional
-import java.util.TimeZone
-import java.util.function.Supplier
 
 class JdbcUserNicknameStore(
     private val jdbc: JdbcOperations,
-    private val modifiedAt: Supplier<LocalDateTime>,
+    private val clock: Clock,
 ) : UserNicknameStore {
-
-    constructor(jdbc: JdbcOperations) : this(jdbc, Supplier { LocalDateTime.now() })
 
     override fun findNickname(userId: Long): Optional<String> =
         jdbc.query(
@@ -38,7 +33,7 @@ class JdbcUserNicknameStore(
         jdbc.queryForObject(EXISTS_NICKNAME, Boolean::class.javaObjectType, nickname)!!
 
     override fun updateNickname(userId: Long, nickname: String?) {
-        val now = modifiedAt.get()
+        val now = LocalDateTime.now(clock)
         val changed = jdbc.update(PreparedStatementCreator { connection -> prepareUpdate(connection, userId, nickname, now) })
         if (changed != 1) {
             throw IllegalStateException("User nickname update affected an unexpected number of rows")
@@ -54,9 +49,7 @@ class JdbcUserNicknameStore(
         val statement = connection.prepareStatement(UPDATE_NICKNAME)
         try {
             statement.setString(1, nickname)
-            val utc = Calendar.getInstance(TimeZone.getTimeZone("UTC"))
-            // Match legacy LocalDateTime auditing plus hibernate.jdbc.time_zone=UTC binding.
-            statement.setTimestamp(2, Timestamp.valueOf(now), utc)
+            statement.setObject(2, now)
             statement.setLong(3, userId)
             return statement
         } catch (failure: Exception) {

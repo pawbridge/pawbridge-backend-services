@@ -29,7 +29,7 @@ class UserNicknameContractTest : ApiContractTestBase() {
         assertThat(reply.text).isEqualTo("""{"code":200,"message":"닉네임이 변경되었습니다.","data":null}""")
         val previous = row("pawbridge_user.users", "user_id", ME)
         assertThat(previous.get("nickname").asText()).isEqualTo("F13변경")
-        assertThat(previous.get("updated_at").asText()).isNotEqualTo("1997-02-03T04:05:06.654321")
+        assertJustNowInKorea(previous.get("updated_at"))
         assertThat(after.filterKeys { it != "pawbridge_user.users" }).isEqualTo(before.filterKeys { it != "pawbridge_user.users" })
         val rowsBefore = MAPPER.readTree(before.getValue("pawbridge_user.users")).associateBy { it.get("user_id").asLong() }
         val rowsAfter = MAPPER.readTree(after.getValue("pawbridge_user.users")).associateBy { it.get("user_id").asLong() }
