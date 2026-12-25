@@ -150,7 +150,7 @@ DB의 `TIMESTAMP(6)`에 저장된 한국 시각을 그대로 읽는다. 문자�
 
 `POST /api/v1/posts`는 기존 `title`, `content`, `boardType`, 선택 `files` multipart 계약과 HTTP 200 envelope·응답 9필드를 유지한다. 검증된 Bearer JWT의 양수 `userId`만 사용하며 클라이언트의 작성자 헤더·파라미터를 신뢰하지 않는다. 기존 발급기의 access token·역할을 수용하고 refresh·위조·만료·잘못된 identity는 업로드·DB 작업 전에 401로 거부한다. 신규 로그인·토큰 발급·갱신은 구현하지 않는다.
 
-일반 게시판 3종만 작성하고 MISSING/REPORT는 업로드 전에 전용 등록 안내로 거부한다. 기존에 적용되지 않던 NotBlank 등 새 입력 규칙은 추가하지 않는다. 작성 순서는 게시판 검증 → S3 업로드 → 독립된 짧은 User 닉네임 조회 → writer 트랜잭션 → 응답이다. 예상 밖 닉네임 오류가 DB commit 뒤에 발생하지 않도록 기존 HTTP 호출 순서를 조정했다. User 부재·명시적 unavailable fallback은 F2와 같으며, 닉네임과 게시글의 동일 시점 snapshot을 보장하지 않는다.
+일반 게시판 3종만 작성하고 MISSING/REPORT는 업로드 전에 전용 등록 안내로 거부한다. 기존에 적용되지 않던 NotBlank 등 새 입력 규칙은 추가하지 않는다. 작성 순서는 게시판 검증 → 파일 형식 확인(지원하지 않으면400) → S3 업로드 → 독립된 짧은 User 닉네임 조회 → writer 트랜잭션 → 응답이다. 예상 밖 닉네임 오류가 DB commit 뒤에 발생하지 않도록 기존 HTTP 호출 순서를 조정했다. User 부재·명시적 unavailable fallback은 F2와 같으며, 닉네임과 게시글의 동일 시점 snapshot을 보장하지 않는다.
 
 쓰기 JDBC·TM은 위 단일 풀(`writeDataSource` 별칭)을 쓰며 qualifier로 조립한다. F3 게시글 작성 조합에는 application 외곽 트랜잭션·REQUIRES_NEW·XA를 추가하지 않는다. `posts`, `post_search_documents`의 2개 쓰기는 writer의 단일 트랜잭션에 참여한다. 구 시스템의 POST_CREATED `outbox_events` 쓰기는 의도적으로 제거했다(Debezium·Kafka·outbox를 모놀리스에서 제거하기로 결정했고 유일한 소비자였던 community-service ES 색인은 운영에서 쓰지 않았다. 이벤트 큐는 필요할 때 다시 도입한다). 후보 writer 역할에는 `outbox_events` 권한이 필요 없다. Nori 9.12.3·검색 가중치·UTC JDBC 바인딩 의미는 보존한다. F3 범위에는 검색 조회나 이벤트 소비자를 추가하지 않으며 검색 조회는 아래 F7 계약으로 구분한다.
 
@@ -180,13 +180,13 @@ DB의 `TIMESTAMP(6)`에 저장된 한국 시각을 그대로 읽는다. 문자�
 
 `PUT /api/v1/posts/{postId}`는 선택 `title`, `content`, `files` multipart와 기존200 envelope·응답9필드를 유지한다. 검증된 작성자 본인만 허용하고 ADMIN도 타인의 글을 수정할 수 없다. F3 작성 제한을 가져오지 않으므로 기존5개 게시판 모두 수정 대상이다. title/content 생략은 현재 값을 유지하고 명시 빈 문자열은 그대로 전달한다. files 미전달은 유지, 빈 파일 한 개는 기존 첨부를 삭제하고 빈 목록으로 교체하는 요청이다. 새 웹 입력 제약을 추가하지 않으며 DB 길이 위반은 기존500, 명시된 문자 rollback 제약만400으로 매핑한다.
 
-reader 조회·소유권 확인 → 필요할 때 기존 파일 삭제 시도 → 새 업로드 → 닉네임 조회 → 짧은 writer tx 순서다. 외부 미디어·닉네임 I/O 중 두 DB 연결을 점유하지 않는다. writer는 `FOR UPDATE`로 미삭제 상태·소유자를 다시 확인하고 누락 필드는 잠근 현재 행에서 가져온다. 이로써 경쟁 수정의 다른 필드가 사라지거나 삭제된 글이 되살아나지 않는다. 외부 업로드 뒤의 재확인에서404/403이 발생할 수 있으며 이미 삭제한 파일 소실·새 객체 잔류는 기존 한계다. 새 자동 보상·애플리케이션 재시도는 넣지 않는다.
+reader 조회·소유권 확인 → 새 파일의 형식 확인(지원하지 않으면400) → 필요할 때 기존 파일 삭제 시도 → 새 업로드 → 닉네임 조회 → 짧은 writer tx 순서다. 외부 미디어·닉네임 I/O 중 두 DB 연결을 점유하지 않는다. writer는 `FOR UPDATE`로 미삭제 상태·소유자를 다시 확인하고 누락 필드는 잠근 현재 행에서 가져온다. 이로써 경쟁 수정의 다른 필드가 사라지거나 삭제된 글이 되살아나지 않는다. 외부 업로드 뒤의 재확인에서404/403이 발생할 수 있으며 이미 삭제한 파일 소실·새 객체 잔류는 기존 한계다. 새 자동 보상·애플리케이션 재시도는 넣지 않는다.
 
 실제 legacy JPA dirty checking·auditing·응답 생성 순서를 PostgreSQL에서 비교한다. 무변경/동일값 PUT은 행과 updatedAt을 바꾸지 않아도 검색 투영을 갱신한다(구 시스템의 `POST_UPDATED` outbox 행은 쓰지 않는다). 값이 바뀐 PUT의 응답 updatedAt은 commit 전의 이전 값이며, 후속 GET은 감사 처리한 새 시각을 반환하는 기존 차이를 보존한다. SQL NULL 이미지는 빈 목록으로 읽는다. 구 시스템에서 JSON literal null 이미지의 text-only 수정이 500으로 rollback한 것은 POST_UPDATED outbox payload 생성(`Map.of`) 때문이었으므로, outbox를 쓰지 않는 후보는 이 경우를 오류 없이 처리하는 의도적 차이가 있다(후보는 outbox를 쓰지 않으므로 이 저장 형태를 만들지 않는다). 첨부 교체가 성공하면 빈 목록 또는 새 URL 목록으로 바꿀 수 있다.
 
 게시글 변경·Nori 검색 투영은 기존 writer 한 트랜잭션이다. reader max2/writer max1·설정·S3 client를 재사용하며 운영 schema/역할/ACL을 변경하지 않는다. 동일 필드/다른 필드 PUT 경합과 PUT/DELETE 양 순서는 독립 PG 연결·실제 blocking PID로 검증한다. 실패 응답과 로그의 인증값·예외 메시지 제외 정책은 F3/F4와 같다.
 
-첨부 파싱은 컨트롤러 선택 전에 실패할 수 있으므로, `MultipartException`만 받는 공통 advice를 boot에서 명시적으로 조립한다. POST/PUT의 잘못된 multipart·용량 초과는 기존500/code/message/data 응답을 유지하고 로그에는 예외 클래스만 남긴다. 일반 업무/인증 오류의 담당,100MB/200MB 한도와 기본 eager parsing은 그대로다. 실제 resolver의 `getParts()` 실패를 주입한 회귀에서 handler=null·무토큰401/파싱0회·인증 후 안전한500·DB 연결0을 확인한다. 이 시험은 실제 대용량 바이트 전송이나 운영 저장소 시험이 아니다.
+첨부 파싱은 컨트롤러 선택 전에 실패할 수 있으므로 boot의 `CommonExceptionHandler`가 받는다. 잘못된 multipart와 파일 이름의 NUL은 400, 용량 초과는 413이고 로그를 남기지 않는다. 디스크 부족 같은 서버 쪽 원인은 500이고 로그에는 예외 종류와 위치만 남긴다. 일반 업무/인증 오류의 담당,100MB/200MB 한도와 기본 eager parsing은 그대로다. 실제 resolver의 `getParts()` 실패를 주입한 회귀에서 handler=null·무토큰401/파싱0회·인증 후 안전한500·DB 연결0을 확인한다. 이 시험은 실제 대용량 바이트 전송이나 운영 저장소 시험이 아니다.
 
 ## F6 공개 목록 계약
 
@@ -226,7 +226,7 @@ exact 목록 GET만 보안 허용 목록에 추가한다. 공개 목록은 불�
 
 `POST /api/v1/comments/posts/{postId}`는 JSON `content`를 받아 검증된 기존 Bearer JWT의 양수 `userId`로 댓글 한 행을 생성한다. USER·ADMIN·SHELTER를 수용하며 위조 작성자 헤더를 신뢰하지 않는다. 성공은 HTTP/code200·`댓글이 생성되었습니다.`·F8과 같은 정확히 7필드다. identity ID를 사용하며201·연속 ID·중복 방지를 추가하지 않는다. F9 단계의 쓰기는 작성 한 계약이며 삭제는 아래 F10 계약으로 추가한다. F8에서 거부하던 이 POST의 익명 요청은 인증 필요401로 바뀌고 공개 GET은 유지한다.
 
-실제 기존 요청 DTO의 `@NotBlank`만 적용한다. 누락/null/빈 문자열/기존 ASCII blank는400·`content: 내용은 필수입니다`이며 잘못된 JSON·누락 본문은400·`요청 본문 형식이 올바르지 않습니다.`다. 검증 provider의 기존 trim 기반 의미를 유지하여 U+2003·전각 공백·앞뒤 공백·줄바꿈을 임의로 제거하거나 새 길이 제한을 두지 않는다. malformed/long 초과 경로는 기존 안전한500이며0·음수는 부모 조회 결과를 따른다. 버전 관리된 V3 `ck_rollback_charset_comments` 위반만400·`일부 이모지 등 지원하지 않는 문자를 제외해 주세요.`로 구분하고, NUL 등 다른 SQL 실패는 안전한500이다.
+실제 기존 요청 DTO의 `@NotBlank`만 적용한다. 누락/null/빈 문자열/기존 ASCII blank는400·`content: 내용은 필수입니다`이며 잘못된 JSON·누락 본문은400·`요청 본문 형식이 올바르지 않습니다.`다. 검증 provider의 기존 trim 기반 의미를 유지하여 U+2003·전각 공백·앞뒤 공백·줄바꿈을 임의로 제거하거나 새 길이 제한을 두지 않는다. malformed/long 초과 경로는 기존 안전한500이며0·음수는 부모 조회 결과를 따른다. 버전 관리된 V3 `ck_rollback_charset_comments` 위반만400·`일부 이모지 등 지원하지 않는 문자를 제외해 주세요.`로 구분하고, 다른 SQL 실패는 안전한500이다. NUL은 모든 API 공통으로 DB에 가기 전에400이다(`NulInputConfiguration`).
 
 활성 부모를 기존 `PostReader`로 확인하고 연결을 반환 → 작성자 `UserNicknameQuery` 연결을 반환 → 기존 writer의 짧은 트랜잭션으로 comments INSERT/RETURNING/commit → 응답 순서다. 부모 부재·삭제는 User 조회보다 먼저404·`게시글을 찾을 수 없습니다.`이며 모든 게시판·타인 글에 댓글을 허용한다. 새 회원 상태·부모 소유자·게시판 정책은 없다. 단일 부모 확인 뒤 삭제가 경쟁하면 작성될 수 있는 기존 경계를 유지하며 새 FK·잠금·재조회는 넣지 않는다.
 
@@ -254,7 +254,7 @@ Outbox·검색 projection·S3는 호출하지 않는다. 기존 단일 pool·JDB
 
 성공은 HTTP/code200·`댓글이 수정되었습니다.`·기존7필드다. content는 요청 원문이며 createdAt·updatedAt은 최초 저장 snapshot 값이다. 변경 시 DB updated_at은 commit auditing 시각으로 바뀌므로 이후 F8 GET은 새 시각을 보여준다. HTTP 성공 전 commit을 완료한다. 후보 SQL은 `content`, `updated_at` 두 열만 ID 조건으로 갱신해 deleted_at과 다른 저장값을 보존한다. UPDATE0은 안전한500이다. `FOR UPDATE`·active/author/content UPDATE 조건·재조회·version·retry는 없다. 최초 snapshot과 같은 요청은 그 뒤 다른 요청이 바꾼 DB content를 덮지 않고 이전 snapshot을 응답할 수 있다. 변경으로 판단했다면 현재 DB가 이미 요청 content여도 auditing을 수행한다. 먼저 commit된 삭제 상태를 보존하는 두 열 갱신은 legacy 전체열 flush의 재활성화를 피하는 명시된 차이이며 모든 경합이 동등하다고 주장하지 않는다.
 
-구조화된 community rollback charset23514만 기존 고정400이며 NUL·다른 SQL/CHECK/commit은 안전한500이다. 자동 재시도·Outbox·검색·S3 호출은 추가하지 않는다. 기존 단일 pool과 JDBC/TM·writer·필수 운영 설정을 재사용하며 새 runtime 환경 변수는 없다.
+구조화된 community rollback charset23514만 기존 고정400이며 다른 SQL/CHECK/commit은 안전한500이다. 자동 재시도·Outbox·검색·S3 호출은 추가하지 않는다. 기존 단일 pool과 JDBC/TM·writer·필수 운영 설정을 재사용하며 새 runtime 환경 변수는 없다.
 
 이 기능의 writer 권한은 기존 INSERT5·SELECT(id,author,deleted_at)에 `UPDATE(content)` 한 열만 추가한다. UPDATE는 content/deleted_at/updated_at만 허용하며 sequence·물리 DELETE·User 쓰기·schema CREATE는 필요하지 않다.
 
@@ -736,7 +736,7 @@ READ_COMMITTED 명시 변경 뒤 기존 Boot 구성 검증의 기본 격리 수�
 
 `pawbridge.store-direct-orders.enabled=true`에서만 `POST /api/v1/orders/direct`를 조립한다. `GET /api/v1/orders/{orderId}`는 Direct 또는 Cart flag가 명시적으로 true일 때 공유 컨트롤러 한 개로 조립한다. 기본값과 `on` 별칭은 비활성이다. 검증된 JWT 회원 ID를 사용하고 현재 회원·삭제 대기를 확인한다. 주문·상품/SKU 잠금·전체 SKU Outbox·PostgreSQL 검색 반영은 같은 writer JPA 트랜잭션에 참여한다. 주문 상세는 같은 한정 persistence unit의 별도 읽기 전용 트랜잭션에서 조회한다. 기존 MyPage reader는 그대로 유지한다.
 
-기존 주문 응답과 구매 당시 상품명·가격·수량 스냅샷을 보존한다. 수량/금액 overflow는400, 기존 재고/상품 상태 오류는500이며 rollback charset CHECK 위반은 400 `UNSUPPORTED_CHARACTERS`로 준다. overflow·검색·주문 저장 실패 시 재고까지 함께 롤백한다(SKU_UPDATED outbox는 쓰지 않는다). 재요청은 새 주문이며 멱등키나 PENDING 자동 만료를 추가하지 않았다. 장바구니·Payment 및 외부 결제는 이 편입에 포함하지 않는다.
+기존 주문 응답과 구매 당시 상품명·가격·수량 스냅샷을 보존한다. 수량/금액 overflow는400, 재고 부족은 409 `OUT_OF_STOCK`, 판매 중이 아닌 상품은 409 `PRODUCT_NOT_ORDERABLE`이며 rollback charset CHECK 위반은 400 `UNSUPPORTED_CHARACTERS`로 준다. overflow·검색·주문 저장 실패 시 재고까지 함께 롤백한다(SKU_UPDATED outbox는 쓰지 않는다). 재요청은 새 주문이며 멱등키나 PENDING 자동 만료를 추가하지 않았다. 장바구니·Payment 및 외부 결제는 이 편입에 포함하지 않는다.
 
 실제 PostgreSQL 검증(동일 상품 동시 구매·실제 행 잠금·전체 롤백·구매 스냅샷)은 `StoreOrderJpaContractTest`와 `StoreJpaConcurrencyContractTest`가 한다. 이전의 합성 PG 시험(`OwnedPostgresqlDirectOrderTest`)과 `:boot:ownedPostgresqlTest`는 제거했다. 이 근거는 합성 환경의 것이며 운영 검증이 아니다.
 
@@ -780,13 +780,13 @@ Python 응답을 기다리는 동안 DB 트랜잭션과 연결을 열지 않는�
 
 `pawbridge.store-order-administration.enabled=true`일 때 관리자 주문 목록·필터/상세 조회와 배송 상태 변경의 세 API, 그리고 아래 주문 상태 변경 API를 등록합니다. 기본값은 비활성이며 `on` 등 별칭은 허용하지 않습니다. 기존 Store writer EMF·DataSource·트랜잭션과 auditing을 공유합니다. 관리자 구성만으로 개인 주문 조회, 장바구니 또는 결제 API를 활성화하지 않습니다.
 
-서명 검증된 관리자 JWT와 현재 DB의 정확한 `ROLE_ADMIN`을 모두 요구하며 삭제 대기·누락 계정은 거부합니다. 조회는 짧은 읽기 전용 트랜잭션, 변경은 같은 writer의 User 행 잠금 뒤 Order 행 잠금으로 실행합니다. 목록 크기는 1~100, 정렬은 명시된 Order의 scalar 필드로 제한합니다. 배송 변경은 주문의 결제 상태·금액·품목·재고·Outbox를 바꾸지 않습니다. 원문 계약인 단건 없음 404, 배송 변경 대상 없음 400, null 배송 상태의 500과 rollback을 유지합니다. null은 같은 쓰기 트랜잭션에서 현재 관리자와 주문을 확인한 뒤 DB 변경 전에 고정 오류로 거부해, DB 제약 오류에 수취 정보가 기록되는 경로를 막습니다.
+서명 검증된 관리자 JWT와 현재 DB의 정확한 `ROLE_ADMIN`을 모두 요구하며 삭제 대기·누락 계정은 거부합니다. 조회는 짧은 읽기 전용 트랜잭션, 변경은 같은 writer의 User 행 잠금 뒤 Order 행 잠금으로 실행합니다. 목록 크기는 1~100, 정렬은 명시된 Order의 scalar 필드로 제한합니다. 배송 변경은 주문의 결제 상태·금액·품목·재고·Outbox를 바꾸지 않습니다. 원문 계약인 단건 없음 404, 배송 변경 대상 없음 400을 유지하고, null 배송 상태는 400 `INVALID_REQUEST`와 rollback으로 거부합니다. null은 같은 쓰기 트랜잭션에서 현재 관리자와 주문을 확인한 뒤 DB 변경 전에 고정 오류로 거부해, DB 제약 오류에 수취 정보가 기록되는 경로를 막습니다.
 
 새 합성 DB 검증은 `P13_PG_SETTINGS`의 비공개 설정을 사용하는 `OwnedPostgresqlStoreOrderAdministrationTest`로 분리합니다. 이 소스 편입은 운영 활성화나 Payment·취소·환불·재입고 계약 완료가 아닙니다.
 
 ### 관리자 주문 상태 변경
 
-같은 `pawbridge.store-order-administration.enabled=true`에서 원문 `AdminOrderController`의 PATCH `/api/v1/admin/orders/{orderId}/status`(`{"status"}`)를 추가합니다. 원문은 목록·상세·주문 상태·배송 상태를 한 컨트롤러로 묶었으므로 별도 flag를 두지 않습니다. Gateway의 `PATCH:/api/admin/orders/*/status` ADMIN 전용 규칙과 같이 서명 관리자 JWT를 요구하고, 배송 변경과 같은 현재 DB `ROLE_ADMIN` 확인→User 행 잠금→Order 행 잠금 순서로 실행합니다. 응답은 원문 `OrderResponse` 형태와 200이며 대상 없음 400, null 상태 500과 rollback, 알 수 없는 enum·깨진 JSON의 500 family는 배송 변경과 같은 원문 계약입니다.
+같은 `pawbridge.store-order-administration.enabled=true`에서 원문 `AdminOrderController`의 PATCH `/api/v1/admin/orders/{orderId}/status`(`{"status"}`)를 추가합니다. 원문은 목록·상세·주문 상태·배송 상태를 한 컨트롤러로 묶었으므로 별도 flag를 두지 않습니다. Gateway의 `PATCH:/api/admin/orders/*/status` ADMIN 전용 규칙과 같이 서명 관리자 JWT를 요구하고, 배송 변경과 같은 현재 DB `ROLE_ADMIN` 확인→User 행 잠금→Order 행 잠금 순서로 실행합니다. 응답은 원문 `OrderResponse` 형태와 200이며 대상 없음 400, null 상태 400과 rollback, 알 수 없는 enum·깨진 JSON의 400은 배송 변경과 같습니다.
 
 원문 그대로 `status` 열 하나만 바꿉니다. 허용 전이 검사, 결제·환불·재고·검색·Outbox·이벤트 연동이 없어 PAID→PENDING, 결제 없이 PAID, CANCELLED 전환 시 재고·결제 미복구 같은 임의 전이가 가능합니다. 이 원문 결함은 고치지 않고 활성화 전 확인 항목으로 둡니다. 변경 로그(원문 info)는 남기지 않습니다. Jackson 기본 설정이라 `{"status":1}`처럼 숫자 enum도 받아들입니다(원문과 같음). 주문을 잠그지 않는 결제 결과 처리(`JpaStorePaymentEvents`)와 동시에 실행되면 오래된 스냅샷이 관리자 변경을 덮거나 그 반대가 될 수 있으며 원문에도 잠금·`@Version`이 없습니다.
 
@@ -796,7 +796,7 @@ Python 응답을 기다리는 동안 DB 트랜잭션과 연결을 열지 않는�
 
 주문 페이지를 먼저 조회하고 해당 페이지의 ID에만 품목을 한 번에 연결한다. 컬렉션 fetch에 페이지 제한을 적용하지 않으며, 응답 순서와 전체 건수는 원래 Page를 유지한다. 비어 있는 페이지는 품목 조회를 생략한다. User 권한 조회는 별도 JDBC이며, 주문 조회는 페이지 SQL·필요한 count SQL·품목 SQL로 제한한다.
 
-소유 P13의 새 회귀 1건은 수정 전 쿼리 상한 실패와 수정 후 성공으로 확인했다. 두 주문을 size100으로 조회할 때 Hibernate SQL2, 빈 첫 페이지 SQL1을 관측하고 품목·역순·total·15표 불변을 확인했다. 이 데이터의 count는 추론되므로 count SQL을 실제 실행했다는 근거로 확대하지 않는다. 기존 null 배송의 안전한500과 로그 차단은 유지한다.
+소유 P13의 새 회귀 1건은 수정 전 쿼리 상한 실패와 수정 후 성공으로 확인했다. 두 주문을 size100으로 조회할 때 Hibernate SQL2, 빈 첫 페이지 SQL1을 관측하고 품목·역순·total·15표 불변을 확인했다. 이 데이터의 count는 추론되므로 count SQL을 실제 실행했다는 근거로 확대하지 않는다. null 배송은 로그 없는 400으로 거부한다.
 
 ## 공개 여행 장소 조회
 
@@ -813,9 +813,9 @@ Python 응답을 기다리는 동안 DB 트랜잭션과 연결을 열지 않는�
 | POST | `/api/v1/animals/images` (`file`) | `{"imageUrl"}`, 200 |
 | POST | `/api/v1/animals/images/multiple` (`files`, 최대5) | `{"imageUrls","count"}`, 200 |
 
-허용 대상은 이전 Gateway 규칙을 따르되 판정 근거는 기존 Animal 쓰기와 같은 현재 DB 역할이다. 단건·다중 업로드 모두 서명 검증한 회원 ID로 기존 writer 트랜잭션에서 현재 회원을 조회해 ADMIN·SHELTER만 허용하고(403 `권한이 부족합니다.`), 조회를 커밋한 뒤 저장소를 호출한다. 원문 Gateway는 JWT 역할 claim으로 판정했으므로 토큰 발급 뒤 역할이 바뀐 회원, 회원 행이 없거나 삭제 대기인 회원(403), writer DB 장애(500)에서 결과가 다르다. 역할 검사는 인자 바인딩 뒤에 실행되므로 USER의 형식 오류 요청은 원문 403 대신 400/500을 받을 수 있고, 비-multipart 요청은 공통 Post multipart advice의 500 `서버 에러!`를 받는다(원문 500 `서버 내부 오류가 발생했습니다.`). 원문 Gateway에서 다중 업로드는 역할 규칙에 걸리지 않던 2단 경로라 인증만 요구했지만, 지금은 단건과 같은 역할 검사를 거친다. `/api/animals/...` alias는 Gateway 책임으로 남긴다.
+허용 대상은 이전 Gateway 규칙을 따르되 판정 근거는 기존 Animal 쓰기와 같은 현재 DB 역할이다. 단건·다중 업로드 모두 서명 검증한 회원 ID로 기존 writer 트랜잭션에서 현재 회원을 조회해 ADMIN·SHELTER만 허용하고(403 `권한이 부족합니다.`), 조회를 커밋한 뒤 저장소를 호출한다. 원문 Gateway는 JWT 역할 claim으로 판정했으므로 토큰 발급 뒤 역할이 바뀐 회원, 회원 행이 없거나 삭제 대기인 회원(403), writer DB 장애(500)에서 결과가 다르다. 역할 검사는 인자 바인딩 뒤에 실행되므로 USER의 형식 오류 요청은 원문 403 대신 400/500을 받을 수 있고, 비-multipart 요청은 `CommonExceptionHandler`의 400 `업로드 요청 형식이 올바르지 않습니다.`를 받는다. 원문 Gateway에서 다중 업로드는 역할 규칙에 걸리지 않던 2단 경로라 인증만 요구했지만, 지금은 단건과 같은 역할 검사를 거친다. `/api/animals/...` alias는 Gateway 책임으로 남긴다.
 
-원문 검증·메시지(빈 파일, 5종 MIME, 파일10MB, 0개·6개 이상)와 부분 업로드 실패 시 앞 객체 유지를 유지한다. 원문의 요청10MB 한도는 파일 합계10MB 초과를 413 `사진 크기 제한을 초과했습니다`로 재현한다. 단건은 역할 검사 뒤에 적용한다. 앱 전체 multipart 한도(100MB/200MB)를 넘는 파싱 실패는 기존 공통 advice의 500이며, 실제 전송·메모리 제한의 대체물이 아니다. 키는 `animals/{uuid v4}.{jpg|png|gif|webp}`이고 확장자는 원본 파일명이 아니라 검사한 MIME에서 정한다.
+원문 검증·메시지(빈 파일, 5종 MIME, 파일10MB, 0개·6개 이상)와 부분 업로드 실패 시 앞 객체 유지를 유지한다. 원문의 요청10MB 한도는 파일 합계10MB 초과를 413 `사진 크기 제한을 초과했습니다`로 재현한다. 단건은 역할 검사 뒤에 적용한다. 앱 전체 multipart 한도(100MB/200MB)를 넘는 파싱 실패는 `CommonExceptionHandler`의 413이며, 실제 전송·메모리 제한의 대체물이 아니다. 키는 `animals/{uuid v4}.{jpg|png|gif|webp}`이고 확장자는 원본 파일명이 아니라 검사한 MIME에서 정한다.
 
 원문의 공개 삭제 `DELETE /api/v1/animals/images?imageUrl=`는 없앴다. 버킷을 게시글·제보·상품 미디어와 함께 쓰는데 이 경로는 역할만 보고 키 모양이나 소유를 확인하지 않아, 보호소·관리자 계정이 버킷의 아무 객체나 지울 수 있었다. 프론트는 이 경로를 쓰지 않았다. 대신 동물 명령이 사진을 정리한다(위 "Animal JSON 명령과 현재 회원 권한" 절의 사진 칸 규칙).
 
@@ -964,13 +964,13 @@ Unit, configuration, actual Security/JWT and architecture checks cover developme
 
 ## Store catalog management
 
-`pawbridge.store-catalog-management.enabled=true` explicitly assembles the original product create/update/delete, option group/value writes and image upload. The canonical write handlers require an ADMIN JWT. Product, SKU, option and search writes share the existing Store writer transaction (the SKU_UPDATED outbox is no longer written) and entity manager; the existing catalog read flag remains separate. Image uploads borrow the explicitly configured Post-owned S3 client and storage settings. This feature defaults off.
+`pawbridge.store-catalog-management.enabled=true` explicitly assembles the original product create/update/delete, option group/value writes and image upload. The canonical write handlers require an ADMIN JWT. Product, SKU, option and search writes share the existing Store writer transaction (the SKU_UPDATED outbox is no longer written) and entity manager; the existing catalog read flag remains separate. Image uploads borrow the explicitly configured Post-owned S3 client and storage settings. A SKU code that already exists and an option group name that another group already uses answer 409 `SKU_CODE_ALREADY_EXISTS` and `OPTION_GROUP_ALREADY_EXISTS`; the same SKU code twice in one request answers 400. These are checked before saving, because a database constraint violation makes Hibernate log the SQL error at ERROR and fires the error-log alert; a concurrent request that saves the same value between the check and the save still gets the same 409 from the constraint. This feature defaults off.
 
 The selected 30 unit cases, 12 configuration cases and 101 Security/JWT MVC cases verify local business, shared-resource and request-boundary contracts. Mocked service/repository/storage results do not validate real PostgreSQL or R2 success. The Animal-parent Main/Security merge preserves the chatbot and observation configuration; a combined actual-Main runtime check is a separate final integration gate.
 
 Original DELETED patch/cart bypass, ignored SKU update fields, option mutation races and legacy cache coordination remain deferred activation gates. No payment functionality, live storage operation or production activation is introduced by this change.
 
-The same flag also assembles the original category POST `/api/v1/categories`, PUT `/api/v1/categories/{categoryId}` and DELETE `/api/v1/categories/{categoryId}` behind the same ADMIN JWT boundary. They use the existing Store writer transaction and entity manager, build the original recursive response inside that transaction and keep the original 400 input/500 state error mapping. Public category GET stays under the separate catalog read flag. Unit, configuration and Security/JWT MVC cases use mocked repositories and do not validate real PostgreSQL. Original unvalidated null names, duplicate names, deletes of categories still referenced by products and unlocked concurrent re-parenting or child insertion surface as server errors or races; they remain deferred activation gates. Original create also stores blank names, and PUT clears an omitted `description` and moves the category to the root when `parentId` is omitted while ignoring a null or blank `name`. Concurrent opposite re-parenting can persist a cycle, after which the descendant check and recursive responses, including the public category tree GET, can fail with stack overflow. Non-admin denials return the generic monolith 403 message instead of the Gateway's admin message, unsupported methods such as PATCH return 403 instead of the original 405, and the writer transaction inherits the Store writer default timeout.
+The same flag also assembles the original category POST `/api/v1/categories`, PUT `/api/v1/categories/{categoryId}` and DELETE `/api/v1/categories/{categoryId}` behind the same ADMIN JWT boundary. They use the existing Store writer transaction and entity manager, build the original recursive response inside that transaction and answer input errors with 400 and state conflicts such as deleting a category with children with 409. Public category GET stays under the separate catalog read flag. Unit, configuration and Security/JWT MVC cases use mocked repositories and do not validate real PostgreSQL. Duplicate names answer 409 `CATEGORY_NAME_ALREADY_EXISTS`. Deleting a category that a product not in DELETED status still uses answers 409 `CATEGORY_IN_USE`, and a category used only by deleted products is deleted after their category link is cleared; that link cannot be restored, so a deleted product brought back through the status update comes back without a category. A product write that attaches a category being deleted at the same moment still surfaces as a server error. Original unvalidated null names and unlocked concurrent re-parenting or child insertion surface as server errors or races; they remain deferred activation gates. Original create also stores blank names, and PUT clears an omitted `description` and moves the category to the root when `parentId` is omitted while ignoring a null or blank `name`. Concurrent opposite re-parenting can persist a cycle, after which the descendant check and recursive responses, including the public category tree GET, can fail with stack overflow. Non-admin denials return the generic monolith 403 message instead of the Gateway's admin message, unsupported methods such as PATCH return 403 instead of the original 405, and the writer transaction inherits the Store writer default timeout.
 
 ### Store 검색 재구축 예약
 
@@ -985,7 +985,7 @@ The same flag also assembles the original category POST `/api/v1/categories`, PU
 `pawbridge.payments.enabled=true`는 POST `/api/v1/payments/confirm`을 조립하고, 결제 결과를 Store 주문에 **직접 호출로** 반영한다(Kafka·outbox 없음). 요청·응답 형태는 원래와 같다. 이 기능은 기본 비활성이다.
 
 흐름:
-1. 트랜잭션 밖: reader로 주문을 조회해 **로그인 회원이 주문자인지(아니면 403)** 먼저 확인한다. 그다음 짧은 읽기 TX로 이 주문의 DONE 결제를 찾아 있으면 DONE으로 다시 응답하고(금액이 다르면 기존 오류), 없으면 금액이 같은지, **주문이 PENDING인지(아니면 409)** 확인한다. 다른 회원은 기존 결제의 paymentKey를 받을 수 없다. 이 검사는 모두 Toss 호출 전이다.
+1. 트랜잭션 밖: reader로 주문을 조회해 **로그인 회원이 주문자인지(아니면 403)** 먼저 확인한다. 없는 주문도 같은 403이다(응답 차이로 있는 주문 번호를 알아낼 수 없게). 그다음 짧은 읽기 TX로 이 주문의 DONE 결제를 찾아 있으면 DONE으로 다시 응답하고, 없으면 **주문이 PENDING인지(아니면 409)** 확인한다. 두 경우 모두 그 전에 금액을 비교해, 맞지 않으면 400 `PAYMENT_AMOUNT_MISMATCH`와 WARN 로그로 거부한다. 단 요청이 주문 금액과 같은데 저장된 결제 금액만 다르면 데이터 결함이라 500이다. 다른 회원은 기존 결제의 paymentKey를 받을 수 없다. 이 검사는 모두 Toss 호출 전이다.
 2. Toss 승인 호출은 트랜잭션·쓰기 연결을 잡지 않은 상태에서 한다.
 3. 결과 반영은 Store writer 트랜잭션 하나다. 주문 행을 `SELECT ... FOR UPDATE`로 잠그고 PENDING·금액·이 주문의 기존 DONE 결제 여부를 다시 확인한 뒤 Payment INSERT와 주문 PAID를 함께 커밋한다. 일간 랭킹(Redis ZINCRBY)은 커밋과 writer 연결 반환이 끝난 뒤 트랜잭션 밖에서 실행하며, 실패해도 로그만 남기고 결제 응답·환불에 영향을 주지 않는다(느린 Redis가 writer 연결을 잡지 않는다).
 
@@ -1024,7 +1024,7 @@ The same flag also assembles the original category POST `/api/v1/categories`, PU
 
 `pawbridge.store-mock-payment.enabled=true`(대소문자 무시, `on` 등 다른 값은 비활성)에서만 원문 store-service `OrderController`의 POST `/api/v1/orders/{orderId}/payment`를 조립한다. 기본 off다. 업무는 이미 편입된 `StorePaymentEvents.processPayment`를 그대로 호출하므로 `pawbridge.store-payment-events.enabled=true`도 함께 켜야 하며, 그 업무 빈이 없으면 앱이 시작 시 실패한다(조용한 403으로 대체하지 않는다). 원문 `payments.enabled`(Toss 결제 확인)와는 별개 경로라 그 플래그에 묶지 않았다.
 
-원문 Gateway는 `/api/orders/**`에 유효한 토큰만 요구했으므로 서명 검증한 회원이면 USER·ADMIN·SHELTER 모두 호출할 수 있다. 원문 그대로 주문 ID로 주문을 찾아 PENDING이 아니면 거부하고 Store writer 트랜잭션에서 PAID로 바꾼다. 원문의 `ORDER_PAID` outbox INSERT는 outbox 제거로 하지 않는다. 응답은 본문 없는 200, 없는 주문은 400 `INVALID_REQUEST`, PENDING이 아닌 주문은 500 `INTERNAL_SERVER_ERROR`, 숫자가 아닌 주문 ID는 400 `BAD_REQUEST`다(오류 본문은 공통 모양).
+원문 Gateway는 `/api/orders/**`에 유효한 토큰만 요구했으므로 서명 검증한 회원이면 USER·ADMIN·SHELTER 모두 호출할 수 있다. 원문 그대로 주문 ID로 주문을 찾아 PENDING이 아니면 거부하고 Store writer 트랜잭션에서 PAID로 바꾼다. 원문의 `ORDER_PAID` outbox INSERT는 outbox 제거로 하지 않는다. 응답은 본문 없는 200, 없는 주문은 400 `INVALID_REQUEST`, PENDING이 아닌 주문은 409 `PAYMENT_ORDER_NOT_PAYABLE`, 숫자가 아닌 주문 ID는 400 `BAD_REQUEST`다(오류 본문은 공통 모양).
 
 원문 결함은 고치지 않고 활성화 전 확인 항목으로 남긴다. **소유자·금액·실제 결제 확인 없이 아무 회원이나 다른 회원의 주문을 PAID로 바꿀 수 있다.** 프런트는 이 경로를 쓰지 않으며 운영에서 켜지 않는 것을 전제로 한다. 주문 행 잠금이 없고 UPDATE가 모든 열을 다시 쓰므로 Toss 결제 결과 처리와 경합할 수 있다(Toss ABORTED가 CANCELLED로 바꾸고 재고를 복구한 뒤 모의 결제가 PAID로 덮어쓰면 재고가 복구된 PAID 주문이 남고, 관리자 배송·상태 PATCH와 동시에 실행되면 바뀐 `delivery_status`를 이전 값으로 되돌릴 수 있다). 재고·랭킹은 바꾸지 않는다. 운영에서 켜면 주문 위조가 노출된다. 원문과 다른 점으로, 등록되지 않은 메서드·alias(`/api/orders/...`)·하위 경로는 원문 405/라우팅 대신 공통 보안 기본 거부 403이며, 원문 전역 advice의 문자셋 위반 400 분기는 이 경로에 입력 문자열이 없어 해당하지 않는다. 트랜잭션은 Store writer 기본 timeout 15초를 상속한다(원문은 timeout 없음).
 

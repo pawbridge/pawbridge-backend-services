@@ -124,7 +124,7 @@ class JpaAdminOrders internal constructor(
                 throw StoreInvalidRequestException("Order not found")
             }
             if (delivery == null) {
-                throw IllegalStateException("Delivery status cannot be stored")
+                throw StoreInvalidRequestException("Delivery status cannot be stored")
             }
             order.updateDeliveryStatus(delivery)
             em.flush()
@@ -146,7 +146,7 @@ class JpaAdminOrders internal constructor(
                 throw StoreInvalidRequestException("Order not found")
             }
             if (value == null) {
-                throw IllegalStateException("Order status cannot be stored")
+                throw StoreInvalidRequestException("Order status cannot be stored")
             }
             order.updateStatus(value)
             em.flush()

@@ -58,15 +58,6 @@
   },
   "summary": [
     {
-      "text": "국내 농촌진흥청 자료는 소화기관이 덜 발달한 어린 강아지에게 한 번에 많은 양을 주기보다 하루 먹이를 여러 번으로 나누어 주는 것이 좋다고 설명합니다.",
-      "sources": [
-        "rda-nutrition"
-      ],
-      "species": [
-        "dog"
-      ]
-    },
-    {
       "text": "식욕 부진이 24시간만 이어져도 성묘의 건강에 큰 영향을 줄 수 있다고 합니다.",
       "sources": [
         "cornell-anorexia"
@@ -111,12 +102,10 @@
   ],
   "cautions": [
     {
-      "text": "오래 굶은 동물에게 갑자기 많은 양을 주면 위험할 수 있어, 서서히 다시 시작하는 편이 안전하다고 보호소 의학 자료는 설명합니다. 급여 방법은 수의사의 계획에 따라야 합니다.",
+      "text": "입양한다면 동물병원 진료부터 받아 마른 원인과 지금 영양 상태를 확인하세요. 오래 굶은 동물에게 갑자기 많이 먹이면 위험할 수 있어, 먹이는 양과 방법은 수의사의 계획에 따라야 합니다.",
       "sources": [
+        "merck-rule20",
         "aspca-starvation"
-      ],
-      "species": [
-        "dog"
       ]
     },
     {
@@ -127,21 +116,6 @@
       "species": [
         "dog"
       ]
-    },
-    {
-      "text": "전해질 이상은 재급식 증후군의 징후로 알려져 있습니다. 이 동물의 실제 영양 상태는 수의사 진료로 확인해야 합니다.",
-      "sources": [
-        "aspca-emaciated"
-      ],
-      "species": [
-        "dog"
-      ]
-    },
-    {
-      "text": "오래 굶은 동물은 급식을 소량에서 시작해 단계적으로 늘려야 재급식 증후군을 피할 수 있다고 합니다. 구체적인 방법은 입원 환자 기준 자료이므로, 이 동물에게는 수의사의 계획에 따라야 합니다.",
-      "sources": [
-        "merck-rule20"
-      ]
     }
   ],
   "ask_shelter": [
@@ -150,26 +124,10 @@
     "마른 원인을 확인했는지(오래 굶었는지, 기생충이나 다른 병이 있는지)"
   ],
   "sources": {
-    "rda-nutrition": {
-      "org": "농촌진흥청 국립축산과학원",
-      "title": "반려견, 생애주기별 영양관리로 더 건강하게 키워요",
-      "url": "https://www.rda.go.kr/board/board.do?mode=view&prgId=day_farmprmninfoEntry&dataNo=100000786057",
-      "tier": "A",
-      "language": "ko",
-      "checked_at": "2026-11-06"
-    },
     "aspca-starvation": {
       "org": "ASPCA Pro",
       "title": "Starvation and Re-Feeding Animals",
       "url": "https://www.aspcapro.org/sites/default/files/2024-12/starvation-and-re-feeding-animals.pdf",
-      "tier": "B",
-      "language": "en",
-      "checked_at": "2026-11-06"
-    },
-    "aspca-emaciated": {
-      "org": "ASPCA Pro",
-      "title": "Feeding Protocol & Nutrition Best Practices for Emaciated Dogs",
-      "url": "https://www.aspcapro.org/resource/feeding-protocol-nutrition-best-practices-emaciated-dogs",
       "tier": "B",
       "language": "en",
       "checked_at": "2026-11-06"

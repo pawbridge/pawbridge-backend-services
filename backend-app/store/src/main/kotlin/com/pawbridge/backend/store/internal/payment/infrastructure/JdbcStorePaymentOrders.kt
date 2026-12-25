@@ -12,7 +12,7 @@ class JdbcStorePaymentOrders(
     private val reads: TransactionTemplate,
 ) : StorePaymentOrders {
 
-    override fun getOrder(orderUuid: String?): StorePaymentOrders.Order =
+    override fun getOrder(orderUuid: String?): StorePaymentOrders.Order? =
         reads.execute {
             try {
                 jdbc.queryForObject(
@@ -29,9 +29,9 @@ class JdbcStorePaymentOrders(
                     orderUuid,
                 )
             } catch (missing: EmptyResultDataAccessException) {
-                throw IllegalArgumentException("Order not found: $orderUuid")
+                null
             }
-        }!!
+        }
 
     private companion object {
         private val SELECT_BY_UUID = """

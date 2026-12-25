@@ -26,6 +26,7 @@ dependencies {
     compileOnly 'jakarta.servlet:jakarta.servlet-api'
     testImplementation 'jakarta.servlet:jakarta.servlet-api'
     implementation 'org.springframework.security:spring-security-core'
+    implementation 'org.springframework.security:spring-security-web'
     implementation 'org.postgresql:postgresql'
     implementation 'org.apache.lucene:lucene-analysis-nori:9.12.3'
 
