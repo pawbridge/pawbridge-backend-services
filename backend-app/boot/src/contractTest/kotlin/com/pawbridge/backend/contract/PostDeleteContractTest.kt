@@ -180,13 +180,14 @@ class PostDeleteContractTest : PostContractTestBase() {
     }
 
     @Test
-    fun `검색 문서를 지울 권한이 없을 때__삭제하면__500이고 행은 롤백되며 이미 지운 객체는 되살리지 않고 복구 후 삭제된다`() {
+    fun `검색 문서를 지울 권한이 없을 때__삭제하면__500이고 글과 사진이 그대로 남으며 복구 후 둘 다 삭제된다`() {
         // given
         val token = accessToken(OWNER)
-        val post = createPost(token, files = listOf(Upload("rollback.jpg", "image/jpeg", "irreversible-object".toByteArray())))
+        val post = createPost(token, files = listOf(Upload("rollback.jpg", "image/jpeg", "kept-object".toByteArray())))
         val postId = post.get("postId").asLong()
         val original = postRow(postId)
         val stable = postBusinessState(postId)
+        val objects = ContractFakeS3.objects().keys
 
         // when
         val failed = ContractPostgres.withRevoked("DELETE", "pawbridge_community.post_search_documents") { deletePost(postId, token) }
@@ -194,10 +195,11 @@ class PostDeleteContractTest : PostContractTestBase() {
         // then
         assertThat(failed.status).isEqualTo(500)
         assertThat(postBusinessState(postId)).`as`("The post row rolled back").isEqualTo(stable)
-        assertThat(ContractFakeS3.requestCount("DELETE")).`as`("One external deletion, never retried").isOne()
-        assertThat(ContractFakeS3.objects()).`as`("The deleted object is not restored").isEmpty()
+        assertThat(ContractFakeS3.requestCount("DELETE")).`as`("A failed deletion never reaches the storage").isZero()
+        assertThat(ContractFakeS3.objects().keys).`as`("The photo stays with the post").hasSize(1).isEqualTo(objects)
         assertThat(readPost(postId).status).isEqualTo(200)
         assertThat(deletePost(postId, token).status).isEqualTo(200)
+        assertThat(ContractFakeS3.objects()).`as`("The retried deletion removes the photo").isEmpty()
         assertSoftDeleted(postId, original)
         assertThat(deletePost(postId, null).status).`as`("An earlier principal does not leak").isEqualTo(401)
     }
