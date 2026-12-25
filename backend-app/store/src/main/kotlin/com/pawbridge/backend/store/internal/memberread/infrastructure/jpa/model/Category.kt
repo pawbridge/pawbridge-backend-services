@@ -52,12 +52,18 @@ class Category(
      * @param parent 새로운 부모 카테고리 (null이면 루트 카테고리)
      */
     fun update(name: String?, description: String?, parent: Category?) {
-        // Java String.isBlank semantics (Character.isWhitespace); Kotlin's isBlank also treats NBSP as blank.
-        if (name != null && !name.all { Character.isWhitespace(it) }) {
-            this.name = name
+        val renamed = nameAfterUpdate(name)
+        if (renamed != null) {
+            this.name = renamed
         }
         this.description = description
         this.parent = parent
+    }
+
+    /** [update]에 [name]을 주면 바뀔 이름. 빈 이름은 무시하므로 null이다. */
+    fun nameAfterUpdate(name: String?): String? {
+        // Java String.isBlank semantics (Character.isWhitespace); Kotlin's isBlank also treats NBSP as blank.
+        return if (name != null && !name.all { Character.isWhitespace(it) }) name else null
     }
 
     class CategoryBuilder internal constructor() {

@@ -36,7 +36,7 @@
   ],
   "cautions": [
     {
-      "text": "신경 증상은 다른 증상과 함께, 그 뒤에, 또는 단독으로 나타날 수 있어 경과를 수의사와 계속 확인해야 합니다. 이 동물의 실제 상태는 동물병원 진료로 확인하세요.",
+      "text": "입양한다면 동물병원 진료부터 받아 지금 상태를 확인하세요. 신경 증상은 다른 증상과 함께, 그 뒤에, 또는 단독으로 나타날 수 있어 경과를 수의사와 계속 확인해야 합니다.",
       "sources": [
         "merck-distemper"
       ]
@@ -45,6 +45,12 @@
       "text": "회복한 것처럼 보여도 일부 개는 몇 달 동안 침과 대변으로 바이러스를 내보낼 수 있으므로, 이미 키우는 개가 있다면 접종 상태를 확인하고 접촉 시기를 수의사와 상의하세요.",
       "sources": [
         "merck-distemper"
+      ]
+    },
+    {
+      "text": "홍역에서 회복한 개에도 근육 떨림이나 발작이 남을 수 있다고 보고되므로, 과거 신경 증상 이력을 입양 전에 확인해 두세요.",
+      "sources": [
+        "cornell-cdv"
       ]
     }
   ],
@@ -63,12 +69,12 @@
       "language": "en",
       "checked_at": "2026-11-06"
     },
-    "qia-distemper": {
-      "org": "국립수의과학검역원",
-      "title": "개 디스템퍼병 (질병 해설 문서)",
-      "url": "https://www.gunsan.go.kr/_cms/board/eFileDownload/455/967062/d9af2cbab7fcba8e4669ffbf43b170bd",
+    "cornell-cdv": {
+      "org": "Cornell Riney Canine Health Center",
+      "title": "Canine distemper virus",
+      "url": "https://www.vet.cornell.edu/departments-centers-and-institutes/riney-canine-health-center/canine-health-topics/canine-distemper-virus",
       "tier": "A",
-      "language": "ko",
+      "language": "en",
       "checked_at": "2026-11-06"
     }
   },

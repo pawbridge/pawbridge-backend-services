@@ -1,6 +1,7 @@
 package com.pawbridge.backend.store.internal.cart.infrastructure
 
 import com.pawbridge.backend.store.api.StoreOrderActors
+import com.pawbridge.backend.store.internal.application.StoreConflictException
 import com.pawbridge.backend.store.internal.application.StoreInvalidRequestException
 import com.pawbridge.backend.store.internal.cart.application.CartActorRejectedException
 import com.pawbridge.backend.store.internal.cart.application.Carts
@@ -69,7 +70,7 @@ class JpaCarts internal constructor(
                 ?: throw StoreInvalidRequestException("SKU not found")
             // Preserve the original per-add stock check; cart quantity is not a stock reservation.
             if (sku.stockQuantity!! < quantity) {
-                throw StoreInvalidRequestException("Not enough stock")
+                throw StoreConflictException(StoreConflictException.Conflict.OUT_OF_STOCK)
             }
             amount(sku, quantity)
             val cart = carts.findByUserId(verifiedUserId).orElseGet {

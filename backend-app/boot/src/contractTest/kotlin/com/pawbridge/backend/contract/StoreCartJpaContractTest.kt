@@ -1,5 +1,6 @@
 package com.pawbridge.backend.contract
 
+import com.pawbridge.backend.store.internal.application.StoreConflictException
 import com.pawbridge.backend.store.internal.application.StoreInvalidRequestException
 import com.pawbridge.backend.store.internal.cart.application.CartActorRejectedException
 import com.pawbridge.backend.store.internal.cart.application.Carts
@@ -63,7 +64,7 @@ class StoreCartJpaContractTest : JpaContractBase() {
         // given
         // when
         // then
-        assertThatThrownBy { carts.add(ME, SKU_A, 6) }.isInstanceOf(StoreInvalidRequestException::class.java).hasFieldOrPropertyWithValue("reason", "Not enough stock")
+        assertThatThrownBy { carts.add(ME, SKU_A, 6) }.isInstanceOf(StoreConflictException::class.java).hasFieldOrPropertyWithValue("errorCode", "OUT_OF_STOCK")
         assertThatThrownBy { carts.add(ME, 99_999_999L, 1) }.isInstanceOf(StoreInvalidRequestException::class.java).hasFieldOrPropertyWithValue("reason", "SKU not found")
         assertThatThrownBy { carts.add(ME, SKU_A, 0) }.isInstanceOf(StoreInvalidRequestException::class.java)
         assertThat(cartCount(ME)).isZero()
@@ -180,7 +181,7 @@ class StoreCartJpaContractTest : JpaContractBase() {
 
         // when
         // then
-        assertThatThrownBy { checkout.create(ME, command()) }.isInstanceOf(IllegalStateException::class.java)
+        assertThatThrownBy { checkout.create(ME, command()) }.isInstanceOf(StoreConflictException::class.java).hasFieldOrPropertyWithValue("errorCode", "OUT_OF_STOCK")
         assertThat(count("SELECT count(*) FROM pawbridge_store.orders")).isZero()
         assertThat(stockOf(SKU_A)).`as`("The first SKU's decrease is rolled back too").isEqualTo(5)
         assertThat(cartItems(ME)).isEqualTo(mapOf(SKU_A to 2, SKU_B to 1))

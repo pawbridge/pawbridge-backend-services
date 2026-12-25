@@ -1,0 +1,90 @@
+{
+  "id": "cat-respiratory-signs",
+  "title": "고양이 호흡기 증상(감기, 콧물, 재채기, 기침)",
+  "species": [
+    "cat"
+  ],
+  "match": {
+    "aliases": [
+      "감기",
+      "고양이 감기",
+      "콧물",
+      "재채기",
+      "기침",
+      "호흡기",
+      "상부호흡기"
+    ],
+    "context": "any"
+  },
+  "summary": [
+    {
+      "text": "콧물, 재채기, 기침은 고양이 상부 호흡기 감염에서 보이는 증상이며, 병 이름이 아닙니다.",
+      "sources": [
+        "cornell-uri"
+      ]
+    },
+    {
+      "text": "원인은 여러 바이러스와 세균, 곰팡이 감염일 수 있고, 기침은 천식 때문일 수도 있습니다.",
+      "sources": [
+        "cornell-uri",
+        "cornell-asthma"
+      ]
+    },
+    {
+      "text": "어떤 감염인지는 PCR이나 배양 같은 검사로 확인합니다.",
+      "sources": [
+        "cornell-uri"
+      ]
+    }
+  ],
+  "cautions": [
+    {
+      "text": "입양한다면 동물병원 진료부터 받아 원인을 확인하세요. 식욕이 떨어지거나 탈수가 보이면 진료를 미루지 마세요.",
+      "sources": [
+        "merck-cat-uri"
+      ]
+    },
+    {
+      "text": "고양이끼리 옮는 원인도 있으므로, 이미 고양이를 키운다면 입양 직후 분리해서 지내게 하고 수의사 검진을 먼저 받으세요.",
+      "sources": [
+        "merck-cat-uri"
+      ]
+    }
+  ],
+  "ask_shelter": [
+    "콧물, 재채기, 기침이 언제부터이고 지금도 있는지",
+    "밥을 잘 먹는지",
+    "병원 진료나 검사를 받았는지, 결과는 무엇인지",
+    "같은 공간의 다른 고양이도 비슷한 증상이 있는지",
+    "백신 접종 날짜"
+  ],
+  "sources": {
+    "merck-cat-uri": {
+      "org": "Merck Veterinary Manual",
+      "title": "Feline Respiratory Disease Complex (보호자용)",
+      "url": "https://www.merckvetmanual.com/cat-owners/lung-and-airway-disorders-of-cats/feline-respiratory-disease-complex-feline-viral-rhinotracheitis-feline-calicivirus",
+      "tier": "A",
+      "language": "en",
+      "checked_at": "2026-11-06"
+    },
+    "cornell-uri": {
+      "org": "Cornell Feline Health Center",
+      "title": "Respiratory Infections",
+      "url": "https://www.vet.cornell.edu/departments-centers-and-institutes/cornell-feline-health-center/health-information/respiratory-infections",
+      "tier": "A",
+      "language": "en",
+      "checked_at": "2026-12-24"
+    },
+    "cornell-asthma": {
+      "org": "Cornell Feline Health Center",
+      "title": "Feline Asthma: What You Need To Know",
+      "url": "https://www.vet.cornell.edu/departments-centers-and-institutes/cornell-feline-health-center/health-information/feline-health-topics/feline-asthma-what-you-need-know",
+      "tier": "A",
+      "language": "en",
+      "checked_at": "2026-12-24"
+    }
+  },
+  "review": {
+    "status": "approved"
+  }
+}

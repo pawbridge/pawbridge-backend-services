@@ -34,6 +34,7 @@ class UpdatePost(
         var imageUrls: List<String>? = null
         // One empty multipart file still requests replacement; the uploader then returns an empty list.
         if (!files.isEmpty()) {
+            PostMediaTypes.requireSupported(files)
             remover.remove(previous.imageUrls())
             imageUrls = uploader.upload(files)
         }
