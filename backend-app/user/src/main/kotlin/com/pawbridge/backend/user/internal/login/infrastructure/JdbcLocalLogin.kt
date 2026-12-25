@@ -21,6 +21,10 @@ class JdbcLocalLogin(
 ) : LocalLogin {
 
     override fun findByEmail(email: String?): Optional<Account> {
+        // PostgreSQL에는 NUL이 든 글자가 있을 수 없다. 그대로 조회하면 DB 오류가 나므로 없는 계정으로 답한다.
+        if (email != null && '\u0000' in email) {
+            return Optional.empty()
+        }
         val found: List<Account> = jdbc.query(
             FIND_BY_EMAIL,
             RowMapper { row, _ ->

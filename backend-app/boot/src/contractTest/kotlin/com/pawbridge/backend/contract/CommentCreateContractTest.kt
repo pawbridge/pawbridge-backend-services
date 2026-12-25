@@ -80,7 +80,7 @@ class CommentCreateContractTest : CommentContractTestBase() {
     }
 
     @Test
-    fun `지원하지 않는 문자일 때__댓글을 작성하면__이모지는 400 안내이고 NUL은 안전한 500이며 아무것도 바뀌지 않는다`() {
+    fun `지원하지 않는 문자일 때__댓글을 작성하면__400 안내이며 아무것도 바뀌지 않는다`() {
         // given
         val token = accessToken(AUTHOR)
 
@@ -91,8 +91,8 @@ class CommentCreateContractTest : CommentContractTestBase() {
             assertThat(emoji.status).isEqualTo(400)
             assertThat(emoji.message).isEqualTo("일부 이모지 등 지원하지 않는 문자를 제외해 주세요.")
             val nul = createComment(POST, "F9 \u0000 NUL", token, FORGED)
-            assertThat(nul.status).isEqualTo(500)
-            assertThat(nul.message).isEqualTo("서버 내부 오류가 발생했습니다.")
+            assertThat(nul.status).isEqualTo(400)
+            assertThat(nul.message).isEqualTo("요청에 사용할 수 없는 문자가 있습니다.")
             assertThat(nul.data.isNull).isTrue()
         }
     }

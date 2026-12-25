@@ -99,19 +99,10 @@
   ],
   "cautions": [
     {
-      "text": "피부병은 원인이 여러 가지라 겉모습만으로 구분하기 어렵고, 치료는 원인을 찾는 데 달려 있습니다. 입양 직후 수의사 진료로 원인을 확인하세요.",
+      "text": "입양한다면 동물병원 진료부터 받아 피부병의 원인을 확인하세요. 피부병은 원인이 여러 가지라 겉모습만으로 구분하기 어렵고, 치료는 원인을 찾는 데 달려 있습니다.",
       "sources": [
         "merck-itching",
         "merck-cat-itching"
-      ]
-    },
-    {
-      "text": "국내 강연 보도에 따르면 고양이 알레르기성 피부염은 증상을 줄이고 유지하는 것이 치료 목표라고 합니다. 이 동물의 피부 상태와 원인은 수의사 진료로 확인해야 합니다.",
-      "sources": [
-        "dailyvet-cat-itch"
-      ],
-      "species": [
-        "cat"
       ]
     }
   ],
@@ -152,14 +143,6 @@
       "url": "https://icatcare.org/articles/itchy-cat-when-it-is-not-fleas",
       "tier": "A",
       "language": "en",
-      "checked_at": "2026-11-07"
-    },
-    "dailyvet-cat-itch": {
-      "org": "데일리벳(황철용 서울대 수의대 교수 KSFM 2024 강연 보도)",
-      "title": "고양이 피부 가려움증, 어떻게 관리해야 할까",
-      "url": "https://www.dailyvet.co.kr/news/academy/209061",
-      "tier": "B",
-      "language": "ko",
       "checked_at": "2026-11-07"
     }
   },

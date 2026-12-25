@@ -1,5 +1,6 @@
 package com.pawbridge.backend.store.internal.memberread.infrastructure.jpa.model
 
+import com.pawbridge.backend.store.internal.application.StoreConflictException
 import jakarta.persistence.CascadeType
 import jakarta.persistence.Column
 import jakarta.persistence.Entity
@@ -52,7 +53,7 @@ class ProductSKU(
     // 비즈니스 로직: 재고 감소
     fun decreaseStock(quantity: Int) {
         if (this.stockQuantity!! < quantity) {
-            throw IllegalStateException("재고 부족") // Custom Exception 처리 필요
+            throw StoreConflictException(StoreConflictException.Conflict.OUT_OF_STOCK)
         }
         this.stockQuantity = this.stockQuantity!! - quantity
     }
