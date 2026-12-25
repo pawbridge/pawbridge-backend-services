@@ -73,6 +73,25 @@ subprojects {
             if (project.path != ':common') {
                 implementation 'org.jetbrains.kotlin:kotlin-reflect'
                 implementation 'com.fasterxml.jackson.module:jackson-module-kotlin'
+                // Spring Boot 3.4.11 manages Jackson 2.18.4. jackson-core before 2.21.10 lets long property names in
+                // a JSON body collide in its name table and burn CPU (CVE-2026-142547); the 2.18 line has no fix.
+                // The BOM moves every Jackson module together. jackson-module-kotlin 2.21.2+ is compiled with
+                // apiVersion/languageVersion 1.9 for Kotlin 1.9 users, but its POM still asks for kotlin-reflect 2.1.21,
+                // which would lift the Kotlin libraries past what the 1.9.25 compiler can read; they stay at 1.9.25 below.
+                implementation platform('com.fasterxml.jackson:jackson-bom:2.21.10')
+            }
+            constraints {
+                ['kotlin-stdlib', 'kotlin-reflect'].each { artifact ->
+                    implementation("org.jetbrains.kotlin:${artifact}") { version { strictly '1.9.25' } }
+                }
+            }
+            // Spring Boot 3.4.11 manages Tomcat 10.1.48. 10.1.63 fixes the WebSocket close busy wait (CVE-2026-77791)
+            // and the AsyncContext.dispatch() connection leak and CPU use (CVE-2026-137115, CVE-2026-137599) that the
+            // chat socket and the note SSE stream reach. A constraint only raises the version of what a module already uses.
+            constraints {
+                ['tomcat-embed-core', 'tomcat-embed-el', 'tomcat-embed-websocket'].each { artifact ->
+                    implementation("org.apache.tomcat.embed:${artifact}:10.1.63")
+                }
             }
             testImplementation platform('org.junit:junit-bom:5.11.4')
             testImplementation 'org.junit.jupiter:junit-jupiter'
