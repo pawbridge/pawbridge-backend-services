@@ -240,8 +240,8 @@ class AdminPostMutationHttpTest {
             .andExpect(header().doesNotExist("Set-Cookie"))
         second.andExpect(status().isNotFound())
         verifyOrder {
-            remover.remove(existing.imageUrls())
             deletion.delete(42, 7)
+            remover.remove(existing.imageUrls())
         }
         confirmVerified(remover, deletion)
         confirmVerified(uploader, users, writer)
@@ -263,7 +263,6 @@ class AdminPostMutationHttpTest {
             every { writer.update(42, 7, null, null, null) } throws IllegalStateException(PRIVATE)
         } else {
             every { reader.findById(42) } returns Optional.of(existing)
-            justRun { remover.remove(any()) }
             every { deletion.delete(42, 7) } throws IllegalStateException(PRIVATE)
         }
         val logger = LoggerFactory.getLogger(CommonExceptionHandler::class.java) as Logger
