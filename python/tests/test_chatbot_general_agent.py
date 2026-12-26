@@ -21,9 +21,9 @@ from app.chatbot.router import AnimalContext, ShelterContext
 from app.entrypoints.chatbot_api import app
 from tests.test_chatbot_agent import AGENT_ENV, COUGH, HEARTWORM, RUNNY, FixedProvider, ScriptedChatModel, call, reply
 
-# 2026-11-30 운영 이미지(main 1cb34d1c)의 공고 있는 지시문. 공고 있는 경로는 유료 평가를 거친 문장이라
-# 공고 없는 경로를 더하면서 한 글자도 바뀌면 안 된다. 바꾸려면 평가를 다시 하고 이 값을 고친다.
-DETAIL_PROMPT_SHA256 = "d82b96d11220fb988a0fe3421aa6da2aa6d1f8059551fef7d90c514e18bca449"
+# 2026-12-26 유료 평가(진료 안내 먼저 규칙, Haiku 5.5, 공고 있는 질문 150건)를 거친 공고 있는 지시문. 공고 있는 경로는 평가를 거친 문장이라
+# 다른 경로를 고치면서 한 글자도 바뀌면 안 된다. 바꾸려면 평가를 다시 하고 이 값을 고친다.
+DETAIL_PROMPT_SHA256 = "cb2f0edd1ec47b8065ab92fb7049a2227781019080db391f16b9df1382340f08"
 
 
 class DetailPromptUnchangedTest(unittest.TestCase):
