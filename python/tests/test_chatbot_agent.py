@@ -212,13 +212,14 @@ class AgentServiceTest(unittest.TestCase):
         # 12/28 운영 답: "범백 음성" 공고에서 "다른 고양이한테 옮나요?"에 자료가 없다고 답했다.
         self.payload["animalContext"]["specialMark"] = "심장사상충 음성"
         self.payload["question"] = "심장사상충은 어떻게 걸리는 병이에요?"
-        model = ScriptedChatModel(turns=[call("심장사상충"), reply("모기가 옮깁니다 [1].", [1])])
+        # 검색어에 "감염"이 있으면 같은 해설이 두 갈래로 찾아진다.
+        model = ScriptedChatModel(turns=[call("심장사상충 감염"), reply("모기가 옮깁니다 [1].", [1])])
         body = self.post(model).json()
         fact = HEARTWORM.summary[0].text
         # 검색하기 전에는 이 동물의 상태로 읽히지 않게 병 해설을 넣지 않는다.
         self.assertNotIn(fact, model.calls[0]["messages"][-1].content)
         found = model.calls[1]["messages"][-1].content
-        self.assertIn(fact, found)
+        self.assertEqual(found.count(fact), 1)
         self.assertIn("공고에 음성으로 적힌 병의 일반 정보", found)
         self.assertEqual([(card["id"], card["basis"]) for card in body["healthCards"]], [("heartworm-positive", "question")])
 

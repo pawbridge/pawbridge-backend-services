@@ -45,12 +45,15 @@ class HealthMatch:
     reason: str
     # notice: 공고에 적힌 상태로 찾음(이 동물의 상태). question: 질문에만 나온 용어로 찾음(일반 정보).
     basis: str = "notice"
-    # 공고에 음성으로 적힌 병을 상담 에이전트가 검색해서 찾음(일반 정보). 이 동물이 그 병에 걸렸다는 뜻이 아니다.
+    # 공고에 음성으로 적힌 병의 해설(일반 정보). 이 동물이 그 병에 걸렸다는 뜻이 아니다.
     negative_in_notice: bool = False
 
 
 class HealthRetriever(Protocol):
     def search(self, notice_text: str | None, question: str | None, species: str | None) -> list[HealthMatch]:
+        ...
+
+    def diseases_negative_in_notice(self, notice_text: str | None, query: str | None, species: str | None) -> list[HealthMatch]:
         ...
 
 
@@ -117,21 +120,27 @@ class RuleHealthRetriever:
         notice_hits = self._find(normalize_text(notice_text), in_notice=True)
         question_hits = self._find(normalize_text(question), in_notice=False)
 
+        # 공고만 보고 붙는 해설. 이 동물의 상태로 말해도 되는 것은 이것뿐이다.
+        stated = {
+            entry.id for alias, context in notice_hits
+            for entry in self._choose_entries(alias, context, wanted_species, allow_positive_fallback=False)
+        }
         results: dict[str, HealthMatch] = {}
         # 사용자가 직접 물은 용어를 먼저 둔다. 문맥은 질문에 없으면 공고에서 가져온다.
         for alias, context in question_hits:
             # 질문의 '사상충'과 공고의 '심장사상충'처럼 별칭이 달라도 같은 해설을 가리키면 공고의 문맥을 따른다.
             in_notice, notice_context = self._same_topic_in_notice(alias, notice_hits)
             # 공고에 '검사 예정', '미접종'만 있으면 이 동물의 상태로 답하지 않고 그 낱말의 일반 정보로 답한다.
-            settled = in_notice and notice_context not in NOT_A_STATE
             used_context = context or NOT_A_STATE.get(notice_context or "", notice_context)
             # 공고에 없는 병 이름을 물었으면 문맥이 없어도 병 해설로 답한다.
             # 공고에 결과 없이 이름만 있으면('홍역키트 검사') 양성으로 짐작하지 않는다.
             for chosen in self._choose_entries(alias, used_context, wanted_species, allow_positive_fallback=not in_notice):
                 reason = f"질문의 '{alias}'({used_context or '문맥 없음'})"
-                # 공고에도 같은 주제가 있으면 이 동물의 상태이고, 질문에만 있으면 일반 정보다.
-                basis = "notice" if settled else "question"
-                results.setdefault(chosen.id, HealthMatch(chosen, 1.0, reason, basis))
+                # "심장사상충 음성" 공고에 "심장사상충에 감염되면 어떻게 돼요?"라고 물으면 질문의 '감염' 때문에 병 해설을 찾지만,
+                # 공고가 말하는 상태가 아니므로 일반 정보다.
+                basis = "notice" if chosen.id in stated else "question"
+                negative = basis == "question" and notice_context == "negative"
+                results.setdefault(chosen.id, HealthMatch(chosen, 1.0, reason, basis, negative_in_notice=negative))
         notice_matches: list[HealthMatch] = []
         for alias, context in notice_hits:
             # 공고에 결과 없이 이름만 있으면('파보 키트 검사') 양성으로 짐작하지 않는다.
@@ -247,16 +256,22 @@ class RuleHealthRetriever:
         return hits
 
     def _same_topic_in_notice(self, alias: str, notice_hits: list[tuple[str, str | None]]) -> tuple[bool, str | None]:
-        """질문의 별칭과 같은 해설을 가리키는 공고 별칭이 있는지, 있으면 그 문맥은 무엇인지."""
-        topic = {entry.id for entry in self._entries_for(alias)}
-        contexts = [
-            context for notice_alias, context in notice_hits
-            if topic & {entry.id for entry in self._entries_for(notice_alias)}
-        ]
+        """질문의 별칭과 같은 병이나 상태를 가리키는 공고 별칭이 있는지, 있으면 그 문맥은 무엇인지."""
+        topic = self._topic(alias)
+        contexts = [context for notice_alias, context in notice_hits if topic & self._topic(notice_alias)]
         # '범백 검사 완료, 범백 양성'처럼 상태가 정해진 자리가 따로 있으면 그것을 먼저 따른다.
         settled = [context for context in contexts if context and context not in NOT_A_STATE]
         unsettled = [context for context in contexts if context in NOT_A_STATE]
         return bool(contexts), next(iter(settled + unsettled), None)
+
+    def _topic(self, alias: str) -> set[str]:
+        """별칭이 어느 병이나 상태를 가리키는지 나타내는 해설 id.
+
+        음성 해설 하나가 파보, 홍역, 코로나 같은 여러 병을 함께 다루므로, 음성 해설이 같다고 같은 병은 아니다
+        ("파보 음성" 공고는 홍역 결과를 말하지 않는다). 음성 해설밖에 없는 별칭('키트')만 그 해설을 쓴다.
+        """
+        entries = self._entries_for(alias)
+        return {entry.id for entry in entries if entry.match.context != "negative"} or {entry.id for entry in entries}
 
     def _choose_entries(
         self,

@@ -84,6 +84,9 @@ class RuleHealthRetrieverTest(unittest.TestCase):
             ("심장사상충 음성", "사상충 음성", "DOG", ["heartworm-positive"]),
             ("파보, 지알디아 음성", "파보 지알디아", "DOG", ["parvovirus-positive", "giardia-positive"]),
             ("심장사상충 음성", "파보", "DOG", []),  # 공고에 없는 병
+            ("파보 음성", "지알디아", "DOG", []),  # 같은 음성 해설을 쓰지만 공고에 없는 병
+            ("파보 양성, 지알디아 음성", "지알디아", "DOG", ["giardia-positive"]),
+            ("파보 양성, 지알디아 음성", "파보", "DOG", []),
             ("심장사상충 음성", "음성", "DOG", []),
             ("심장사상충 양성", "사상충", "DOG", []),
             ("파보 키트 검사", "파보", "DOG", []),
@@ -95,6 +98,25 @@ class RuleHealthRetrieverTest(unittest.TestCase):
                 found = self.retriever.diseases_negative_in_notice(notice, query, species)
                 self.assertEqual(ids(found), expected)
                 self.assertTrue(all(match.basis == "question" and match.negative_in_notice for match in found))
+
+    def test_disease_entry_is_the_state_of_the_animal_only_when_the_notice_says_so(self):
+        # 질문의 "감염, 증상, 양성" 때문에 찾은 병 해설이 이 동물의 상태(notice)로 들어가면 안 된다.
+        cases = [
+            ("심장사상충 음성", "심장사상충에 감염되면 어떻게 돼요?", "heartworm-positive", "question", True),
+            ("파보 음성", "파보 증상이 뭐예요?", "parvovirus-positive", "question", True),
+            ("심장사상충 없음", "심장사상충 증상이 뭐예요?", "heartworm-positive", "question", False),
+            ("파보 키트 검사", "파보 양성이면 위험한가요?", "parvovirus-positive", "question", False),
+            ("파보 음성", "지알디아가 뭐예요?", "giardia-positive", "question", False),
+            ("심장사상충 양성", "심장사상충 증상이 뭐예요?", "heartworm-positive", "notice", False),
+        ]
+        for notice, question, entry_id, basis, negative in cases:
+            with self.subTest(notice=notice, question=question):
+                found = {match.entry.id: match for match in self.retriever.search(notice, question, "DOG")}
+                self.assertEqual((found[entry_id].basis, found[entry_id].negative_in_notice), (basis, negative))
+
+    def test_negative_disease_is_not_read_as_positive_next_to_a_positive_one(self):
+        found = self.retriever.search("파보 양성, 지알디아 음성", "지알디아도 옮나요?", "DOG")
+        self.assertEqual(sorted(ids(found)), ["infection-test-negative", "parvovirus-positive"])
 
     def test_positive_notice_with_vaccine_list(self):
         notice = "사상충-양성, 접종(종합백신/코로나장염/광견병), 피부병"
