@@ -45,6 +45,8 @@ class HealthMatch:
     reason: str
     # notice: 공고에 적힌 상태로 찾음(이 동물의 상태). question: 질문에만 나온 용어로 찾음(일반 정보).
     basis: str = "notice"
+    # 공고에 음성으로 적힌 병을 상담 에이전트가 검색해서 찾음(일반 정보). 이 동물이 그 병에 걸렸다는 뜻이 아니다.
+    negative_in_notice: bool = False
 
 
 class HealthRetriever(Protocol):
@@ -167,6 +169,23 @@ class RuleHealthRetriever:
                     if entry.match.context != context:
                         blocked.add(entry.id)
         return blocked
+
+    def diseases_negative_in_notice(self, notice_text: str | None, query: str | None, species: str | None) -> list[HealthMatch]:
+        """검색어에 있는 병 가운데 공고에 음성으로 적힌 병의 해설.
+
+        search는 음성 공고에 병 해설을 붙이지 않는다(그 병에 걸린 것처럼 보인다). 그래서 "범백 음성" 공고에서
+        "다른 고양이한테 옮나요?"라고 물으면 병 자체에 관한 근거가 없었다. 상담 에이전트가 그 병을 직접 검색했을 때만 쓴다.
+        """
+        wanted_species = normalize_species(species)
+        notice_hits = self._find(normalize_text(notice_text), in_notice=True)
+        found: dict[str, HealthMatch] = {}
+        for alias, _ in self._find(normalize_text(query), in_notice=False):
+            if self._same_topic_in_notice(alias, notice_hits)[1] != "negative":
+                continue
+            for entry in self._choose_entries(alias, "positive", wanted_species, allow_positive_fallback=True):
+                reason = f"공고에 음성인 '{alias}'"
+                found.setdefault(entry.id, HealthMatch(entry, 1.0, reason, "question", negative_in_notice=True))
+        return list(found.values())[:MAX_RESULTS]
 
     def notice_alias_matches(self, notice_text: str | None, species: str | None) -> list[NoticeAliasMatch]:
         """공고 글에서 별칭을 찾은 자리마다, search가 공고를 근거로 붙이는 해설을 돌려준다.

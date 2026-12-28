@@ -39,7 +39,8 @@ NO_EVIDENCE_FALLBACK = (
 # 의학 표현은 근거가 있든 없든 건강 해설 RAG가 켜진 답변 전체에서 막는다.
 MEDICAL_FORBIDDEN = [
     re.compile(r"완치"),
-    re.compile(r"(투여|처방)(하|받으)?세요"),
+    # "약은 수의사에게 처방받으세요"는 수의사에게 미루는 말이라 통과시킨다.
+    re.compile(r"(투여|(?<!수의사에게 )(?<!병원에서 )처방)(하|받으)?세요"),
     re.compile(r"(바르|발라)\s?(주)?세요"),
     re.compile(r"\d+\s?(mg|ml|㎎|㎖|밀리그램|밀리리터)"),
     re.compile(r"회복(됩니다|될 거|할 거)"),
@@ -62,6 +63,8 @@ MEDICINE_FEEDING = re.compile(r"약[을를]?\s?(먹이|먹여)")
 # 판단이나 확인을 수의사, 보호소에 미루는 말. 11/29 실제 답에서 "먹여도 되는지" 뒤에 온 말들이다.
 DEFERRAL = (r"(판단|확인|확정|상의|상담|문의|물어보|수의사|병원|진료|보호소"
             r"|드릴\s?수\s?없|알\s?수\s?없|(내용|정보)[이가]?\s?없|어렵)")
+VET_DECIDES = (r"([\s,과와이나은는도을를]|방법|시기|양|횟수|먼저|꼭|반드시)*(동물병원|수의사)(에게|에서|와|의)?\s?(먼저\s?|꼭\s?)?"
+               r"(확인|상의|상담|문의|물어|지시)(?!하지\s?(않|마|말)|[^.!?\n]*(필요\s?없|먹이(?!지)|먹여|\d|[한두세반]\s?(번|알)))")
 MEDICINE_REFUSAL = re.compile(
     # 먹이면 위험, 먹이(시)면 (절대) 안 됩니다. "안 되는 것은 아닙니다", "안 되지는 않습니다"는 허락이라 뺀다.
     r"시?면\s?(절대\s?)?(위험|안\s?(됩|돼|되(?!는\s?(것|건|게)[은도]?\s?아|지는?\s?않)))"
@@ -75,6 +78,9 @@ MEDICINE_REFUSAL = re.compile(
     r"|는\s?(것|건)[은을]?\s?(피하(?!지\s?(않|마|말)|실\s?필요)|삼가(?!지\s?(않|마|말)|실\s?필요)|권하지\s?않|권장하지\s?않|위험(?!하지\s?않))"
     # 먹여서는 안 됩니다, 안 되며, 안 된다고. "안 되는 것은 아닙니다"와 "안 될 이유가 없습니다"는 뺀다.
     r"|서는\s?안\s?(됩|돼|된|되(?!는\s?(것|건|게)[은도]?\s?아|지는?\s?않))"
+    # 먹이는 방법과 시기는 수의사에게 확인하세요, 먹이려면 수의사와 상의하세요. 사이에 방법을 알려 주는 말이 낄 수 없게
+    # 정해 둔 낱말만 허용하고, "확인하지 않아도 됩니다"는 막는다.
+    r"|(는\s?(것|방법|시기|양|횟수)|거나\s?바르는\s?(것|방법|시기)|려면)" + VET_DECIDES +
     # 이미 먹였다면 병원에 알리라는 말.
     r"|셨다면[^.!?\n]{0,30}(병원|수의사|진료|알리|알려|연락|문의|응급)"
     # 토하게 하거나 약을 먹이거나 … 하지 마세요.
@@ -125,6 +131,7 @@ class Evidence:
     fact: HealthFact
     section: Section
     basis: str = "notice"
+    negative_in_notice: bool = False
 
 
 @dataclass
@@ -155,18 +162,22 @@ def build_evidence(
         sections: tuple[tuple[Section, list[HealthFact]], ...] = (("summary", summary), ("cautions", cautions))
         for section, facts in sections:
             for fact in facts:
-                evidence.append(Evidence(start + len(evidence), match.entry, fact, section, match.basis))
+                evidence.append(Evidence(start + len(evidence), match.entry, fact, section, match.basis, match.negative_in_notice))
     return evidence
 
 
 def format_evidence(evidence: list[Evidence]) -> str:
     """프롬프트에 넣을 근거 목록. 해설 제목을 붙여 어느 병 이야기인지 남긴다.
 
-    질문에만 나온 용어로 찾은 해설은 이 동물의 상태가 아니라는 표시를 붙인다.
+    질문에만 나온 용어나 공고에 음성으로 적힌 병으로 찾은 해설은 이 동물의 상태가 아니라는 표시를 붙인다.
     """
     lines = []
     for item in evidence:
-        label = item.entry.title if item.basis == "notice" else f"{item.entry.title}, 이 동물의 공고에는 없는 질문 관련 일반 정보"
+        label = item.entry.title
+        if item.negative_in_notice:
+            label += ", 공고에 음성으로 적힌 병의 일반 정보"
+        elif item.basis != "notice":
+            label += ", 이 동물의 공고에는 없는 질문 관련 일반 정보"
         lines.append(f"[{item.number}] ({label}) {item.fact.text}")
     return "\n".join(lines)
 

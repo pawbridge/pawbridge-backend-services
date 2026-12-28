@@ -78,6 +78,24 @@ class RuleHealthRetrieverTest(unittest.TestCase):
         matches = self.retriever.search("심장사상충&파보 음성, 종합&광견", None, "DOG")
         self.assertEqual(ids(matches), ["heartworm-negative", "infection-test-negative"])
 
+    def test_diseases_negative_in_notice_need_a_negative_result_for_the_searched_disease(self):
+        cases = [
+            ("심장사상충 음성", "사상충", "DOG", ["heartworm-positive"]),
+            ("심장사상충 음성", "사상충 음성", "DOG", ["heartworm-positive"]),
+            ("파보, 지알디아 음성", "파보 지알디아", "DOG", ["parvovirus-positive", "giardia-positive"]),
+            ("심장사상충 음성", "파보", "DOG", []),  # 공고에 없는 병
+            ("심장사상충 음성", "음성", "DOG", []),
+            ("심장사상충 양성", "사상충", "DOG", []),
+            ("파보 키트 검사", "파보", "DOG", []),
+            ("심장사상충 음성", "사상충", "CAT", []),  # 이 종의 해설이 없다
+            (None, "사상충", "DOG", []),
+        ]
+        for notice, query, species, expected in cases:
+            with self.subTest(notice=notice, query=query, species=species):
+                found = self.retriever.diseases_negative_in_notice(notice, query, species)
+                self.assertEqual(ids(found), expected)
+                self.assertTrue(all(match.basis == "question" and match.negative_in_notice for match in found))
+
     def test_positive_notice_with_vaccine_list(self):
         notice = "사상충-양성, 접종(종합백신/코로나장염/광견병), 피부병"
         matches = self.retriever.search(notice, None, "DOG")

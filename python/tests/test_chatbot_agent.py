@@ -199,12 +199,28 @@ class AgentServiceTest(unittest.TestCase):
         self.assertEqual([source["url"] for source in body["sources"]], ["https://example.org/b"])
 
     def test_tool_uses_notice_context_injected_by_code(self):
-        # 모델은 '심장사상충'만 주지만 공고의 '음성'을 따라 양성 해설을 붙이지 않는다.
+        # 모델은 '심장사상충'만 주지만 공고의 '없음', '예방'을 따라 양성 해설을 붙이지 않는다.
+        for notice in ("심장사상충 없음", "심장사상충 예방접종 완료"):
+            with self.subTest(notice=notice):
+                self.payload["animalContext"]["specialMark"] = notice
+                model = ScriptedChatModel(turns=[call("심장사상충"), reply("보호소에 검사 결과를 확인해 보세요.")])
+                body = self.post(model).json()
+                self.assertIn("새로 찾은 건강 해설이 없습니다", model.calls[1]["messages"][-1].content)
+                self.assertEqual(body["healthCards"], [])
+
+    def test_searching_a_disease_negative_in_the_notice_returns_marked_general_information(self):
+        # 12/28 운영 답: "범백 음성" 공고에서 "다른 고양이한테 옮나요?"에 자료가 없다고 답했다.
         self.payload["animalContext"]["specialMark"] = "심장사상충 음성"
-        model = ScriptedChatModel(turns=[call("심장사상충"), reply("보호소에 검사 결과를 확인해 보세요.")])
+        self.payload["question"] = "심장사상충은 어떻게 걸리는 병이에요?"
+        model = ScriptedChatModel(turns=[call("심장사상충"), reply("모기가 옮깁니다 [1].", [1])])
         body = self.post(model).json()
-        self.assertIn("새로 찾은 건강 해설이 없습니다", model.calls[1]["messages"][-1].content)
-        self.assertEqual(body["healthCards"], [])
+        fact = HEARTWORM.summary[0].text
+        # 검색하기 전에는 이 동물의 상태로 읽히지 않게 병 해설을 넣지 않는다.
+        self.assertNotIn(fact, model.calls[0]["messages"][-1].content)
+        found = model.calls[1]["messages"][-1].content
+        self.assertIn(fact, found)
+        self.assertIn("공고에 음성으로 적힌 병의 일반 정보", found)
+        self.assertEqual([(card["id"], card["basis"]) for card in body["healthCards"]], [("heartworm-positive", "question")])
 
     def test_parallel_calls_in_one_turn_get_distinct_numbers(self):
         model = ScriptedChatModel(turns=[call("기침", "콧물"), reply("콧물이 누렇게 변하면 진료가 필요합니다 [4].", [4])])
