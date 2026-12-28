@@ -15,26 +15,17 @@ import org.springframework.transaction.support.TransactionOperations
 import java.sql.Connection
 import java.sql.PreparedStatement
 import java.sql.SQLException
-import java.sql.Timestamp
+import java.time.Clock
 import java.time.LocalDateTime
-import java.util.Calendar
-import java.util.TimeZone
-import java.util.function.Supplier
 
 class JdbcAdminUserUpdate(
     private val jdbc: JdbcOperations,
     private val transaction: TransactionOperations,
-    private val modifiedAt: Supplier<LocalDateTime?>,
+    private val clock: Clock,
     private val sessions: UserSessionRevoker,
 ) : AdminUserUpdate {
 
-    private val nicknames = JdbcUserNicknameStore(jdbc)
-
-    constructor(jdbc: JdbcOperations, transaction: TransactionOperations) :
-        this(jdbc, transaction, Supplier { LocalDateTime.now() })
-
-    constructor(jdbc: JdbcOperations, transaction: TransactionOperations, modifiedAt: Supplier<LocalDateTime?>) :
-        this(jdbc, transaction, modifiedAt, UserSessionRevoker.NONE)
+    private val nicknames = JdbcUserNicknameStore(jdbc, clock)
 
     override fun update(userId: Long, changes: Changes) {
         transaction.executeWithoutResult { applyUpdate(userId, changes) }
@@ -88,7 +79,7 @@ class JdbcAdminUserUpdate(
         }
 
         val nextNickname = nickname
-        val now: LocalDateTime? = modifiedAt.get()
+        val now = LocalDateTime.now(clock)
         val changed = jdbc.update(
             PreparedStatementCreator { connection ->
                 prepareUpdate(connection, userId, nextNickname, role, careRegNo, now)
@@ -109,15 +100,14 @@ class JdbcAdminUserUpdate(
         nickname: String?,
         role: Role,
         careRegNo: String?,
-        now: LocalDateTime?,
+        now: LocalDateTime,
     ): PreparedStatement {
         val statement = connection.prepareStatement(UPDATE_USER)
         try {
             statement.setString(1, nickname)
             statement.setString(2, role.name)
             statement.setString(3, careRegNo)
-            // Reuse the nickname writer's LocalDateTime auditing + Hibernate UTC binding contract.
-            statement.setTimestamp(4, Timestamp.valueOf(now), Calendar.getInstance(TimeZone.getTimeZone("UTC")))
+            statement.setObject(4, now)
             statement.setLong(5, userId)
             return statement
         } catch (failure: Exception) {

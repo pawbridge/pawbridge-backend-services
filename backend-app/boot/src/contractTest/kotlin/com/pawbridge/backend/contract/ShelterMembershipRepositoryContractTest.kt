@@ -10,13 +10,9 @@ import com.pawbridge.backend.user.internal.shelter.application.ShelterMembership
 import com.pawbridge.backend.user.internal.shelter.application.ShelterMembershipRejectedException.Reason
 import com.pawbridge.backend.user.internal.shelter.infrastructure.JdbcAnimalShelterMembers
 import com.pawbridge.backend.user.internal.shelter.infrastructure.JdbcShelterMembership
-import java.time.Clock
-import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
-import java.time.ZoneOffset
 import java.util.concurrent.Callable
-import java.util.function.Supplier
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.BeforeEach
@@ -31,7 +27,6 @@ import org.springframework.transaction.support.TransactionTemplate
  */
 class ShelterMembershipRepositoryContractTest : UserRepositoryContractBase() {
     private val now: LocalDateTime = LocalDateTime.of(2026, 3, 10, 12, 0, 0, 123_456_000)
-    private val clock: Clock = Clock.fixed(Instant.parse("2026-03-10T03:00:00Z"), ZoneOffset.UTC)
     private var shelters = ShelterMembership.ShelterLookup { care -> Shelter(77, care) }
     private lateinit var memberships: JdbcShelterMembership
 
@@ -45,7 +40,7 @@ class ShelterMembershipRepositoryContractTest : UserRepositoryContractBase() {
         val statistics = TransactionTemplate(manager)
         statistics.isReadOnly = true
         statistics.isolationLevel = TransactionDefinition.ISOLATION_REPEATABLE_READ
-        return JdbcShelterMembership(write, writeTransaction(), readOnlyTransaction(), statistics, lookup, clock, Supplier { now })
+        return JdbcShelterMembership(write, writeTransaction(), readOnlyTransaction(), statistics, lookup, koreanClock(now))
     }
 
     // ---- Submit and own list ----------------------------------------------------------------------------------
@@ -67,7 +62,7 @@ class ShelterMembershipRepositoryContractTest : UserRepositoryContractBase() {
         assertThat(stored.get("user_id").asLong()).isEqualTo(APPLICANT)
         assertThat(stored.get("shelter_name").asText()).isEqualTo("행복 보호소")
         assertThat(stored.get("status").asText()).isEqualTo("PENDING")
-        assertThat(stored.get("requested_at").asText()).isEqualTo(storedWallClock(now))
+        assertThat(stored.get("requested_at").asText()).isEqualTo(now.toString())
         assertThat(stored.get("reviewed_by").isNull).isTrue()
         assertThat(stored.get("care_reg_no").isNull).isTrue()
     }
@@ -94,6 +89,7 @@ class ShelterMembershipRepositoryContractTest : UserRepositoryContractBase() {
     }
 
     @Test
+    @Tag("timezone-sensitive")
     fun `여러 신청이 있을 때__내 신청을 조회하면__내 것만 최신순 쪽으로 주고 사유는 반려일 때만 보인다`() {
         // given
         insertUser(APPLICANT)
@@ -114,6 +110,8 @@ class ShelterMembershipRepositoryContractTest : UserRepositoryContractBase() {
         assertThat(second.total).isEqualTo(3)
         assertThat(first.content[1].reason).isEqualTo("반려 사유")
         assertThat(first.content[1].reviewedBy).isEqualTo(ADMIN)
+        assertThat(first.content[1].requestedAt).isEqualTo(LocalDateTime.of(2026, 3, 1, 3, 0))
+        assertThat(first.content[1].reviewedAt).isEqualTo(LocalDateTime.of(2026, 3, 3, 3, 0))
         assertThat(second.content[0].reason).`as`("An approval note is not shown to the applicant").isNull()
         assertThat(second.content[0].careRegNo).isEqualTo("CARE-A")
         assertRejected(Reason.TOKEN_INVALID) { memberships.mine(NOBODY, 0, 10) }
@@ -197,13 +195,13 @@ class ShelterMembershipRepositoryContractTest : UserRepositoryContractBase() {
         assertThat(approved.reviewNote).isEqualTo("확인 완료")
         assertThat(application.get("status").asText()).isEqualTo("APPROVED")
         assertThat(application.get("reviewed_by").asLong()).isEqualTo(ADMIN)
-        assertThat(application.get("reviewed_at").asText()).isEqualTo(storedWallClock(now))
+        assertThat(application.get("reviewed_at").asText()).isEqualTo(now.toString())
         assertThat(application.get("review_note").asText()).isEqualTo("확인 완료")
         assertThat(application.get("care_reg_no").asText()).isEqualTo("CARE-77")
         val promoted = userRow(APPLICANT)
         assertThat(promoted.get("role").asText()).isEqualTo("ROLE_SHELTER")
         assertThat(promoted.get("care_reg_no").asText()).isEqualTo("CARE-77")
-        assertThat(promoted.get("updated_at").asText()).isEqualTo(storedWallClock(now))
+        assertThat(promoted.get("updated_at").asText()).isEqualTo(now.toString())
         assertThat(userRow(OTHER)).isEqualTo(bystander)
         assertThat(row("pawbridge_user.shelter_applications", "id", otherApplication).get("status").asText()).isEqualTo("PENDING")
     }
@@ -264,7 +262,7 @@ class ShelterMembershipRepositoryContractTest : UserRepositoryContractBase() {
         assertThat(rejected.application!!.reason).isEqualTo("서류 부족")
         assertThat(application.get("status").asText()).isEqualTo("REJECTED")
         assertThat(application.get("reviewed_by").asLong()).isEqualTo(ADMIN)
-        assertThat(application.get("reviewed_at").asText()).isEqualTo(storedWallClock(now))
+        assertThat(application.get("reviewed_at").asText()).isEqualTo(now.toString())
         assertThat(application.get("review_note").asText()).isEqualTo("서류 부족")
         assertThat(application.get("care_reg_no").isNull).isTrue()
         assertThat(userRow(APPLICANT)).isEqualTo(applicant)
@@ -321,11 +319,11 @@ class ShelterMembershipRepositoryContractTest : UserRepositoryContractBase() {
     fun `기간 안팎의 신청과 처리가 섞여 있을 때__통계를 읽으면__서울 날짜로 묶은 일별 건수와 전날 건수와 현재 대기와 처리 건수를 준다`() {
         // given
         insertUser(APPLICANT)
-        insertApplication(APPLICANT, requestedAt = "2026-03-06 03:00:00")
-        insertApplication(NOBODY, "APPROVED", requestedAt = "2026-03-07 03:00:00", reviewedBy = ADMIN, reviewedAt = "2026-03-07 03:00:00", care = "C")
-        insertApplication(NOBODY + 1, "APPROVED", requestedAt = "2026-03-08 03:00:00", reviewedBy = ADMIN, reviewedAt = "2026-03-08 03:00:00", care = "C")
-        insertApplication(NOBODY + 2, "APPROVED", requestedAt = "2026-03-08 03:00:00", reviewedBy = ADMIN, reviewedAt = "2026-03-08 03:00:00", care = "C")
-        insertApplication(NOBODY + 3, "REJECTED", requestedAt = "2026-03-10 03:00:00", reviewedBy = ADMIN, reviewedAt = "2026-03-09 03:00:00", note = "반려")
+        insertApplication(APPLICANT, requestedAt = "2026-03-06 23:59:59.999999")
+        insertApplication(NOBODY, "APPROVED", requestedAt = "2026-03-07 23:59:59.999999", reviewedBy = ADMIN, reviewedAt = "2026-03-07 23:59:59.999999", care = "C")
+        insertApplication(NOBODY + 1, "APPROVED", requestedAt = "2026-03-08 00:00:00", reviewedBy = ADMIN, reviewedAt = "2026-03-08 00:00:00", care = "C")
+        insertApplication(NOBODY + 2, "APPROVED", requestedAt = "2026-03-08 23:59:59.999999", reviewedBy = ADMIN, reviewedAt = "2026-03-08 23:59:59.999999", care = "C")
+        insertApplication(NOBODY + 3, "REJECTED", requestedAt = "2026-03-10 23:59:59.999999", reviewedBy = ADMIN, reviewedAt = "2026-03-10 23:59:59.999999", note = "반려")
 
         // when
         val statistics = memberships.statistics(ADMIN, LocalDate.of(2026, 3, 8), LocalDate.of(2026, 3, 10))

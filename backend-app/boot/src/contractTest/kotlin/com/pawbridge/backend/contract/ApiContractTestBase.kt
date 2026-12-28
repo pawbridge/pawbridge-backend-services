@@ -15,8 +15,6 @@ import java.sql.SQLException
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneId
-import java.time.ZoneOffset
-import java.time.format.DateTimeFormatter
 import java.util.Date
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.AfterEach
@@ -309,15 +307,6 @@ abstract class ApiContractTestBase : ContractTestBase() {
     protected fun assertJustNowInKorea(stored: JsonNode) {
         val now = LocalDateTime.now(ZoneId.of("Asia/Seoul"))
         assertThat(LocalDateTime.parse(stored.asText())).isBetween(now.minusMinutes(5), now.plusMinutes(5))
-    }
-
-    /**
-     * What the API shows for a `TIMESTAMP(6)` value of a table that still stores UTC: the stored wall clock is read as
-     * UTC and shown in the JVM zone (UTC in the default run, Asia/Seoul in the time-zone run).
-     */
-    protected fun shownInJvmZone(stored: String): String {
-        return LocalDateTime.parse(stored.replace(' ', 'T')).atOffset(ZoneOffset.UTC)
-            .atZoneSameInstant(ZoneId.systemDefault()).toLocalDateTime().format(DateTimeFormatter.ISO_LOCAL_DATE_TIME)
     }
 
     companion object {

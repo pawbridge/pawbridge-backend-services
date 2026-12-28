@@ -8,15 +8,21 @@ import com.pawbridge.backend.user.internal.nickname.web.UserNicknameController
 import org.springframework.beans.factory.annotation.Qualifier
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
+import org.springframework.context.annotation.Import
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.transaction.annotation.EnableTransactionManagement
+import java.time.Clock
 
 @Configuration(proxyBeanMethods = false)
 @EnableTransactionManagement(proxyTargetClass = true)
+@Import(ServiceClockConfiguration::class)
 class UserNicknameConfiguration {
     @Bean
-    fun userNicknameStore(@Qualifier("writeJdbc") jdbc: JdbcTemplate): UserNicknameStore {
-        return JdbcUserNicknameStore(jdbc)
+    fun userNicknameStore(
+        @Qualifier("writeJdbc") jdbc: JdbcTemplate,
+        @Qualifier("serviceClock") clock: Clock,
+    ): UserNicknameStore {
+        return JdbcUserNicknameStore(jdbc, clock)
     }
 
     @Bean

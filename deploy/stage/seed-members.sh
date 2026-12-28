@@ -32,7 +32,7 @@ INSERT INTO pawbridge_user.users (email, name, nickname, password, provider, rol
 SELECT format('stage-member-%s@stage.pawbridge.test', lpad(n::text, 4, '0')),
        format('시험회원%s', lpad(n::text, 4, '0')),
        format('stage%s', lpad(n::text, 4, '0')),
-       hash.value, 'LOCAL', 'ROLE_USER', now(), now()
+       hash.value, 'LOCAL', 'ROLE_USER', now() AT TIME ZONE 'Asia/Seoul', now() AT TIME ZONE 'Asia/Seoul'
 FROM generate_series(1, :count) AS n, hash
 ON CONFLICT DO NOTHING;
 SELECT count(*) AS stage_members FROM pawbridge_user.users WHERE email LIKE 'stage-member-%@stage.pawbridge.test';

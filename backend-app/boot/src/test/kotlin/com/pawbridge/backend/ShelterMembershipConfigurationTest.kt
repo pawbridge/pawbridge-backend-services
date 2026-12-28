@@ -18,7 +18,6 @@ import org.springframework.boot.test.context.runner.ApplicationContextRunner
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.jdbc.core.RowMapper
 import org.springframework.transaction.PlatformTransactionManager
-import java.time.Clock
 import java.util.function.Supplier
 import javax.sql.DataSource
 
@@ -153,7 +152,6 @@ class ShelterMembershipConfigurationTest {
                 .withPropertyValues("pawbridge.shelter-membership.enabled=true")
                 .withBean("writeJdbc", JdbcTemplate::class.java, Supplier { jdbc })
                 .withBean("writeTransactionManager", PlatformTransactionManager::class.java, Supplier { manager })
-                .withBean("readClock", Clock::class.java, Supplier { Clock.systemUTC() })
         }
     }
 }
