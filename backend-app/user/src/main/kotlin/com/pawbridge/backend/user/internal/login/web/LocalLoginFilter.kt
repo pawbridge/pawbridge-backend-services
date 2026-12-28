@@ -52,7 +52,7 @@ class LocalLoginFilter(
             )
         } catch (failure: InternalAuthenticationServiceException) {
             throw InternalAuthenticationServiceException("Local login authentication failed")
-        } catch (failure: RuntimeException) {
+        } catch (failure: Throwable) {
             // An AuthenticationException ends the attempt in unsuccessfulAuthentication. Nothing else would.
             if (failure !is AuthenticationException) {
                 attempts.released(attempt.email, attempt.ip)
@@ -159,9 +159,9 @@ class LocalLoginFilter(
 
         private fun tooMany(response: HttpServletResponse, retryAfter: Duration) {
             val seconds = maxOf(1L, (retryAfter.toMillis() + 999) / 1000)
-            val minutes = (seconds + 59) / 60
+            val wait = if (seconds < 60) "${seconds}초" else "${(seconds + 59) / 60}분"
             response.setHeader(HttpHeaders.RETRY_AFTER, seconds.toString())
-            write(response, 429, "로그인 시도가 너무 많습니다. ${minutes}분 뒤 다시 시도해 주세요.", null)
+            write(response, 429, "로그인 시도가 너무 많습니다. $wait 뒤 다시 시도해 주세요.", null)
         }
 
         private fun write(response: HttpServletResponse, code: Int, message: String, data: Any?) {

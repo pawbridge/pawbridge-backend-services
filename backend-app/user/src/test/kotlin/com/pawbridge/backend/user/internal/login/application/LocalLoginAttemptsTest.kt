@@ -156,6 +156,48 @@ class LocalLoginAttemptsTest {
     }
 
     @Test
+    fun `전체 실패가 한도 아래로 남은 채 1분이 지났을 때__실패 없이 동시에 오는 로그인을__모두 받는다`() {
+        // given
+        repeat(119) { fail("user$it@example.invalid", "10.0.${it / 200}.${it % 200}") }
+        clock.advance(Duration.ofMinutes(1))
+
+        // when
+        val started = (0 until 3).count { attempts.begin("next$it@example.invalid", "192.0.2.$it") == Decision.Allowed }
+
+        // then
+        assertEquals(3, started)
+    }
+
+    @Test
+    fun `IP 창이 끝난 직후일 때__표 정리 주기를 기다리지 않고__지난 창의 실패를 세지 않는다`() {
+        // given
+        repeat(9) { fail("user$it@example.invalid", IP) }
+        clock.advance(Duration.ofMinutes(10).minusMillis(500))
+        assertEquals(Decision.Allowed, attempts.begin("other@example.invalid", OTHER_IP))
+        attempts.released("other@example.invalid", OTHER_IP)
+        clock.advance(Duration.ofMillis(700))
+
+        // when
+        val started = (0 until 2).count { attempts.begin("new$it@example.invalid", IP) == Decision.Allowed }
+
+        // then
+        assertEquals(2, started)
+    }
+
+    @Test
+    fun `IPv6 주소만 바꿔 가며 틀릴 때__같은 64비트 대역은__한 IP로 센다`() {
+        // given
+        repeat(9) { fail("user$it@example.invalid", "2001:db8:1:2::${it + 1}") }
+
+        // when
+        fail("user9@example.invalid", "2001:db8:1:2:ffff:ffff:ffff:ffff")
+
+        // then
+        assertEquals(Decision.Blocked(Duration.ofMinutes(10)), attempts.begin("new@example.invalid", "2001:0db8:0001:0002::abcd"))
+        assertEquals(Decision.Allowed, attempts.begin("new@example.invalid", "2001:db8:1:3::1"))
+    }
+
+    @Test
     fun `전체 실패가 1분 창을 넘겨 흩어졌을 때__전체 한도는__창마다 새로 센다`() {
         // given
         repeat(119) { fail("user$it@example.invalid", "10.0.${it / 200}.${it % 200}") }
@@ -257,15 +299,22 @@ class LocalLoginAttemptsTest {
     fun `기억할 항목이 상한을 넘을 때__가장 오래 쓰지 않은 항목부터__지워 상한을 지킨다`() {
         // given
         val small = LocalLoginAttempts(clock, maxEmailIpCounts = 2, maxIpCounts = 2)
+        fun failOn(email: String) {
+            assertEquals(Decision.Allowed, small.begin(email, IP))
+            small.failed(email, IP)
+        }
+        repeat(4) { failOn("a@example.invalid") }
+        failOn("b@example.invalid")
+        small.begin("a@example.invalid", IP)
+        small.released("a@example.invalid", IP)
 
         // when
-        repeat(10) {
-            small.begin("user$it@example.invalid", "10.0.0.$it")
-            small.failed("user$it@example.invalid", "10.0.0.$it")
-        }
+        failOn("c@example.invalid")
 
         // then
-        assertEquals(4, small.entries())
+        assertEquals(3, small.entries())
+        failOn("a@example.invalid")
+        assertEquals(Decision.Blocked(Duration.ofMinutes(1)), small.begin("a@example.invalid", IP))
     }
 
     private fun fail(email: String, ip: String) {
