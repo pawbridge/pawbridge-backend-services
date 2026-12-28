@@ -143,6 +143,32 @@ class LocalLoginAttemptsTest {
     }
 
     @Test
+    fun `전체 잠금이 풀렸을 때__동시에 오는 로그인을__다시 한도까지 받는다`() {
+        // given
+        repeat(120) { fail("user$it@example.invalid", "10.0.${it / 200}.${it % 200}") }
+        clock.advance(Duration.ofMinutes(1))
+
+        // when
+        val started = (0 until 3).count { attempts.begin("next$it@example.invalid", "192.0.2.$it") == Decision.Allowed }
+
+        // then
+        assertEquals(3, started)
+    }
+
+    @Test
+    fun `전체 실패가 1분 창을 넘겨 흩어졌을 때__전체 한도는__창마다 새로 센다`() {
+        // given
+        repeat(119) { fail("user$it@example.invalid", "10.0.${it / 200}.${it % 200}") }
+        clock.advance(Duration.ofMinutes(1))
+
+        // when
+        fail("user119@example.invalid", "10.9.9.9")
+
+        // then
+        assertEquals(Decision.Allowed, attempts.begin(EMAIL, IP))
+    }
+
+    @Test
     fun `시도가 결과 없이 동시에 몰려올 때__끝나지 않은 시도까지 합쳐__한도만큼만 비밀번호 확인을 허용한다`() {
         // given
         val sameEmail = LocalLoginAttempts(clock)
@@ -230,7 +256,7 @@ class LocalLoginAttemptsTest {
     @Test
     fun `기억할 항목이 상한을 넘을 때__가장 오래 쓰지 않은 항목부터__지워 상한을 지킨다`() {
         // given
-        val small = LocalLoginAttempts(clock, maxEntries = 4)
+        val small = LocalLoginAttempts(clock, maxEmailIpCounts = 2, maxIpCounts = 2)
 
         // when
         repeat(10) {

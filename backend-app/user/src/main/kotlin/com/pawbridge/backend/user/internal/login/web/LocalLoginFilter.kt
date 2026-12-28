@@ -35,31 +35,29 @@ class LocalLoginFilter(
     }
 
     override fun attemptAuthentication(request: HttpServletRequest, response: HttpServletResponse): Authentication? {
+        val input = read(request)
+        val attempt = Attempt(input.email, clientIp(request))
+
+        // Refused before the password check: a bcrypt check costs about 50 ms of CPU.
+        val decision = attempts.begin(attempt.email, attempt.ip)
+        if (decision is LocalLoginAttempts.Decision.Blocked) {
+            tooMany(response, decision.retryAfter)
+            return null
+        }
+        request.setAttribute(ATTEMPT, attempt)
+
         try {
-            val input = ObjectMapper().readValue(request.inputStream, LoginRequest::class.java)
-            val ip = clientIp(request)
-            // Refused before the password check: a bcrypt check costs about 50 ms of CPU.
-            val decision = attempts.begin(input.email, ip)
-            if (decision is LocalLoginAttempts.Decision.Blocked) {
-                tooMany(response, decision.retryAfter)
-                return null
-            }
-            request.setAttribute(ATTEMPT, Attempt(input.email, ip))
-            try {
-                return getAuthenticationManager().authenticate(
-                    UsernamePasswordAuthenticationToken(input.email, input.password, ArrayList<GrantedAuthority>()),
-                )
-            } catch (failure: AuthenticationException) {
-                throw failure
-            } catch (failure: RuntimeException) {
-                // Not an authentication result, so neither handler below runs: end the attempt here.
-                attempts.released(input.email, ip)
-                throw failure
-            }
+            return getAuthenticationManager().authenticate(
+                UsernamePasswordAuthenticationToken(input.email, input.password, ArrayList<GrantedAuthority>()),
+            )
         } catch (failure: InternalAuthenticationServiceException) {
             throw InternalAuthenticationServiceException("Local login authentication failed")
-        } catch (failure: IOException) {
-            throw RuntimeException("로그인 요청 처리 중 오류가 발생했습니다.")
+        } catch (failure: RuntimeException) {
+            // An AuthenticationException ends the attempt in unsuccessfulAuthentication. Nothing else would.
+            if (failure !is AuthenticationException) {
+                attempts.released(attempt.email, attempt.ip)
+            }
+            throw failure
         }
     }
 
@@ -94,13 +92,10 @@ class LocalLoginFilter(
         response: HttpServletResponse,
         failure: AuthenticationException,
     ) {
-        // Only a wrong email or password counts; a failing database lookup is not the caller's guess.
-        (request.getAttribute(ATTEMPT) as Attempt?)?.let {
-            if (failure is BadCredentialsException || failure is UsernameNotFoundException) {
-                attempts.failed(it.email, it.ip)
-            } else {
-                attempts.released(it.email, it.ip)
-            }
+        (request.getAttribute(ATTEMPT) as Attempt?)?.let { attempt ->
+            // Only a wrong email or password counts; a failing account lookup is not the caller's guess.
+            val wrongCredentials = failure is BadCredentialsException || failure is UsernameNotFoundException
+            if (wrongCredentials) attempts.failed(attempt.email, attempt.ip) else attempts.released(attempt.email, attempt.ip)
         }
         val message = when (failure) {
             is BadCredentialsException -> "이메일 또는 비밀번호가 일치하지 않습니다."
@@ -111,6 +106,14 @@ class LocalLoginFilter(
     }
 
     private data class Attempt(val email: String?, val ip: String)
+
+    private fun read(request: HttpServletRequest): LoginRequest {
+        try {
+            return ObjectMapper().readValue(request.inputStream, LoginRequest::class.java)
+        } catch (failure: IOException) {
+            throw RuntimeException("로그인 요청 처리 중 오류가 발생했습니다.")
+        }
+    }
 
     @JvmRecord
     data class LoginRequest(
