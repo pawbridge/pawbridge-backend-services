@@ -43,6 +43,7 @@ import com.pawbridge.backend.boot.configuration.NoteNotificationsReadConfigurati
 import com.pawbridge.backend.boot.configuration.NoteReadStreamConfiguration
 import com.pawbridge.backend.boot.configuration.NoteRecipientReadConfiguration
 import com.pawbridge.backend.boot.configuration.NoteSendConfiguration
+import com.pawbridge.backend.boot.configuration.NulInputConfiguration
 import com.pawbridge.backend.boot.configuration.PaymentCompensationMetricsConfiguration
 import com.pawbridge.backend.boot.configuration.PaymentConfirmationConfiguration
 import com.pawbridge.backend.boot.configuration.PostWriteConfiguration
@@ -113,6 +114,7 @@ import org.springframework.context.annotation.Import
 @Import(
     ServiceClockConfiguration::class,
     ManagementSecurityConfiguration::class,
+    NulInputConfiguration::class,
     PaymentCompensationMetricsConfiguration::class,
     GatewayFeaturesConfiguration::class,
     ShutdownDiagnosticsConfiguration::class,

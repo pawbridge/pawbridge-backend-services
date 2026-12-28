@@ -15,6 +15,7 @@ import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.EnumSource
+import org.junit.jupiter.params.provider.MethodSource
 import java.time.LocalDateTime
 import java.util.Optional
 
@@ -39,14 +40,14 @@ class DeletePostTest {
         // then
         verifySequence {
             reader.findById(42L)
-            media.remove(post.imageUrls())
             deletion.delete(42L, 8L)
+            media.remove(post.imageUrls())
         }
     }
 
     @ParameterizedTest
     @EnumSource(PostBoardType::class)
-    fun `어느 게시판이든 본인의 활성 게시글일 때__삭제하면__조회와 미디어 삭제와 저장을 한 번씩 순서대로 한다`(
+    fun `어느 게시판이든 본인의 활성 게시글일 때__삭제하면__조회와 저장과 미디어 삭제를 한 번씩 순서대로 한다`(
         board: PostBoardType,
     ) {
         // given
@@ -62,8 +63,8 @@ class DeletePostTest {
         // then
         verifySequence {
             reader.findById(42L)
-            media.remove(post.imageUrls())
             deletion.delete(42L, 7L)
+            media.remove(post.imageUrls())
         }
     }
 
@@ -130,64 +131,38 @@ class DeletePostTest {
         }
     }
 
-    @Test
-    fun `미디어 삭제 뒤 저장에서 늦게 찾을 수 없을 때__삭제하면__재시도나 보상 없이 예외를 전파한다`() {
+    @ParameterizedTest
+    @MethodSource("deletionFailures")
+    fun `저장이 늦게 거부되거나 실패하거나 커밋 결과를 알 수 없을 때__삭제하면__미디어 삭제나 재시도 없이 원래 예외를 던진다`(
+        failure: RuntimeException,
+    ) {
         // given
-        val failure = PostNotFoundException()
-
         every { reader.findById(any()) } returns Optional.of(post(7L, "REPORT", listOf("first")))
         justRun { media.remove(any()) }
         every { deletion.delete(any(), any()) } throws failure
 
         // when
-        val thrown = assertThrows(PostNotFoundException::class.java) { useCase.delete(42L, 7L) }
-
-        // then
-        assertSame(failure, thrown)
-        verify(exactly = 1) { media.remove(listOf("first")) }
-        verify(exactly = 1) { deletion.delete(42L, 7L) }
-        confirmVerified(media, deletion)
-    }
-
-    @Test
-    fun `저장에서 소유권이 늦게 거부될 때__삭제하면__앞서 시도한 미디어 삭제를 반복하지 않는다`() {
-        // given
-        every { reader.findById(any()) } returns Optional.of(post(7L, "ADOPTION", listOf("first")))
-        justRun { media.remove(any()) }
-        every { deletion.delete(any(), any()) } throws PostNotOwnedException()
-
-        // when
-        val thrown = assertThrows(PostNotOwnedException::class.java) { useCase.delete(42L, 7L) }
-
-        // then
-        assertEquals(PostNotOwnedException::class.java, thrown.javaClass)
-        verify(exactly = 1) { media.remove(listOf("first")) }
-        verify(exactly = 1) { deletion.delete(42L, 7L) }
-        confirmVerified(media, deletion)
-    }
-
-    @Test
-    fun `커밋 결과를 알 수 없을 때__삭제하면__원래 예외를 던지고 애플리케이션이 재시도하지 않는다`() {
-        // given
-        val failure = IllegalStateException("synthetic commit outcome unknown")
-
-        every { reader.findById(any()) } returns Optional.of(post(7L, "PROTECTION", listOf("first")))
-        justRun { media.remove(any()) }
-        every { deletion.delete(any(), any()) } throws failure
-
-        // when
-        val thrown = assertThrows(IllegalStateException::class.java) { useCase.delete(42L, 7L) }
+        val thrown = assertThrows(RuntimeException::class.java) { useCase.delete(42L, 7L) }
 
         // then
         assertSame(failure, thrown)
         verify(exactly = 1) { reader.findById(42L) }
-        verify(exactly = 1) { media.remove(listOf("first")) }
         verify(exactly = 1) { deletion.delete(42L, 7L) }
+        verify(exactly = 0) { media.remove(any()) }
         confirmVerified(reader, media, deletion)
     }
 
     private fun post(author: Long, board: String, urls: List<String?>?): PostSnapshot {
         val time = LocalDateTime.of(2026, 10, 19, 9, 0)
         return PostSnapshot(42L, author, "preserved title", "preserved content", board, urls, time, time)
+    }
+
+    private companion object {
+        @JvmStatic
+        fun deletionFailures(): List<RuntimeException> = listOf(
+            PostNotFoundException(),
+            PostNotOwnedException(),
+            IllegalStateException("synthetic commit outcome unknown"),
+        )
     }
 }

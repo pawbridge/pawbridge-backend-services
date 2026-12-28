@@ -6,6 +6,7 @@ import com.pawbridge.backend.animal.internal.discovery.application.AnimalDiscove
 import com.pawbridge.backend.animal.internal.discovery.application.AnimalDiscovery.AgeGroup
 import com.pawbridge.backend.animal.internal.discovery.application.AnimalDiscovery.AnimalStatus
 import com.pawbridge.backend.animal.internal.discovery.application.AnimalDiscovery.Gender
+import com.pawbridge.backend.animal.internal.discovery.application.AnimalDiscovery.NeuterStatus
 import com.pawbridge.backend.animal.internal.discovery.application.AnimalDiscovery.Order
 import com.pawbridge.backend.animal.internal.discovery.application.AnimalDiscovery.PageRequest
 import com.pawbridge.backend.animal.internal.discovery.application.AnimalDiscovery.Search
@@ -55,10 +56,13 @@ class AnimalDiscoveryRepositoryContractTest : AnimalRepositoryContractBase() {
     private fun ids(result: AnimalDiscovery.Page) = result.content().map { it.id!! }
 
     @Test
-    fun `공개 상태와 종료 상태가 섞여 있을 때__조건 없이 검색하면__공고 중과 보호 중만 종료일 순서로 준다`() {
+    fun `공개 상태와 종료 상태가 섞여 있을 때__조건 없이 검색하면__공고 중과 보호 중만 종료일 순서로 주고 카드에 쓸 값을 함께 준다`() {
         // given
         seedAnimal(10, 1, status = "PROTECT", noticeEnd = "2026-03-20")
-        seedAnimal(11, 1, status = "NOTICE", noticeEnd = "2026-03-15")
+        seedAnimal(
+            11, 1, status = "NOTICE", noticeEnd = "2026-03-15",
+            happenDate = "2026-02-11", happenPlace = "시장 앞", color = "흰색", weight = "3.2(Kg)", neuterStatus = "NO",
+        )
         seedAnimal(12, 1, status = "ADOPTED", noticeEnd = "2026-03-10")
         seedAnimal(13, 2, status = "NOTICE", noticeEnd = "2026-03-15")
 
@@ -70,6 +74,11 @@ class AnimalDiscoveryRepositoryContractTest : AnimalRepositoryContractBase() {
         assertThat(result.totalElements()).isEqualTo(3)
         assertThat(result.content().first().shelterName).isEqualTo("행복 보호소")
         assertThat(result.content().first().age).isEqualTo(thisYear - 2022)
+        assertThat(result.content().first().happenDate).isEqualTo(LocalDate.of(2026, 2, 11))
+        assertThat(result.content().first().happenPlace).isEqualTo("시장 앞")
+        assertThat(result.content().first().color).isEqualTo("흰색")
+        assertThat(result.content().first().weight).isEqualTo("3.2(Kg)")
+        assertThat(result.content().first().neuterStatus).isEqualTo(NeuterStatus.NO)
     }
 
     @Test

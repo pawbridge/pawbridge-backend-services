@@ -39,15 +39,15 @@
   ],
   "cautions": [
     {
-      "text": "'예후불량' 같은 평가는 적힌 때의 판단이라 지금 상태와 다를 수 있습니다. 보호소 수의사회 지침은 입양자가 알려진 질병과 상태를 고지받아야 한다고 설명하므로, 지금의 상태와 치료 기록을 보호소에 꼭 확인하세요.",
+      "text": "입양한다면 동물병원 진료부터 받아 지금 상태를 확인하세요. '예후불량' 같은 평가는 적힌 때의 판단이라 지금 상태와 다를 수 있습니다.",
       "sources": [
         "asv-2022"
       ]
     },
     {
-      "text": "갓 태어난 새끼에게는 저체온이 질병과 사망의 흔한 원인이라, 어린 새끼라면 보온과 돌봄 계획을 먼저 확인해야 합니다. 이 동물의 실제 상태는 수의사 진료로 확인해야 합니다.",
+      "text": "보호소 수의사회 지침은 입양자가 알려진 질병과 상태를 고지받아야 한다고 설명하므로, 지금의 상태와 치료 기록을 보호소에 꼭 확인하세요.",
       "sources": [
-        "little-orphan"
+        "asv-2022"
       ]
     }
   ],
@@ -70,14 +70,6 @@
       "org": "Association of Shelter Veterinarians (ASV)",
       "title": "Guidelines for Standards of Care in Animal Shelters, Second Edition",
       "url": "https://dps.vermont.gov/sites/psd/files/documents/ASV-new-guidelines2023.pdf",
-      "tier": "A",
-      "language": "en",
-      "checked_at": "2026-11-06"
-    },
-    "little-orphan": {
-      "org": "Journal of Feline Medicine and Surgery (ISFM, AAFP), Susan Little",
-      "title": "Playing Mum: Successful management of orphaned kittens",
-      "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC11383068",
       "tier": "A",
       "language": "en",
       "checked_at": "2026-11-06"

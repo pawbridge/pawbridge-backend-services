@@ -1,5 +1,6 @@
 package com.pawbridge.backend.store.internal.catalogwrite.infrastructure
 
+import com.pawbridge.backend.store.internal.application.StoreConflictException
 import com.pawbridge.backend.store.internal.application.StoreInvalidRequestException
 import com.pawbridge.backend.store.internal.catalog.infrastructure.KoreanSearchTerms
 import com.pawbridge.backend.store.internal.catalogwrite.infrastructure.jpa.repository.OptionGroupRepository
@@ -53,7 +54,7 @@ class JpaCatalogOptions internal constructor(
         writes.execute {
             JpaCatalogProducts.requireWriter()
             if (groups.existsByName(request.name)) {
-                throw IllegalStateException("이미 존재하는 옵션 그룹입니다: " + request.name)
+                throw StoreConflictException(StoreConflictException.Conflict.OPTION_GROUP_ALREADY_EXISTS)
             }
             val group = OptionGroup.builder().name(request.name).build()
             groups.save(group)
@@ -75,6 +76,10 @@ class JpaCatalogOptions internal constructor(
                 .orElseThrow { StoreInvalidRequestException("옵션 그룹을 찾을 수 없습니다: $id") }
             values.findAllByOptionGroupIdWithLock(id)
             val affected = skus.findProductIdsByOptionGroupId(id)
+            // 흔한 이름 충돌은 DB까지 보내지 않는다. 제약에 걸리면 SQL 오류가 ERROR로 남아 경보가 울린다.
+            if (request.name != group.name && groups.existsByName(request.name)) {
+                throw StoreConflictException(StoreConflictException.Conflict.OPTION_GROUP_ALREADY_EXISTS)
+            }
             group.updateName(request.name)
             publishAffected(affected)
             OptionGroupResponse.from(group)
@@ -88,7 +93,7 @@ class JpaCatalogOptions internal constructor(
             )
                 .orElseThrow { StoreInvalidRequestException("옵션 그룹을 찾을 수 없습니다: $id") }
             if (group.optionValues.stream().anyMatch { value -> values.isOptionValueInUse(value.id) }) {
-                throw IllegalStateException("사용 중인 옵션 그룹은 삭제할 수 없습니다.")
+                throw StoreConflictException(StoreConflictException.Conflict.OPTION_GROUP_IN_USE)
             }
             groups.delete(group)
         }
@@ -126,7 +131,7 @@ class JpaCatalogOptions internal constructor(
             )
                 .orElseThrow { StoreInvalidRequestException("옵션 값을 찾을 수 없습니다: $id") }
             if (values.isOptionValueInUse(id)) {
-                throw IllegalStateException("사용 중인 옵션 값은 삭제할 수 없습니다.")
+                throw StoreConflictException(StoreConflictException.Conflict.OPTION_VALUE_IN_USE)
             }
             values.delete(value)
         }

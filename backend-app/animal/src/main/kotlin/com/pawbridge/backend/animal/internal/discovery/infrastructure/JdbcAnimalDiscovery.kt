@@ -186,11 +186,16 @@ class JdbcAnimalDiscovery : AnimalDiscovery {
             Species.valueOf(row.getString("species")),
             row.getString("breed"),
             Gender.valueOf(row.getString("gender")),
+            NeuterStatus.valueOf(row.getString("neuter_status")),
             year,
             age(year),
+            row.getString("weight"),
+            row.getString("color"),
             row.getString("special_mark"),
             AnimalStatus.valueOf(row.getString("status")),
             row.getObject("notice_end_date", LocalDate::class.java),
+            row.getString("happen_place"),
+            row.getObject("happen_date", LocalDate::class.java),
             row.getString("image_url"),
             row.getObject("favorite_count", Int::class.javaObjectType),
             row.getLong("shelter_id"),
@@ -323,10 +328,10 @@ class JdbcAnimalDiscovery : AnimalDiscovery {
         private const val FROM =
             " FROM pawbridge_animal.animals a JOIN pawbridge_animal.shelters s ON s.id=a.shelter_id "
         private const val COLUMNS = "a.id,a.apms_notice_no,a.species,a.breed,a.gender,a.birth_year," +
-            "a.special_mark,a.status,a.notice_end_date,a.image_url,a.favorite_count,a.created_at," +
+            "a.neuter_status,a.weight,a.color,a.special_mark,a.status,a.notice_end_date,a.happen_place,a.happen_date," +
+            "a.image_url,a.favorite_count,a.created_at," +
             "s.id AS shelter_id,s.name AS shelter_name"
-        private const val DETAIL_COLUMNS = COLUMNS + ",a.neuter_status,a.weight,a.color," +
-            "a.notice_start_date,a.happen_place,a.happen_date,a.image_url2,a.description," +
+        private const val DETAIL_COLUMNS = COLUMNS + ",a.notice_start_date,a.image_url2,a.description," +
             "a.apms_desertion_no,a.apms_process_state,a.apms_updated_at,a.api_source,a.updated_at"
 
         // String.split("\\s+") in Java drops trailing empty strings; Pattern.split keeps that behavior.

@@ -17,19 +17,12 @@ import org.springframework.dao.InvalidDataAccessApiUsageException
 import org.springframework.dao.OptimisticLockingFailureException
 import org.springframework.jdbc.core.JdbcOperations
 import org.springframework.jdbc.core.RowMapper
-import org.springframework.jdbc.support.SqlValue
 import org.springframework.transaction.support.TransactionOperations
-import java.sql.PreparedStatement
 import java.sql.ResultSet
-import java.sql.Timestamp
 import java.time.Clock
 import java.time.LocalDate
 import java.time.LocalDateTime
-import java.time.ZoneId
 import java.time.temporal.ChronoUnit
-import java.util.Calendar
-import java.util.TimeZone
-import java.util.function.Supplier
 
 class JdbcShelterMembership(
     private val jdbc: JdbcOperations,
@@ -37,21 +30,8 @@ class JdbcShelterMembership(
     private val read: TransactionOperations,
     private val statistics: TransactionOperations,
     private val shelters: ShelterLookup,
-    clock: Clock,
-    private val now: Supplier<LocalDateTime?>,
+    private val clock: Clock,
 ) : ShelterMembership {
-
-    // Field names are read by boot configuration tests through reflection (jdbc, write, read, statistics, clock).
-    private val clock: Clock = clock.withZone(ZoneId.of("Asia/Seoul"))
-
-    constructor(
-        jdbc: JdbcOperations,
-        write: TransactionOperations,
-        read: TransactionOperations,
-        statistics: TransactionOperations,
-        shelters: ShelterLookup,
-        clock: Clock,
-    ) : this(jdbc, write, read, statistics, shelters, clock, Supplier { LocalDateTime.now() })
 
     override fun submit(currentUserId: Long, shelterName: String?): Application {
         return write.execute {
@@ -63,13 +43,13 @@ class JdbcShelterMembership(
                 throw rejected(Reason.CONFLICT)
             }
             val stripped = text(shelterName, 100)
-            val requested = now.get()
+            val requested = LocalDateTime.now(clock)
             val id: Long? = jdbc.queryForObject(
                 INSERT_APPLICATION,
                 Long::class.javaObjectType,
                 currentUserId,
                 stripped,
-                utcTimestamp(requested),
+                requested,
             )
             Application(id, currentUserId, stripped, Status.PENDING, requested, null, null, null, null)
         }!!
@@ -135,12 +115,12 @@ class JdbcShelterMembership(
             if (shelter == null || shelter.id == null || care != shelter.careRegNo) {
                 throw rejected(Reason.SHELTER_UNAVAILABLE)
             }
-            val reviewed = now.get()
+            val reviewed = LocalDateTime.now(clock)
             val updated = review(locked.row, Status.APPROVED, reviewer.id, reviewed, review, care)
             if (jdbc.update(
                     APPROVE_APPLICATION,
                     reviewer.id,
-                    utcTimestamp(reviewed),
+                    reviewed,
                     review,
                     care,
                     id,
@@ -149,7 +129,7 @@ class JdbcShelterMembership(
                 throw stale()
             }
             // JPA auditing runs only for the changed user; nickname/password remain untouched.
-            if (jdbc.update(PROMOTE_USER, care, utcTimestamp(now.get()), locked.user.id) != 1) {
+            if (jdbc.update(PROMOTE_USER, care, LocalDateTime.now(clock), locked.user.id) != 1) {
                 throw stale()
             }
             admin(updated, locked.user)
@@ -161,9 +141,9 @@ class JdbcShelterMembership(
             val reviewer = administrator(currentUserId)
             val locked = lock(id)
             val review = text(reason, 1000)
-            val reviewed = now.get()
+            val reviewed = LocalDateTime.now(clock)
             val updated = review(locked.row, Status.REJECTED, reviewer.id, reviewed, review, locked.row.careRegNo)
-            if (jdbc.update(REJECT_APPLICATION, reviewer.id, utcTimestamp(reviewed), review, id) != 1) {
+            if (jdbc.update(REJECT_APPLICATION, reviewer.id, reviewed, review, id) != 1) {
                 throw stale()
             }
             admin(updated, user(locked.row.userId, false))
@@ -203,14 +183,14 @@ class JdbcShelterMembership(
             val daily = jdbc.query(
                 SELECT_DAILY,
                 RowMapper { rs, _ -> Daily(rs.getObject("requested_date", LocalDate::class.java), rs.getLong("requested_count")) },
-                utcTimestamp(previous.atStartOfDay()),
-                utcTimestamp(endDate.plusDays(1).atStartOfDay()),
+                previous.atStartOfDay(),
+                endDate.plusDays(1).atStartOfDay(),
             )
             val reviews = jdbc.query(
                 SELECT_REVIEWS,
                 RowMapper { rs, _ -> ReviewCount(Status.valueOf(rs.getString("status")), rs.getLong("review_count")) },
-                utcTimestamp(startDate.atStartOfDay()),
-                utcTimestamp(endDate.plusDays(1).atStartOfDay()),
+                startDate.atStartOfDay(),
+                endDate.plusDays(1).atStartOfDay(),
             )
             Statistics(
                 startDate,
@@ -349,10 +329,10 @@ class JdbcShelterMembership(
             "SELECT id FROM pawbridge_user.shelter_applications " +
                 "WHERE user_id=? AND care_reg_no=? AND status='APPROVED' ORDER BY id DESC LIMIT 1"
         private const val SELECT_DAILY =
-            "SELECT CAST(requested_at+INTERVAL '9 hours' AS date) AS requested_date,count(*) AS requested_count " +
+            "SELECT CAST(requested_at AS date) AS requested_date,count(*) AS requested_count " +
                 "FROM pawbridge_user.shelter_applications WHERE requested_at>=? AND requested_at<? " +
-                "GROUP BY CAST(requested_at+INTERVAL '9 hours' AS date) " +
-                "ORDER BY CAST(requested_at+INTERVAL '9 hours' AS date)"
+                "GROUP BY CAST(requested_at AS date) " +
+                "ORDER BY CAST(requested_at AS date)"
         private const val SELECT_REVIEWS =
             "SELECT status,count(*) AS review_count FROM pawbridge_user.shelter_applications " +
                 "WHERE reviewed_at>=? AND reviewed_at<? AND status IN ('APPROVED','REJECTED') GROUP BY status"
@@ -417,21 +397,7 @@ class JdbcShelterMembership(
         private fun stale(): RuntimeException =
             OptimisticLockingFailureException("Shelter membership row changed concurrently")
 
-        private fun utc(): Calendar = Calendar.getInstance(TimeZone.getTimeZone("UTC"))
-
-        private fun utcTimestamp(time: LocalDateTime?): SqlValue = object : SqlValue {
-            override fun setValue(statement: PreparedStatement, index: Int) {
-                statement.setTimestamp(index, Timestamp.valueOf(time), utc())
-            }
-
-            override fun cleanup() {
-            }
-        }
-
-        private fun time(rs: ResultSet, column: String): LocalDateTime? {
-            val value: Timestamp? = rs.getTimestamp(column, utc())
-            return value?.toLocalDateTime()
-        }
+        private fun time(rs: ResultSet, column: String): LocalDateTime? = rs.getObject(column, LocalDateTime::class.java)
 
         private fun review(
             row: Row,

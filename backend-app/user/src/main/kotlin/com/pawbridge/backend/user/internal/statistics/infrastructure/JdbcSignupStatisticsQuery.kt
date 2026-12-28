@@ -8,7 +8,6 @@ import org.springframework.jdbc.core.RowMapper
 import org.springframework.transaction.support.TransactionOperations
 import java.time.Clock
 import java.time.LocalDate
-import java.time.ZoneId
 
 class JdbcSignupStatisticsQuery(
     private val jdbc: JdbcOperations,
@@ -21,7 +20,7 @@ class JdbcSignupStatisticsQuery(
 
     override fun periods(): SignupPeriods =
         readOnlyTransaction.execute { _ ->
-            val today = LocalDate.now(clock.withZone(SEOUL))
+            val today = LocalDate.now(clock)
             val last7DaysStart = today.minusDays(6)
             val last30DaysStart = today.minusDays(29)
             val thisMonthStart = today.withDayOfMonth(1)
@@ -50,14 +49,12 @@ class JdbcSignupStatisticsQuery(
     private companion object {
         // The trailing newline matches the former Java text block; unit tests compare the SQL text exactly.
         private val DAILY_SQL = """
-            SELECT CAST(created_at + INTERVAL '9 hours' AS DATE) AS signup_date, count(*) AS signup_count
+            SELECT CAST(created_at AS DATE) AS signup_date, count(*) AS signup_count
             FROM pawbridge_user.users
-            WHERE CAST(created_at + INTERVAL '9 hours' AS DATE) BETWEEN ? AND ?
-            GROUP BY CAST(created_at + INTERVAL '9 hours' AS DATE)
-            ORDER BY CAST(created_at + INTERVAL '9 hours' AS DATE)
+            WHERE CAST(created_at AS DATE) BETWEEN ? AND ?
+            GROUP BY CAST(created_at AS DATE)
+            ORDER BY CAST(created_at AS DATE)
         """.trimIndent() + "\n"
-
-        private val SEOUL = ZoneId.of("Asia/Seoul")
 
         private fun fill(startDate: LocalDate, endDate: LocalDate, rows: List<DailySignupStats>): List<DailySignupStats> {
             val counts = rows.associate { stats -> stats.date to stats.count }

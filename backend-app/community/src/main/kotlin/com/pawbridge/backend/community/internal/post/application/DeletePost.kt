@@ -20,10 +20,10 @@ class DeletePost(
     }
 
     private fun delete(post: PostSnapshot) {
-        // The reader transaction has returned its connection before external I/O begins.
-        media.remove(post.imageUrls())
-        // Media is best effort. A later DB rollback or unknown commit never restores or retries it.
         // Retain the actual post author in the existing locking mutation; no special caller ID bypass is used.
         deletion.delete(post.postId(), post.authorId())
+        // 사진은 글 삭제가 커밋된 뒤에만 지운다. 먼저 지우면 글 삭제가 실패했을 때 글은 남고 사진만 사라진다.
+        // 커밋 결과를 알 수 없거나 사진 삭제가 실패하면 파일이 저장소에 남을 수 있다.
+        media.remove(post.imageUrls())
     }
 }

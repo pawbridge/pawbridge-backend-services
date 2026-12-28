@@ -14,6 +14,7 @@ import org.springframework.http.HttpHeaders
 import org.springframework.http.InvalidMediaTypeException
 import org.springframework.http.MediaType
 import org.springframework.http.ResponseEntity
+import org.springframework.security.web.firewall.RequestRejectedException
 import org.springframework.web.bind.annotation.ExceptionHandler
 import org.springframework.web.bind.annotation.RestControllerAdvice
 import org.springframework.web.context.request.async.AsyncRequestTimeoutException
@@ -56,6 +57,11 @@ class NoteStreamExceptionHandler {
     @ExceptionHandler(MethodArgumentTypeMismatchException::class)
     fun invalidRequest(request: HttpServletRequest, response: HttpServletResponse): ResponseEntity<Map<String, String>>? =
         error(400, "요청 형식과 로그인 정보를 확인해 주세요.", request, response)
+
+    // 쿼리 값에 NUL이 있다. 아래의 RuntimeException 처리로 가면 요청 탓이 서버 장애(503)로 보인다.
+    @ExceptionHandler(RequestRejectedException::class)
+    fun unusableCharacter(request: HttpServletRequest, response: HttpServletResponse): ResponseEntity<Map<String, String>>? =
+        error(400, "요청에 사용할 수 없는 문자가 있습니다.", request, response)
 
     @ExceptionHandler(ContactMemberUnavailableException::class)
     fun memberUnavailable(request: HttpServletRequest, response: HttpServletResponse): ResponseEntity<Map<String, String>>? =

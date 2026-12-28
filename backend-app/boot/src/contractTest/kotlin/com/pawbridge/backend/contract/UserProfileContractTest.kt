@@ -56,7 +56,7 @@ class UserProfileContractTest : ApiContractTestBase() {
             assertThat(data.get("nickname").asText()).isEqualTo(NICKNAME)
             assertThat(data.get("provider").asText()).isEqualTo("LOCAL")
             assertThat(data.get("role").asText()).`as`("The stored role, not the token role").isEqualTo("ROLE_SHELTER")
-            assertThat(data.get("createdAt").asText()).isEqualTo(shownInJvmZone("2026-10-19 16:00:00.123456"))
+            assertThat(data.get("createdAt").asText()).isEqualTo("2026-10-19T16:00:00.123456")
             for (private in PRIVATE_VALUES + "1997-02-03") {
                 assertThat(reply.text).doesNotContain(private)
             }
@@ -99,7 +99,7 @@ class UserProfileContractTest : ApiContractTestBase() {
         assertThat(withoutCreation.has("createdAt")).`as`("The key stays").isTrue()
         assertThat(withoutCreation.get("createdAt").isNull).isTrue()
         execute("UPDATE pawbridge_user.users SET created_at = '2026-10-19 23:59:59.654321' WHERE user_id = ?", ME)
-        assertThat(profile(token).data.get("createdAt").asText()).isEqualTo(shownInJvmZone("2026-10-19 23:59:59.654321"))
+        assertThat(profile(token).data.get("createdAt").asText()).isEqualTo("2026-10-19T23:59:59.654321")
     }
 
     @Test

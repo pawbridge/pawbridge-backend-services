@@ -11,5 +11,6 @@ interface StorePaymentOrders {
         val status: String?,
     )
 
-    fun getOrder(orderUuid: String?): Order
+    /** 주문이 없으면 null이다. */
+    fun getOrder(orderUuid: String?): Order?
 }

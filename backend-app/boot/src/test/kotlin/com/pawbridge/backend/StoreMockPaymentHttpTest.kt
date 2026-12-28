@@ -92,19 +92,10 @@ class StoreMockPaymentHttpTest {
         )
     }
 
-    @ParameterizedTest
-    @ValueSource(strings = ["state", "runtime"])
-    fun `대기 상태가 아닌 주문이거나 이벤트가 실패했을 때__결제하면__내부 정보 없이 공통 서버 오류를 준다`(
-        failure: String,
-    ) {
+    @Test
+    fun `이벤트가 실패했을 때__결제하면__내부 정보 없이 공통 서버 오류를 준다`() {
         // given
-        val thrown: RuntimeException = if (failure == "state") {
-            IllegalStateException("Order is not in PENDING state. Current: PAID")
-        } else {
-            RuntimeException("Failed to publish payment event")
-        }
-
-        every { payments.processPayment(any()) } throws thrown
+        every { payments.processPayment(any()) } throws RuntimeException("Failed to publish payment event")
 
         // when
         val result = mvc.perform(verified("POST", "/api/v1/orders/41/payment"))

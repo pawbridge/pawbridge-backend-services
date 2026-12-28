@@ -67,15 +67,18 @@ abstract class AnimalRepositoryContractBase : ApiContractTestBase() {
         color: String? = "갈색",
         specialMark: String? = null,
         description: String? = null,
+        happenPlace: String? = "합성 장소",
+        weight: String? = null,
+        neuterStatus: String = "UNKNOWN",
     ) {
         execute(
             "INSERT INTO pawbridge_animal.animals(id, created_at, updated_at, api_source, apms_desertion_no, apms_notice_no, " +
                 "apms_updated_at, birth_year, breed, color, description, favorite_count, gender, happen_date, happen_place, " +
-                "neuter_status, notice_end_date, notice_start_date, special_mark, species, status, shelter_id) " +
-                "VALUES (?, ?::timestamp, ?::timestamp, ?, ?, ?, ?::timestamp, ?, ?, ?, ?, ?, ?, ?::date, '합성 장소', " +
-                "'UNKNOWN', ?::date, '2026-02-01', ?, ?, ?, ?)",
+                "neuter_status, notice_end_date, notice_start_date, special_mark, species, status, shelter_id, weight) " +
+                "VALUES (?, ?::timestamp, ?::timestamp, ?, ?, ?, ?::timestamp, ?, ?, ?, ?, ?, ?, ?::date, ?, " +
+                "?, ?::date, '2026-02-01', ?, ?, ?, ?, ?)",
             id, createdAt, createdAt, apiSource, desertionNo, noticeNo, apmsUpdatedAt, birthYear, breed, color, description,
-            favoriteCount, gender, happenDate, noticeEnd, specialMark, species, status, shelter,
+            favoriteCount, gender, happenDate, happenPlace, neuterStatus, noticeEnd, specialMark, species, status, shelter, weight,
         )
     }
 }

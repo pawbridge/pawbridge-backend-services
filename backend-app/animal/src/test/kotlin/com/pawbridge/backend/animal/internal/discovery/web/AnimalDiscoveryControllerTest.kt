@@ -58,7 +58,7 @@ class AnimalDiscoveryControllerTest {
     }
 
     @Test
-    fun `검색 결과 한 건이 있을 때__기본 목록을 조회하면__일곱 개 페이지 필드와 기본 정렬로 조회하고 요약에는 상세 전용 필드를 싣지 않는다`() {
+    fun `검색 결과 한 건이 있을 때__기본 목록을 조회하면__일곱 개 페이지 필드와 기본 정렬로 조회하고 요약에 카드가 쓰는 발견 정보와 생김새를 싣는다`() {
         // given
         every { animals.search(any(), any()) } returns Page(listOf(summary()), 0, 20, 1, 1, true, true)
 
@@ -77,7 +77,11 @@ class AnimalDiscoveryControllerTest {
         assertThat(body.path("content").get(0).path("createdAt").asText()).isEqualTo("2026-09-01T13:14:15.123456")
         assertThat(body.path("content").get(0).has("birthYear")).isFalse()
         assertThat(body.path("content").get(0).has("age")).isFalse()
-        assertThat(body.path("content").get(0).has("weight")).isFalse()
+        assertThat(body.path("content").get(0).path("happenDate").asText()).isEqualTo("2026-08-30")
+        assertThat(body.path("content").get(0).path("happenPlace").asText()).isEqualTo("시장 앞")
+        assertThat(body.path("content").get(0).path("color").asText()).isEqualTo("흰색")
+        assertThat(body.path("content").get(0).path("weight").asText()).isEqualTo("3.2(Kg)")
+        assertThat(body.path("content").get(0).path("neuterStatus").asText()).isEqualTo("NO")
         val page = slot<PageRequest>()
         verify(exactly = 1) { animals.search(Search.empty(), capture(page)) }
         assertThat(page.captured).isEqualTo(PageRequest(0, 20, listOf(Order("createdAt", false)), true))
@@ -285,8 +289,8 @@ class AnimalDiscoveryControllerTest {
 
     private fun summary(): Summary {
         return Summary(
-            72L, "N-72", Species.DOG, "말티즈", Gender.FEMALE, null, null, null,
-            AnimalStatus.PROTECT, LocalDate.of(2026, 9, 11), "one", 0, 8L, "보호소",
+            72L, "N-72", Species.DOG, "말티즈", Gender.FEMALE, NeuterStatus.NO, null, null, "3.2(Kg)", "흰색", null,
+            AnimalStatus.PROTECT, LocalDate.of(2026, 9, 11), "시장 앞", LocalDate.of(2026, 8, 30), "one", 0, 8L, "보호소",
             LocalDateTime.of(2026, 9, 1, 13, 14, 15, 123456000),
         )
     }

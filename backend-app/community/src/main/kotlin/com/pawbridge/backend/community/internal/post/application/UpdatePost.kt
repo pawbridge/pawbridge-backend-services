@@ -34,13 +34,17 @@ class UpdatePost(
         var imageUrls: List<String>? = null
         // One empty multipart file still requests replacement; the uploader then returns an empty list.
         if (!files.isEmpty()) {
-            remover.remove(previous.imageUrls())
+            PostMediaTypes.requireSupported(files)
             imageUrls = uploader.upload(files)
         }
         val nickname = nickname(previous.authorId())
         // Reader, media and nickname I/O have finished before the short locking writer transaction.
         // The stored author is post data, never the admin caller's identity. The writer still locks and rechecks it.
         val post = modification.update(previous.postId(), previous.authorId(), title, content, imageUrls)
+        // 기존 첨부는 글이 새 첨부로 저장된 뒤에만 지운다. 먼저 지우면 업로드나 저장이 실패했을 때 글의 사진이 사라진다.
+        if (imageUrls != null) {
+            remover.remove(previous.imageUrls())
+        }
         return PostDetails(
             post.postId(),
             post.authorId(),

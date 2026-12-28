@@ -2,6 +2,7 @@ package com.pawbridge.backend
 
 import com.pawbridge.backend.boot.configuration.LocalLoginConfiguration
 import com.pawbridge.backend.boot.configuration.ReadSecurityConfiguration
+import com.pawbridge.backend.boot.configuration.ServiceClockConfiguration
 import com.pawbridge.backend.user.internal.login.application.LocalLogin
 import com.pawbridge.backend.user.internal.session.application.IssuedRefreshToken
 import com.ninjasquad.springmockk.MockkBean
@@ -35,7 +36,12 @@ import java.util.Optional
     excludeAutoConfiguration = [UserDetailsServiceAutoConfiguration::class],
 )
 @ContextConfiguration(
-    classes = [LocalLoginConfiguration::class, ReadSecurityConfiguration::class, F3TestInputs.SecurityInputs::class],
+    classes = [
+        LocalLoginConfiguration::class,
+        ReadSecurityConfiguration::class,
+        F3TestInputs.SecurityInputs::class,
+        ServiceClockConfiguration::class,
+    ],
 )
 class LocalLoginCorsHttpTest {
     @Autowired

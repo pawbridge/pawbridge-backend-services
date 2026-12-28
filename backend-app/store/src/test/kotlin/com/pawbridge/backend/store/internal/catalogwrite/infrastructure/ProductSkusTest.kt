@@ -59,6 +59,7 @@ class ProductSkusTest {
         )
 
         every { options.findAllByIdWithLock(any()) } returns listOf(first, second)
+        every { skus.existsBySkuCodeIn(any()) } returns false
         every { skus.save(any()) } answers { firstArg<ProductSKU>() }
         every { links.save(any()) } answers { firstArg<SKUValue>() }
 

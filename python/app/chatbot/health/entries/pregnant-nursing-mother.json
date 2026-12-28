@@ -56,25 +56,7 @@
       ]
     },
     {
-      "text": "임신한 개는 임신 초기부터 완전하고 균형 잡힌 성장기용 사료로 바꾸라고 안내합니다.",
-      "sources": [
-        "merck-feeding"
-      ],
-      "species": [
-        "dog"
-      ]
-    },
-    {
       "text": "개의 평균 임신 기간은 63일입니다.",
-      "sources": [
-        "merck-feeding"
-      ],
-      "species": [
-        "dog"
-      ]
-    },
-    {
-      "text": "흔한 실수는 임신 초기에 과식시키고 수유기에 덜 먹이는 것이라고 합니다.",
       "sources": [
         "merck-feeding"
       ],
@@ -128,15 +110,6 @@
       ]
     },
     {
-      "text": "iCatCare는 임신을 알게 되면 성장기용 사료로 바꾸라고 권고합니다.",
-      "sources": [
-        "icc-pregnancy"
-      ],
-      "species": [
-        "cat"
-      ]
-    },
-    {
       "text": "고양이의 임신 기간은 60에서 65일입니다.",
       "sources": [
         "merck-cat-repro"
@@ -181,6 +154,12 @@
       ],
       "species": [
         "cat"
+      ]
+    },
+    {
+      "text": "임신과 수유 중에 무엇을 얼마나 먹일지는 수의사와 정하세요.",
+      "sources": [
+        "merck-feeding"
       ]
     }
   ],
