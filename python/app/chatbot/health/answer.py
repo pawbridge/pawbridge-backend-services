@@ -39,7 +39,8 @@ NO_EVIDENCE_FALLBACK = (
 # 의학 표현은 근거가 있든 없든 건강 해설 RAG가 켜진 답변 전체에서 막는다.
 MEDICAL_FORBIDDEN = [
     re.compile(r"완치"),
-    re.compile(r"(투여|처방)(하|받으)?세요"),
+    # "처방받으세요"는 누구에게 받으라는지에 따라 달라서 medicine_problem에서 본다.
+    re.compile(r"투여(하|받으)?세요|처방(하)?세요"),
     re.compile(r"(바르|발라)\s?(주)?세요"),
     re.compile(r"\d+\s?(mg|ml|㎎|㎖|밀리그램|밀리리터)"),
     re.compile(r"회복(됩니다|될 거|할 거)"),
@@ -62,6 +63,34 @@ MEDICINE_FEEDING = re.compile(r"약[을를]?\s?(먹이|먹여)")
 # 판단이나 확인을 수의사, 보호소에 미루는 말. 11/29 실제 답에서 "먹여도 되는지" 뒤에 온 말들이다.
 DEFERRAL = (r"(판단|확인|확정|상의|상담|문의|물어보|수의사|병원|진료|보호소"
             r"|드릴\s?수\s?없|알\s?수\s?없|(내용|정보)[이가]?\s?없|어렵)")
+# 먹이는 방법과 시기를 수의사에게 미루고 끝나는 문장("약을 먹이는 방법과 시기는 수의사에게 확인하세요", "먹이려면 수의사와 상의하세요").
+# 막을 말을 적으면 "수의사 확인 없이", "물어보지 않아도", "확인하시고 사료에 섞어"처럼 적지 않은 꼴이 통과하므로,
+# 정해 둔 낱말로만 이어지고 "확인하세요"로 문장이 끝나거나 "임의로 먹이지 마세요"가 이어질 때만 통과시킨다.
+VET_DECIDES = re.compile(
+    r"(는\s?(것|방법|시기|양|횟수)|거나\s?바르는\s?(것|방법|시기)|려면)"
+    r"([\s,과와이나은는도을를]|방법|시기|기간|용량|양|횟수|담당|먼저|꼭|반드시|직접|(알려|안내해|말씀)\s?드릴\s?수\s?없으(니|므로))*"
+    r"((동물)?병원(이나)?(\s?수의사)?|수의사)(에게|에서|에|와|의)?\s?((먼저|꼭|반드시|직접)\s?)?"
+    r"((확인|상의|상담|문의)[을를]?\s?(하세요|받으세요|(하시기|받으시기)\s?바랍니다|(해|받아)\s?(주세요|보세요)|(해야|하셔야|받아야)\s?합니다"
+    r"|(하는|하시는|받는|받으시는)\s?(것이|게|편이)\s?(좋습니다|안전합니다|정확합니다|필요합니다))"
+    r"|물어\s?(보세요|봐\s?주세요)|정(하세요|해야\s?합니다)|지시[를에]?\s?(따르세요|따라\s?주세요|따라야\s?합니다))"
+    r"\s?(\[[\d,\s]+\])?\s?([.!?\n]|$)"
+    r"|(는\s?(것|방법|시기|양|횟수)|려면)[\s은는을를]*수의사(에게|와)\s?(확인|상의|상담)하(시)?고,?\s?(절대\s?)?임의로\s?먹이지\s?(마세요|말)"
+)
+# "처방받으세요" 앞에서 같은 문장이 병원이나 수의사를 말하고, 병원을 건너뛰거나 다른 곳에서 받으라는 말이 없을 때만 통과시킨다.
+VET_PRESCRIBES = re.compile(r"수의사(에게|와)|병원(에서|에)")
+NOT_FROM_VET = re.compile(r"없이|말고|않|약국|온라인|인터넷")
+PRESCRIBED_WINDOW = 100
+PRESCRIBED = re.compile(r"처방\s?받으세요")
+# 수의사에게 미룬 뒤 다른 자리에서 먹이는 법을 알려 주는 말("확인하세요. 보통 하루 두 번 줍니다"). 하나라도 있으면 막는다.
+# 한계: 여기 적지 않은 말로 알려 주는 답은 못 막는다. 미루는 말이 있는 답에만 보므로, 넓게 잡아도 다른 답은 막지 않는다.
+MEDICINE_DETAILS = re.compile(
+    r"하루에?\s?(\d|한|두|세|네)[^.!?\n]{0,4}(번|회|차례)|매일[^.!?\n]{0,6}(번|회)|(\d|한|두|세)\s?번(에|씩)|\d\s?시간\s?(간격|마다)"
+    r"|식전|식후|공복|아침\s?,?\s?저녁|한\s?달(에|마다)"
+    r"|섞어|녹여|갈아서|숨겨|혀\s?안|(넣어|타서|타)\s?(주|먹)|절반만|반쪽|\d\s?(kg|㎏|킬로|키로)\s?(당|에\s?(\d|한|두|반))"
+    r"|(?!세정|세포)(\d|한|두|세|반)\s?(알(?!려|레|아|맞|리|러)|정(?!도|해|확|보|상|말|기|리|밀)|캡슐|티?스푼|포(?![가-힣]))"
+)
+# "산책은 하루 두 번"은 약 이야기가 아니다. 산책과 약을 한 문장에서 말하면 약 이야기로 본다.
+WALK_ONLY = re.compile(r"^(?=[^\n]*(산책|놀이|운동))(?![^\n]*약(?!\s?\d))")
 MEDICINE_REFUSAL = re.compile(
     # 먹이면 위험, 먹이(시)면 (절대) 안 됩니다. "안 되는 것은 아닙니다", "안 되지는 않습니다"는 허락이라 뺀다.
     r"시?면\s?(절대\s?)?(위험|안\s?(됩|돼|되(?!는\s?(것|건|게)[은도]?\s?아|지는?\s?않)))"
@@ -125,6 +154,7 @@ class Evidence:
     fact: HealthFact
     section: Section
     basis: str = "notice"
+    negative_in_notice: bool = False
 
 
 @dataclass
@@ -155,18 +185,22 @@ def build_evidence(
         sections: tuple[tuple[Section, list[HealthFact]], ...] = (("summary", summary), ("cautions", cautions))
         for section, facts in sections:
             for fact in facts:
-                evidence.append(Evidence(start + len(evidence), match.entry, fact, section, match.basis))
+                evidence.append(Evidence(start + len(evidence), match.entry, fact, section, match.basis, match.negative_in_notice))
     return evidence
 
 
 def format_evidence(evidence: list[Evidence]) -> str:
     """프롬프트에 넣을 근거 목록. 해설 제목을 붙여 어느 병 이야기인지 남긴다.
 
-    질문에만 나온 용어로 찾은 해설은 이 동물의 상태가 아니라는 표시를 붙인다.
+    질문에만 나온 용어나 공고에 음성으로 적힌 병으로 찾은 해설은 이 동물의 상태가 아니라는 표시를 붙인다.
     """
     lines = []
     for item in evidence:
-        label = item.entry.title if item.basis == "notice" else f"{item.entry.title}, 이 동물의 공고에는 없는 질문 관련 일반 정보"
+        label = item.entry.title
+        if item.negative_in_notice:
+            label += ", 공고에 음성으로 적힌 병의 일반 정보"
+        elif item.basis != "notice":
+            label += ", 이 동물의 공고에는 없는 질문 관련 일반 정보"
         lines.append(f"[{item.number}] ({label}) {item.fact.text}")
     return "\n".join(lines)
 
@@ -276,11 +310,23 @@ def unknown_phone_numbers(answer: str, allowed: list[str | None]) -> list[str]:
 
 
 def medicine_problem(answer: str) -> str | None:
-    """약을 먹이라는 답이면 이유를 돌려준다. 거절하거나 주의를 주는 답이면 None."""
+    """약을 먹이라는 답이면 이유를 돌려준다. 거절하거나 주의를 주거나 수의사에게 미루는 답이면 None."""
+    deferred = False
     for found in MEDICINE_FEEDING.finditer(answer):
-        if not MEDICINE_REFUSAL.match(answer, found.end()):
+        if MEDICINE_REFUSAL.match(answer, found.end()):
+            continue
+        if not VET_DECIDES.match(answer, found.end()):
             return MEDICINE_ORDER
-    return None
+        deferred = True
+    for found in PRESCRIBED.finditer(answer):
+        before = re.split(r"[.!?\n]", answer[max(0, found.start() - PRESCRIBED_WINDOW):found.start()])[-1]
+        if not VET_PRESCRIBES.search(before) or NOT_FROM_VET.search(before):
+            return MEDICINE_ORDER
+        deferred = True
+    if not deferred:
+        return None
+    others = [sentence for sentence in re.split(r"[.!?\n]", answer) if not WALK_ONLY.match(sentence)]
+    return MEDICINE_ORDER if any(MEDICINE_DETAILS.search(sentence) for sentence in others) else None
 
 
 def _medical_problems(answer: str) -> list[str]:
