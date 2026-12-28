@@ -80,6 +80,9 @@ class SafeHybridRetriever:
     def blocked_entry_ids(self, notice_text, question, species):
         return self._rule.blocked_entry_ids(notice_text, question, species)
 
+    def diseases_negative_in_notice(self, notice_text, query, species):
+        return self._rule.diseases_negative_in_notice(notice_text, query, species)
+
     def search_tool(self, notice_text, query, original_question, species):
         """에이전트 검색 도구용 하이브리드. 규칙은 모델이 바꾼 검색어로 찾고, 벡터는 두 질의가 합의한 해설만 더한다.
 

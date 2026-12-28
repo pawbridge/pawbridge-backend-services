@@ -13,6 +13,7 @@ from app.chatbot.health.retriever import RuleHealthRetriever
 from app.chatbot.prompt_builder import (
     AGENT_ANSWER_FORMAT,
     GENERAL_RULES,
+    NOTICE_RULES,
     SERVICE_FACTS,
     build_agent_prompt,
     build_general_agent_prompt,
@@ -21,9 +22,9 @@ from app.chatbot.router import AnimalContext, ShelterContext
 from app.entrypoints.chatbot_api import app
 from tests.test_chatbot_agent import AGENT_ENV, COUGH, HEARTWORM, RUNNY, FixedProvider, ScriptedChatModel, call, reply
 
-# 2026-12-26 유료 평가(진료 안내 먼저 규칙, Haiku 5.5, 공고 있는 질문 150건)를 거친 공고 있는 지시문. 공고 있는 경로는 평가를 거친 문장이라
+# 2026-12-28 유료 평가(음성으로 적힌 병과 운동 제한 규칙, Haiku 5.5, 공고 있는 질문 94건)를 거친 공고 있는 지시문. 공고 있는 경로는 평가를 거친 문장이라
 # 다른 경로를 고치면서 한 글자도 바뀌면 안 된다. 바꾸려면 평가를 다시 하고 이 값을 고친다.
-DETAIL_PROMPT_SHA256 = "cb2f0edd1ec47b8065ab92fb7049a2227781019080db391f16b9df1382340f08"
+DETAIL_PROMPT_SHA256 = "0962d404e3ca238ac26579ac97938a57ec1c898e3a015c2a428707d194c73aaa"
 
 
 class DetailPromptUnchangedTest(unittest.TestCase):
@@ -53,6 +54,8 @@ class GeneralAgentPromptTest(unittest.TestCase):
         self.assertNotIn("find_similar_animals", prompt)
         self.assertNotIn("[보호소 정보]", prompt)
         self.assertNotIn("보호동물 공고 요약", prompt)
+        for rule in NOTICE_RULES:
+            self.assertNotIn(rule, prompt)
         self.assertTrue(prompt.endswith(AGENT_ANSWER_FORMAT))
 
 
