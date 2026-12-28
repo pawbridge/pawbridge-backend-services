@@ -38,7 +38,8 @@ ENTRIES = [
     make_entry("parvovirus-positive", ["파보"], "positive"),
     make_entry("infection-test-negative", ["파보", "코로나", "지알디아"], "negative"),
     make_entry("giardia-positive", ["지알디아"], "positive"),
-    make_entry("vaccination-notation-dog", ["종합백신", "코로나장염"], "vaccination"),
+    make_entry("vaccination-notation-dog", ["종합백신", "코로나장염", "켄넬코프"], "vaccination"),
+    make_entry("dog-respiratory", ["켄넬코프"], "positive"),
     make_entry("rabies-vaccination", ["광견병"], "vaccination", species=("dog", "cat")),
     make_entry("skin-disease", ["피부병", "피부염"], "any", species=("dog", "cat")),
     make_entry("cat-upper-respiratory", ["허피스", "콧물", "눈곱"], "any", species=("cat",)),
@@ -87,6 +88,8 @@ class RuleHealthRetrieverTest(unittest.TestCase):
             ("파보 음성", "지알디아", "DOG", []),  # 같은 음성 해설을 쓰지만 공고에 없는 병
             ("파보 양성, 지알디아 음성", "지알디아", "DOG", ["giardia-positive"]),
             ("파보 양성, 지알디아 음성", "파보", "DOG", []),
+            ("코로나장염 음성", "켄넬코프", "DOG", []),  # 같은 접종 해설을 쓰지만 다른 병
+            ("파보 음성. 재검 파보 양성", "파보", "DOG", []),  # 양성으로도 적힌 병
             ("심장사상충 음성", "음성", "DOG", []),
             ("심장사상충 양성", "사상충", "DOG", []),
             ("파보 키트 검사", "파보", "DOG", []),
@@ -107,7 +110,8 @@ class RuleHealthRetrieverTest(unittest.TestCase):
             ("심장사상충 없음", "심장사상충 증상이 뭐예요?", "heartworm-positive", "question", False),
             ("파보 키트 검사", "파보 양성이면 위험한가요?", "parvovirus-positive", "question", False),
             ("파보 음성", "지알디아가 뭐예요?", "giardia-positive", "question", False),
-            ("심장사상충 양성", "심장사상충 증상이 뭐예요?", "heartworm-positive", "notice", False),
+            ("파보바이러스 집중치료중", "파보 증상이 뭐예요?", "parvovirus-positive", "notice", False),  # 결과는 없어도 앓는다고 적혔다
+            ("파보,지알디아키트검사, 피부병 치료중", "파보 증상이 뭐예요?", "parvovirus-positive", "question", False),  # 검사 이름만 적힌 목록
         ]
         for notice, question, entry_id, basis, negative in cases:
             with self.subTest(notice=notice, question=question):

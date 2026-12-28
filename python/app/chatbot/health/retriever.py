@@ -9,7 +9,7 @@ import unicodedata
 from dataclasses import dataclass
 from typing import Protocol
 
-from app.chatbot.health.context import Hit, Reading, read_context, read_together
+from app.chatbot.health.context import DISEASE_SIGNS, Hit, Reading, read_context, read_together
 from app.chatbot.health.knowledge import HealthEntry
 
 MAX_RESULTS = 3
@@ -19,6 +19,9 @@ CONTEXT_ORDER = {"positive": 0, "any": 0, "negative": 1, "vaccination": 2}
 # 공고에 낱말은 있지만 이 동물의 상태는 아닌 문맥과, 그 낱말의 일반 정보를 찾을 때 쓸 문맥
 NOT_A_STATE: dict[str, str | None] = {"unknown": None, "unvaccinated": "vaccination"}
 HANGUL = re.compile(r"[가-힣]")
+# '파보바이러스 집중치료중'처럼 병 이름과 치료 사이에 낱말이 끼어도 읽는 길이와, 다른 이야기로 넘어가는 자리
+ILL_WINDOW = 14
+NOTE_BREAK = re.compile(r"[,./\n]")
 
 
 @dataclass(frozen=True)
@@ -120,11 +123,8 @@ class RuleHealthRetriever:
         notice_hits = self._find(normalize_text(notice_text), in_notice=True)
         question_hits = self._find(normalize_text(question), in_notice=False)
 
-        # 공고만 보고 붙는 해설. 이 동물의 상태로 말해도 되는 것은 이것뿐이다.
-        stated = {
-            entry.id for alias, context in notice_hits
-            for entry in self._choose_entries(alias, context, wanted_species, allow_positive_fallback=False)
-        }
+        stated = self._stated_entry_ids(notice_hits, wanted_species)
+        named_as_ill = self._named_as_ill_entry_ids(normalize_text(notice_text))
         results: dict[str, HealthMatch] = {}
         # 사용자가 직접 물은 용어를 먼저 둔다. 문맥은 질문에 없으면 공고에서 가져온다.
         for alias, context in question_hits:
@@ -137,8 +137,9 @@ class RuleHealthRetriever:
             for chosen in self._choose_entries(alias, used_context, wanted_species, allow_positive_fallback=not in_notice):
                 reason = f"질문의 '{alias}'({used_context or '문맥 없음'})"
                 # "심장사상충 음성" 공고에 "심장사상충에 감염되면 어떻게 돼요?"라고 물으면 질문의 '감염' 때문에 병 해설을 찾지만,
-                # 공고가 말하는 상태가 아니므로 일반 정보다.
-                basis = "notice" if chosen.id in stated else "question"
+                # 공고가 말하는 상태가 아니므로 일반 정보다. "파보 치료중"은 결과가 없어도 공고에 적힌 병이다.
+                ill = in_notice and notice_context is None and chosen.id in named_as_ill
+                basis = "notice" if chosen.id in stated or ill else "question"
                 negative = basis == "question" and notice_context == "negative"
                 results.setdefault(chosen.id, HealthMatch(chosen, 1.0, reason, basis, negative_in_notice=negative))
         notice_matches: list[HealthMatch] = []
@@ -187,11 +188,15 @@ class RuleHealthRetriever:
         """
         wanted_species = normalize_species(species)
         notice_hits = self._find(normalize_text(notice_text), in_notice=True)
+        # "파보 음성. 재검 파보 양성"처럼 양성으로도 적힌 병은 음성으로 적힌 병이라고 하지 않는다.
+        stated = self._stated_entry_ids(notice_hits, wanted_species)
         found: dict[str, HealthMatch] = {}
         for alias, _ in self._find(normalize_text(query), in_notice=False):
             if self._same_topic_in_notice(alias, notice_hits)[1] != "negative":
                 continue
             for entry in self._choose_entries(alias, "positive", wanted_species, allow_positive_fallback=True):
+                if entry.id in stated:
+                    continue
                 reason = f"공고에 음성인 '{alias}'"
                 found.setdefault(entry.id, HealthMatch(entry, 1.0, reason, "question", negative_in_notice=True))
         return list(found.values())[:MAX_RESULTS]
@@ -255,14 +260,47 @@ class RuleHealthRetriever:
         read_together(text, hits, in_notice)
         return hits
 
+    def _stated_entry_ids(self, notice_hits: list[tuple[str, str | None]], species: str | None) -> set[str]:
+        """공고만 보고 붙는 해설 id. 이 동물의 상태로 말해도 되는 것이다."""
+        return {
+            entry.id for alias, context in notice_hits
+            for entry in self._choose_entries(alias, context, species, allow_positive_fallback=False)
+        }
+
+    def _named_as_ill_entry_ids(self, notice: str) -> set[str]:
+        """'파보 치료중', '홍역 진단'처럼 양성이라는 말 없이 앓는다고 적힌 병의 해설 id.
+
+        결과 없이 이름만 적힌 공고는 대부분 '파보,홍역키트검사, 종합백신' 같은 검사 목록이라, 병 이름 바로 뒤의 말까지 본다.
+        """
+        hits = self._locate(notice, in_notice=True)
+        found = set()
+        for index, hit in enumerate(hits):
+            limit = hits[index + 1].start if index + 1 < len(hits) else len(notice)
+            after = NOTE_BREAK.split(notice[hit.end:min(limit, hit.end + ILL_WINDOW)])[0]
+            if hit.context is None and DISEASE_SIGNS.search(after):
+                found |= {entry.id for entry in self._entries_for(hit.alias) if entry.match.context == "positive"}
+        return found
+
     def _same_topic_in_notice(self, alias: str, notice_hits: list[tuple[str, str | None]]) -> tuple[bool, str | None]:
         """질문의 별칭과 같은 병이나 상태를 가리키는 공고 별칭이 있는지, 있으면 그 문맥은 무엇인지."""
         topic = self._topic(alias)
-        contexts = [context for notice_alias, context in notice_hits if topic & self._topic(notice_alias)]
+        contexts = [
+            context for notice_alias, context in notice_hits
+            if self._shares_topic(topic & self._topic(notice_alias), context)
+        ]
         # '범백 검사 완료, 범백 양성'처럼 상태가 정해진 자리가 따로 있으면 그것을 먼저 따른다.
         settled = [context for context in contexts if context and context not in NOT_A_STATE]
         unsettled = [context for context in contexts if context in NOT_A_STATE]
         return bool(contexts), next(iter(settled + unsettled), None)
+
+    def _shares_topic(self, shared: set[str], context: str | None) -> bool:
+        """함께 가리키는 해설이 접종 해설뿐이면 접종 이야기일 때만 같은 주제다.
+
+        코로나장염과 켄넬코프는 접종 해설이 같지만 다른 병이라, "코로나장염 음성"은 켄넬코프 결과가 아니다.
+        """
+        if context in {"vaccination", "unvaccinated"}:
+            return bool(shared)
+        return any(self._entries[entry_id].match.context != "vaccination" for entry_id in shared)
 
     def _topic(self, alias: str) -> set[str]:
         """별칭이 어느 병이나 상태를 가리키는지 나타내는 해설 id.

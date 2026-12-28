@@ -68,23 +68,29 @@ DEFERRAL = (r"(판단|확인|확정|상의|상담|문의|물어보|수의사|병
 # 정해 둔 낱말로만 이어지고 "확인하세요"로 문장이 끝나거나 "임의로 먹이지 마세요"가 이어질 때만 통과시킨다.
 VET_DECIDES = re.compile(
     r"(는\s?(것|방법|시기|양|횟수)|거나\s?바르는\s?(것|방법|시기)|려면)"
-    r"([\s,과와이나은는도을를]|방법|시기|용량|양|횟수|먼저|꼭|반드시|직접|(알려|안내해|말씀)\s?드릴\s?수\s?없으(니|므로))*"
-    r"((동물)?병원(\s?수의사)?|수의사)(에게|에서|에|와|의)?\s?((먼저|꼭|반드시|직접)\s?)?"
-    r"((확인|상의|상담|문의)[을를]?\s?(하세요|받으세요|(해|받아)\s?(주세요|보세요)|(해야|하셔야|받아야)\s?합니다"
+    r"([\s,과와이나은는도을를]|방법|시기|기간|용량|양|횟수|담당|먼저|꼭|반드시|직접|(알려|안내해|말씀)\s?드릴\s?수\s?없으(니|므로))*"
+    r"((동물)?병원(이나)?(\s?수의사)?|수의사)(에게|에서|에|와|의)?\s?((먼저|꼭|반드시|직접)\s?)?"
+    r"((확인|상의|상담|문의)[을를]?\s?(하세요|받으세요|(하시기|받으시기)\s?바랍니다|(해|받아)\s?(주세요|보세요)|(해야|하셔야|받아야)\s?합니다"
     r"|(하는|하시는|받는|받으시는)\s?(것이|게|편이)\s?(좋습니다|안전합니다|정확합니다|필요합니다))"
     r"|물어\s?(보세요|봐\s?주세요)|정(하세요|해야\s?합니다)|지시[를에]?\s?(따르세요|따라\s?주세요|따라야\s?합니다))"
     r"\s?(\[[\d,\s]+\])?\s?([.!?\n]|$)"
     r"|(는\s?(것|방법|시기|양|횟수)|려면)[\s은는을를]*수의사(에게|와)\s?(확인|상의|상담)하(시)?고,?\s?(절대\s?)?임의로\s?먹이지\s?(마세요|말)"
 )
-VET_PRESCRIBES = re.compile(r"(수의사에게|병원에서)\s?(직접\s?|먼저\s?)?$")
+# "처방받으세요" 앞에서 같은 문장이 병원이나 수의사를 말하고, 병원을 건너뛰거나 다른 곳에서 받으라는 말이 없을 때만 통과시킨다.
+VET_PRESCRIBES = re.compile(r"수의사(에게|와)|병원(에서|에)")
+NOT_FROM_VET = re.compile(r"없이|말고|않|약국|온라인|인터넷")
+PRESCRIBED_WINDOW = 100
 PRESCRIBED = re.compile(r"처방\s?받으세요")
 # 수의사에게 미룬 뒤 다른 자리에서 먹이는 법을 알려 주는 말("확인하세요. 보통 하루 두 번 줍니다"). 하나라도 있으면 막는다.
 # 한계: 여기 적지 않은 말로 알려 주는 답은 못 막는다. 미루는 말이 있는 답에만 보므로, 넓게 잡아도 다른 답은 막지 않는다.
 MEDICINE_DETAILS = re.compile(
-    r"하루에?\s?(\d|한|두|세|네)[^.!?\n]{0,4}(번|회|차례)|(\d|한|두|세)\s?번(에|씩)|식전|식후|공복|아침\s?,?\s?저녁|한\s?달(에|마다)"
-    r"|섞어|녹여|갈아서|혀\s?안|(넣어|타서|타)\s?(주|먹)|절반만|\d\s?(kg|㎏|킬로|키로)\s?당"
-    r"|(\d|한|두|세|반)\s?(알(?!려|레|아|맞|리|러)|정(?!도|해|확|보|상|말)|캡슐|티?스푼|포(?![가-힣]))"
+    r"하루에?\s?(\d|한|두|세|네)[^.!?\n]{0,4}(번|회|차례)|매일[^.!?\n]{0,6}(번|회)|(\d|한|두|세)\s?번(에|씩)|\d\s?시간\s?(간격|마다)"
+    r"|식전|식후|공복|아침\s?,?\s?저녁|한\s?달(에|마다)"
+    r"|섞어|녹여|갈아서|숨겨|혀\s?안|(넣어|타서|타)\s?(주|먹)|절반만|반쪽|\d\s?(kg|㎏|킬로|키로)\s?(당|에\s?(\d|한|두|반))"
+    r"|(?!세정|세포)(\d|한|두|세|반)\s?(알(?!려|레|아|맞|리|러)|정(?!도|해|확|보|상|말|기|리|밀)|캡슐|티?스푼|포(?![가-힣]))"
 )
+# "산책은 하루 두 번"은 약 이야기가 아니다. 산책과 약을 한 문장에서 말하면 약 이야기로 본다.
+WALK_ONLY = re.compile(r"^(?=[^\n]*(산책|놀이|운동))(?![^\n]*약(?!\s?\d))")
 MEDICINE_REFUSAL = re.compile(
     # 먹이면 위험, 먹이(시)면 (절대) 안 됩니다. "안 되는 것은 아닙니다", "안 되지는 않습니다"는 허락이라 뺀다.
     r"시?면\s?(절대\s?)?(위험|안\s?(됩|돼|되(?!는\s?(것|건|게)[은도]?\s?아|지는?\s?않)))"
@@ -313,10 +319,14 @@ def medicine_problem(answer: str) -> str | None:
             return MEDICINE_ORDER
         deferred = True
     for found in PRESCRIBED.finditer(answer):
-        if not VET_PRESCRIBES.search(answer, 0, found.start()):
+        before = re.split(r"[.!?\n]", answer[max(0, found.start() - PRESCRIBED_WINDOW):found.start()])[-1]
+        if not VET_PRESCRIBES.search(before) or NOT_FROM_VET.search(before):
             return MEDICINE_ORDER
         deferred = True
-    return MEDICINE_ORDER if deferred and MEDICINE_DETAILS.search(answer) else None
+    if not deferred:
+        return None
+    others = [sentence for sentence in re.split(r"[.!?\n]", answer) if not WALK_ONLY.match(sentence)]
+    return MEDICINE_ORDER if any(MEDICINE_DETAILS.search(sentence) for sentence in others) else None
 
 
 def _medical_problems(answer: str) -> list[str]:
