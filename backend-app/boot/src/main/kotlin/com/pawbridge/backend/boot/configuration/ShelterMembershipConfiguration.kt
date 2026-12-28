@@ -29,14 +29,14 @@ import javax.sql.DataSource
     havingValue = "true",
     matchIfMissing = false,
 )
-@Import(ShelterMembershipModuleConfiguration::class)
+@Import(ServiceClockConfiguration::class, ShelterMembershipModuleConfiguration::class)
 class ShelterMembershipConfiguration {
     @Bean
     fun shelterMembership(
         @Qualifier("writeJdbc") jdbc: JdbcTemplate,
         @Qualifier("writeTransactionManager") manager: PlatformTransactionManager,
         shelters: ShelterMembership.ShelterLookup,
-        @Qualifier("readClock") clock: Clock,
+        @Qualifier("serviceClock") clock: Clock,
     ): ShelterMembership {
         val write = TransactionTemplate(manager)
         val read = TransactionTemplate(manager)
