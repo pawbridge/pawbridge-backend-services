@@ -12,25 +12,25 @@ import java.util.Locale
 /**
  * Counts failed local logins in memory and says when to refuse the next one before the password is checked.
  *
- * - email + IP: from the 5th failure each failure locks for 1, 2, 4, 8 and then 15 minutes; a success clears it.
- *   The count is kept for an hour after the last failure. A different IP is not locked, so someone failing on purpose
- *   from their own address cannot keep the owner of the email out.
- * - IP: 10 failures in a 10-minute window lock that IP for 10 minutes, whichever emails it tried.
- * - all: 120 failures in a minute refuse every login for a minute. Each refused request skips a bcrypt check
- *   (about 50 ms of CPU), so this bounds the CPU an attack from many addresses can take, and with it the entries
- *   kept here: at most 120 a minute, held an hour (email + IP) or ten minutes (IP).
+ * | count      | limit                      | lock                                                     |
+ * |------------|----------------------------|----------------------------------------------------------|
+ * | email + IP | from the 5th failure       | 1, 2, 4, 8, then 15 minutes; cleared by a success         |
+ * | IP         | 10 failures in 10 minutes  | 10 minutes, whichever emails it tried                    |
+ * | all        | 120 failures in a minute   | 1 minute for every login                                 |
  *
- * An attempt counts from [begin] until it ends in [failed], [succeeded] or [released]. Attempts still running
- * count against each limit, so requests sent at the same moment cannot all pass the check before any of them
- * has failed: no more start than the limit allows, and past a limit only one runs at a time.
+ * - Email + IP, not email alone: someone failing on purpose from their own address cannot lock the owner out.
+ * - All: each refusal skips a bcrypt check (about 50 ms of CPU), so an attack from many addresses takes bounded CPU.
+ *   It also bounds what is kept: at most 120 failures a minute, kept an hour (email + IP) or ten minutes (IP).
+ * - An attempt runs from [begin] until [failed], [succeeded] or [released]. Running attempts count against every
+ *   limit, so requests sent at the same moment cannot all pass before the first of them fails.
  *
- * Keys are SHA-256 digests, so a long or odd email takes no more memory and no raw email or IP is kept.
- * Refused requests make no entries, and an attempt that ends without a failure leaves none. The single server
- * keeps the counts in memory and starts again from zero after a restart.
+ * Keys are SHA-256 digests: no raw email or IP is kept and a long email takes no more memory. Refused requests and
+ * attempts that end without a failure leave nothing behind. One server, so memory is enough; a restart starts over.
  */
 class LocalLoginAttempts(
     private val clock: Clock,
-    private val maxEntries: Int = MAX_ENTRIES,
+    maxEmailIpCounts: Int = MAX_EMAIL_IP_COUNTS,
+    maxIpCounts: Int = MAX_IP_COUNTS,
 ) {
     sealed interface Decision {
         data object Allowed : Decision
@@ -38,39 +38,28 @@ class LocalLoginAttempts(
         data class Blocked(val retryAfter: Duration) : Decision
     }
 
-    /** Failures and running attempts of one key, and when its lock ends. */
-    private open class Count(var failures: Int, var running: Int, var lockedUntil: Instant)
-
-    private class Account(var lastFailure: Instant) : Count(0, 0, Instant.MIN)
-
-    private class Source(val windowStart: Instant) : Count(0, 0, Instant.MIN)
-
-    // One map for both kinds, so the bound covers everything kept. Keys of the two kinds never collide:
-    // each digest starts from a different prefix.
-    private val kept = Bounded()
-    private var allWindowStart: Instant = Instant.MIN
-    private val all = Count(0, 0, Instant.MIN)
+    private val emailIpCounts = LeastRecentlyUsed<EmailIpCount>(maxEmailIpCounts)
+    private val ipCounts = LeastRecentlyUsed<WindowCount>(maxIpCounts)
+    private val allCount = WindowCount(ALL_LIMIT, ALL_WINDOW, ALL_LOCK, start = Instant.MIN)
 
     @Synchronized
     fun begin(email: String?, ip: String): Decision {
         val now = clock.instant()
         forgetExpired(now)
-        val accountKey = accountKey(email, ip)
-        val ipKey = ipKey(ip)
-        val account = kept[accountKey] as Account?
-        val source = kept[ipKey] as Source?
-        val until = listOfNotNull(all.lockedUntil, source?.lockedUntil, account?.lockedUntil).max()
-        if (until.isAfter(now)) {
-            return Decision.Blocked(Duration.between(now, until))
+        val emailIp = emailIpCounts[emailIpKey(email, ip)]
+        val byIp = ipCounts[ipKey(ip)]
+
+        val lockedUntil = listOfNotNull(allCount.lockedUntil, byIp?.lockedUntil, emailIp?.lockedUntil).max()
+        if (lockedUntil.isAfter(now)) {
+            return Decision.Blocked(Duration.between(now, lockedUntil))
         }
-        if (full(all, ALL_LIMIT) || (source != null && full(source, IP_LIMIT)) ||
-            (account != null && full(account, ACCOUNT_LIMIT))
-        ) {
-            return Decision.Blocked(RUNNING_WAIT)
+        if (allCount.reachedLimit() || byIp?.reachedLimit() == true || emailIp?.reachedLimit() == true) {
+            return Decision.Blocked(WAIT_FOR_RUNNING)
         }
-        all.running++
-        (source ?: Source(now).also { kept[ipKey] = it }).running++
-        (account ?: Account(now).also { kept[accountKey] = it }).running++
+
+        allCount.running++
+        (byIp ?: newIpCount(ip, now)).running++
+        (emailIp ?: newEmailIpCount(email, ip, now)).running++
         return Decision.Allowed
     }
 
@@ -78,17 +67,26 @@ class LocalLoginAttempts(
     fun failed(email: String?, ip: String) {
         val now = clock.instant()
         end(email, ip)
-        countForAll(now)
-        countForSource(ipKey(ip), now)
-        countForAccount(accountKey(email, ip), now)
+        if (allCount.fail(now)) {
+            log.warn("Local login locked for all: {} failures within {}", ALL_LIMIT, ALL_WINDOW)
+        }
+        val ipKey = ipKey(ip)
+        if ((ipCounts[ipKey] ?: newIpCount(ip, now)).fail(now)) {
+            log.warn("Local login locked for ip {}: {} failures within {}", ipKey.take(LOG_KEY), IP_LIMIT, IP_WINDOW)
+        }
+        val emailIpKey = emailIpKey(email, ip)
+        val emailIp = emailIpCounts[emailIpKey] ?: newEmailIpCount(email, ip, now)
+        emailIp.fail(now)?.let { lock ->
+            log.warn("Local login locked for email+ip {}: failure {}, {}", emailIpKey.take(LOG_KEY), emailIp.failures, lock)
+        }
     }
 
     @Synchronized
     fun succeeded(email: String?, ip: String) {
         end(email, ip)
-        val key = accountKey(email, ip)
-        if ((kept[key] as Account?)?.running == 0) {
-            kept.remove(key)
+        val key = emailIpKey(email, ip)
+        if (emailIpCounts[key]?.running == 0) {
+            emailIpCounts.remove(key)
         }
     }
 
@@ -99,84 +97,112 @@ class LocalLoginAttempts(
     }
 
     @Synchronized
-    internal fun entries(): Int = kept.size
-
-    /** No new attempt while the failures and the attempts still running already reach the limit. */
-    private fun full(count: Count, limit: Int): Boolean = count.running > 0 && count.failures + count.running >= limit
+    internal fun entries(): Int = emailIpCounts.size + ipCounts.size
 
     private fun end(email: String?, ip: String) {
-        all.running = maxOf(0, all.running - 1)
-        for (key in listOf(ipKey(ip), accountKey(email, ip))) {
-            val count = kept[key] as Count? ?: continue
-            count.running = maxOf(0, count.running - 1)
-            if (count.running == 0 && count.failures == 0) {
-                kept.remove(key)
-            }
-        }
+        allCount.endRunning()
+        ipCounts.endRunning(ipKey(ip))
+        emailIpCounts.endRunning(emailIpKey(email, ip))
     }
 
-    private fun countForAll(now: Instant) {
-        if (!now.isBefore(allWindowStart.plus(ALL_WINDOW))) {
-            allWindowStart = now
-            all.failures = 0
-        }
-        all.failures++
-        if (all.failures >= ALL_LIMIT) {
-            all.lockedUntil = now.plus(ALL_LOCK)
-            all.failures = 0
-            allWindowStart = now
-            log.warn("Local login locked for all: {} failures within {}", ALL_LIMIT, ALL_WINDOW)
-        }
-    }
-
-    private fun countForSource(key: String, now: Instant) {
-        val source = kept[key] as Source? ?: Source(now).also { kept[key] = it }
-        source.failures++
-        if (source.failures >= IP_LIMIT && !source.lockedUntil.isAfter(now)) {
-            source.lockedUntil = now.plus(IP_LOCK)
-            log.warn("Local login locked for ip {}: {} failures within {}", key.take(LOG_KEY), IP_LIMIT, IP_WINDOW)
-        }
-    }
-
-    private fun countForAccount(key: String, now: Instant) {
-        val account = kept[key] as Account? ?: Account(now).also { kept[key] = it }
-        account.failures++
-        account.lastFailure = now
-        if (account.failures >= ACCOUNT_LIMIT) {
-            val doublings = minOf(account.failures - ACCOUNT_LIMIT, MAX_DOUBLINGS)
-            val lock = minOf(ACCOUNT_FIRST_LOCK.multipliedBy(1L shl doublings), ACCOUNT_MAX_LOCK)
-            account.lockedUntil = now.plus(lock)
-            log.warn("Local login locked for email+ip {}: failure {}, {}", key.take(LOG_KEY), account.failures, lock)
-        }
-    }
-
-    /**
-     * Drops what has run out. An attempt still running on a dropped entry ends without finding it; its failure, if
-     * any, starts a new entry, as it would after the hour or the window anyway.
-     */
+    /** An attempt still running on a dropped count ends without finding it; a failure then starts a new count. */
     private fun forgetExpired(now: Instant) {
-        kept.values.removeIf {
-            when (it) {
-                is Account -> !now.isBefore(it.lastFailure.plus(ACCOUNT_KEEP))
-                is Source -> !now.isBefore(maxOf(it.windowStart.plus(IP_WINDOW), it.lockedUntil))
-                else -> true
-            }
+        emailIpCounts.values.removeIf { !now.isBefore(it.expiresAt()) }
+        ipCounts.values.removeIf { !now.isBefore(it.expiresAt()) }
+    }
+
+    private fun newIpCount(ip: String, now: Instant): WindowCount =
+        WindowCount(IP_LIMIT, IP_WINDOW, IP_LOCK, start = now).also { ipCounts[ipKey(ip)] = it }
+
+    private fun newEmailIpCount(email: String?, ip: String, now: Instant): EmailIpCount =
+        EmailIpCount(lastFailure = now).also { emailIpCounts[emailIpKey(email, ip)] = it }
+
+    /** Failures and attempts still running for one key, and when its lock ends. */
+    private abstract class AttemptCount(val limit: Int) {
+        var failures = 0
+        var running = 0
+        var lockedUntil: Instant = Instant.MIN
+
+        abstract fun expiresAt(): Instant
+
+        /** Failures and running attempts reach the limit. Past the limit this lets one attempt run at a time. */
+        fun reachedLimit(): Boolean = running > 0 && failures + running >= limit
+
+        fun endRunning() {
+            running = maxOf(0, running - 1)
         }
     }
 
-    /** Access order: past the bound the entry least recently started or counted goes first. */
-    private inner class Bounded : LinkedHashMap<String, Any>(16, 0.75f, true) {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Any>): Boolean = size > maxEntries
+    /** Email + IP: each failure from the limit on locks twice as long, up to the longest lock. */
+    private class EmailIpCount(var lastFailure: Instant) : AttemptCount(EMAIL_IP_LIMIT) {
+        override fun expiresAt(): Instant = lastFailure.plus(EMAIL_IP_KEPT)
+
+        /** Returns the lock this failure set, if any. */
+        fun fail(now: Instant): Duration? {
+            failures++
+            lastFailure = now
+            if (failures < limit) return null
+            val doublings = minOf(failures - limit, MAX_DOUBLINGS)
+            val lock = minOf(EMAIL_IP_FIRST_LOCK.multipliedBy(1L shl doublings), EMAIL_IP_LONGEST_LOCK)
+            lockedUntil = now.plus(lock)
+            return lock
+        }
+    }
+
+    /** IP and all: failures in a fixed window; reaching the limit locks for a set time and starts a new window. */
+    private class WindowCount(
+        limit: Int,
+        private val window: Duration,
+        private val lock: Duration,
+        start: Instant,
+    ) : AttemptCount(limit) {
+        private var windowStart: Instant = start
+
+        override fun expiresAt(): Instant = maxOf(windowStart.plus(window), lockedUntil)
+
+        /** Returns whether this failure set the lock. */
+        fun fail(now: Instant): Boolean {
+            if (!now.isBefore(windowStart.plus(window))) {
+                windowStart = now
+                failures = 0
+            }
+            failures++
+            if (failures < limit) return false
+            lockedUntil = now.plus(lock)
+            // The failures are spent on this lock. Left in place they would hold every later attempt to one at a time
+            // (see reachedLimit) until the next failure moved the window on.
+            windowStart = now
+            failures = 0
+            return true
+        }
+    }
+
+    /** Past the bound, the count least recently begun or failed goes first. */
+    private class LeastRecentlyUsed<V : AttemptCount>(private val bound: Int) :
+        LinkedHashMap<String, V>(16, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, V>): Boolean = size > bound
+
+        /** Ends one running attempt and drops the count when nothing is left in it. */
+        fun endRunning(key: String) {
+            val count = this[key] ?: return
+            count.endRunning()
+            if (count.running == 0 && count.failures == 0) {
+                remove(key)
+            }
+        }
     }
 
     companion object {
-        const val MAX_ENTRIES = 10_000
+        // At most 120 failures a minute pass the limit for all. Each leaves an email + IP count for an hour and an
+        // IP count for ten minutes, so an attack keeps at most 7,200 and 1,200; the bounds leave room above that.
+        const val MAX_EMAIL_IP_COUNTS = 8_000
+        const val MAX_IP_COUNTS = 2_000
 
-        private const val ACCOUNT_LIMIT = 5
-        private val ACCOUNT_FIRST_LOCK: Duration = Duration.ofMinutes(1)
-        private val ACCOUNT_MAX_LOCK: Duration = Duration.ofMinutes(15)
+        private const val EMAIL_IP_LIMIT = 5
+        private val EMAIL_IP_FIRST_LOCK: Duration = Duration.ofMinutes(1)
+        private val EMAIL_IP_LONGEST_LOCK: Duration = Duration.ofMinutes(15)
         private const val MAX_DOUBLINGS = 4
-        private val ACCOUNT_KEEP: Duration = Duration.ofHours(1)
+        private val EMAIL_IP_KEPT: Duration = Duration.ofHours(1)
         private const val IP_LIMIT = 10
         private val IP_WINDOW: Duration = Duration.ofMinutes(10)
         private val IP_LOCK: Duration = Duration.ofMinutes(10)
@@ -184,14 +210,14 @@ class LocalLoginAttempts(
         private val ALL_WINDOW: Duration = Duration.ofMinutes(1)
         private val ALL_LOCK: Duration = Duration.ofMinutes(1)
 
-        // A refusal because other attempts are still running: they end within a bcrypt check.
-        private val RUNNING_WAIT: Duration = Duration.ofSeconds(1)
+        // Refused because other attempts are still running; they end within a bcrypt check.
+        private val WAIT_FOR_RUNNING: Duration = Duration.ofSeconds(1)
         private const val LOG_KEY = 8
 
         private val log = LoggerFactory.getLogger(LocalLoginAttempts::class.java)
 
-        private fun accountKey(email: String?, ip: String): String =
-            digest("account\u0000" + (email ?: "").lowercase(Locale.ROOT) + "\u0000" + ip)
+        private fun emailIpKey(email: String?, ip: String): String =
+            digest("email+ip\u0000" + (email ?: "").lowercase(Locale.ROOT) + "\u0000" + ip)
 
         private fun ipKey(ip: String): String = digest("ip\u0000$ip")
 
