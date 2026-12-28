@@ -6,6 +6,7 @@ import com.pawbridge.backend.store.internal.cart.web.CartController
 import com.pawbridge.backend.store.internal.catalog.infrastructure.KoreanSearchTerms
 import com.pawbridge.backend.store.internal.directorder.web.DirectOrderController
 import com.pawbridge.backend.store.internal.directorder.web.OrderReadController
+import com.pawbridge.backend.store.internal.infrastructure.StoreConstraintConflictTranslator
 import com.pawbridge.backend.store.internal.infrastructure.StoreRollbackCharsetTranslator
 import com.pawbridge.backend.store.internal.orderadministration.application.AdminOrders
 import com.pawbridge.backend.store.internal.orderadministration.web.AdminOrderController
@@ -95,6 +96,7 @@ class StoreOrderAdministrationConfigurationTest {
                     .hasSingleBean(StoreOrderAdministrators::class.java)
                     .hasSingleBean(StoreJpaWriterConfiguration::class.java)
                     .hasSingleBean(StoreRollbackCharsetTranslator::class.java)
+                    .hasSingleBean(StoreConstraintConflictTranslator::class.java)
                     .hasSingleBean(EntityManagerFactory::class.java)
                     .hasSingleBean(JpaTransactionManager::class.java)
                     .hasSingleBean(AuditingHandler::class.java)

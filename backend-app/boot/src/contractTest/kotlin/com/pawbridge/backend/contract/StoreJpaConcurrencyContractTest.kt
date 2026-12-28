@@ -1,6 +1,7 @@
 package com.pawbridge.backend.contract
 
 import com.pawbridge.backend.store.api.StorePaymentEvents
+import com.pawbridge.backend.store.internal.application.StoreConflictException
 import com.pawbridge.backend.store.internal.cart.application.Carts
 import com.pawbridge.backend.store.internal.directorder.application.CartOrders
 import com.pawbridge.backend.store.internal.directorder.application.DirectOrders
@@ -63,7 +64,7 @@ class StoreJpaConcurrencyContractTest : JpaContractBase() {
         val succeeded = results.filter { it.isSuccess }
         assertThat(succeeded).`as`("Successful orders never exceed the stock").hasSize(3)
         assertThat(results.filter { it.isFailure }.map { it.exceptionOrNull() }).allSatisfy {
-            assertThat(it).isInstanceOf(IllegalStateException::class.java)
+            assertThat(it).isInstanceOf(StoreConflictException::class.java).hasFieldOrPropertyWithValue("errorCode", "OUT_OF_STOCK")
         }
         assertThat(stockOf(SKU)).isZero()
         assertThat(count("SELECT count(*) FROM pawbridge_store.orders")).isEqualTo(3)

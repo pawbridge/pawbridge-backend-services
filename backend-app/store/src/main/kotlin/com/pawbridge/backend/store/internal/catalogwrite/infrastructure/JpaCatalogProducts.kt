@@ -1,5 +1,6 @@
 package com.pawbridge.backend.store.internal.catalogwrite.infrastructure
 
+import com.pawbridge.backend.store.internal.application.StoreConflictException
 import com.pawbridge.backend.store.internal.application.StoreInvalidRequestException
 import com.pawbridge.backend.store.internal.catalog.infrastructure.KoreanSearchTerms
 import com.pawbridge.backend.store.internal.catalogwrite.infrastructure.jpa.repository.CartItemRepository
@@ -158,11 +159,11 @@ class JpaCatalogProducts internal constructor(
                 .orElseThrow { StoreInvalidRequestException("Product not found: $productId") }
             skus.findAllByProductIdWithLock(productId)
             if (product.status == ProductStatus.DELETED) {
-                throw IllegalStateException("이미 삭제된 상품입니다. 상품 ID: $productId")
+                throw StoreConflictException(StoreConflictException.Conflict.PRODUCT_ALREADY_DELETED)
             }
             val ids = product.skus!!.stream().map { sku: ProductSKU -> sku.id }.toList()
             if (!ids.isEmpty() && cartItems.existsByProductSkuIdIn(ids)) {
-                throw IllegalStateException("장바구니에 담긴 상품은 삭제할 수 없습니다. 상품 ID: $productId")
+                throw StoreConflictException(StoreConflictException.Conflict.PRODUCT_IN_CART)
             }
             product.updateStatus(ProductStatus.DELETED)
             snapshots.publishProductSnapshot(product)

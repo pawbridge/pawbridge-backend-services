@@ -133,30 +133,6 @@ class S3PostMediaUploaderTest {
         assertTrue(captured.captured.key().matches(Regex("posts/images/[0-9a-f-]{36}$extension")))
     }
 
-    @ParameterizedTest
-    @MethodSource("unsupportedMedia")
-    fun `지원하지 않는 미디어일 때__업로드하면__내용을 열기 전에 기존 실패를 감싸 던진다`(
-        contentType: String?,
-        expectedMessage: String,
-    ) {
-        // given
-        val upload = PostUpload(
-            "pet.txt",
-            contentType,
-            1,
-            PostUpload.Content { throw AssertionError("Rejected media must not be opened") },
-        )
-
-        // when
-        val failure = assertThrows(RuntimeException::class.java) { uploader.upload(listOf(upload)) }
-
-        // then
-        assertEquals("파일 업로드 중 오류가 발생했습니다", failure.message)
-        assertInstanceOf(IllegalArgumentException::class.java, failure.cause)
-        assertEquals(expectedMessage, failure.cause!!.message)
-        confirmVerified(s3)
-    }
-
     @Test
     fun `내용을 여는 데 실패할 때__업로드하면__저장소 호출 없이 실패를 감싸 던진다`() {
         // given
@@ -344,22 +320,6 @@ class S3PostMediaUploaderTest {
                 Arguments.of("no-extension", ""),
                 Arguments.of("image.tar.GZ", "\\.GZ"),
                 Arguments.of("image.", "\\."),
-            )
-
-        @JvmStatic
-        fun unsupportedMedia(): Stream<Arguments> =
-            Stream.of(
-                Arguments.of(null, "파일 타입을 확인할 수 없습니다. (파일: pet.txt)"),
-                Arguments.of(
-                    "text/plain",
-                    "지원하지 않는 파일 형식입니다. (업로드한 파일: pet.txt, 타입: text/plain). " +
-                        "허용된 형식 - 이미지: jpg, jpeg, png, gif, webp / 영상: mp4, mov, avi, mkv",
-                ),
-                Arguments.of(
-                    "image/svg+xml",
-                    "지원하지 않는 파일 형식입니다. (업로드한 파일: pet.txt, 타입: image/svg+xml). " +
-                        "허용된 형식 - 이미지: jpg, jpeg, png, gif, webp / 영상: mp4, mov, avi, mkv",
-                ),
             )
     }
 }

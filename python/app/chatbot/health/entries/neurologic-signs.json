@@ -1,6 +1,6 @@
 {
   "id": "neurologic-signs",
-  "title": "신경 증상(발작, 떨림, 머리 기울임 등)",
+  "title": "신경 증상(발작, 떨림, 마비, 머리 기울임 등)",
   "species": [
     "dog",
     "cat"
@@ -20,7 +20,12 @@
       "ataxia",
       "seizure",
       "신경이상",
-      "신경 이상"
+      "신경 이상",
+      "마비",
+      "하반신 마비",
+      "후지마비",
+      "뒷다리 마비",
+      "휠체어"
     ],
     "context": "any",
     "exclude": [
@@ -32,18 +37,45 @@
       "text": "신경계 이상의 주요 징후는 행동 변화, 발작, 떨림, 통증, 감각 저하, 협응 장애, 다리의 쇠약이나 마비입니다.",
       "sources": [
         "merck-nervous"
+      ],
+      "species": [
+        "dog"
       ]
     },
     {
-      "text": "원인은 선천 기형, 유전 질환, 감염과 염증, 중독, 대사 질환 등으로 매우 다양합니다.",
+      "text": "발작, 걸음걸이와 균형의 변화, 원을 그리며 도는 것은 고양이의 신경계 이상 징후입니다.",
       "sources": [
-        "merck-nervous"
+        "cornell-cat-neuro"
+      ],
+      "species": [
+        "cat"
       ]
     },
     {
-      "text": "일부 신경계 손상은 다친 지 24~48시간이 지나서야 드러납니다.",
+      "text": "다쳐서 신경계가 손상되기도 하며, 일부 손상은 다친 지 24~48시간이 지나서야 드러납니다.",
       "sources": [
         "merck-nervous"
+      ],
+      "species": [
+        "dog"
+      ]
+    },
+    {
+      "text": "그 밖의 원인도 선천 기형, 유전 질환, 감염과 염증, 중독, 대사 질환 등으로 매우 다양합니다.",
+      "sources": [
+        "merck-nervous"
+      ],
+      "species": [
+        "dog"
+      ]
+    },
+    {
+      "text": "원인은 교통사고 같은 외상, 감염, 종양, 선천 이상, 나이에 따른 퇴행 등 여러 가지입니다.",
+      "sources": [
+        "cornell-cat-neuro"
+      ],
+      "species": [
+        "cat"
       ]
     },
     {
@@ -51,48 +83,40 @@
       "sources": [
         "merck-epilepsy"
       ]
-    },
-    {
-      "text": "개 홍역도 가능한 원인의 하나이며, 신경 증상은 다른 증상과 함께, 그 뒤에, 또는 단독으로 나타날 수 있습니다.",
-      "sources": [
-        "merck-distemper"
-      ],
-      "species": [
-        "dog"
-      ]
-    },
-    {
-      "text": "고개 기울임, 원을 그리며 걷기, 눈이 빠르게 떨리는 증상도 홍역의 신경 증상으로 나열됩니다.",
-      "sources": [
-        "merck-distemper"
-      ],
-      "species": [
-        "dog"
-      ]
     }
   ],
   "cautions": [
     {
-      "text": "신경 증상의 원인은 매우 다양해 홍역이라고 단정할 수 없습니다. 이 동물의 원인은 신경학적 검사와 필요한 검사로 수의사가 확인해야 합니다.",
+      "text": "입양한다면 동물병원 진료부터 받아 원인을 확인하세요. 신경 증상의 원인은 매우 다양해 한 가지 병으로 단정할 수 없고, 신경학적 검사와 필요한 검사를 해야 알 수 있습니다.",
       "sources": [
         "merck-nervous"
-      ]
-    },
-    {
-      "text": "회복한 개에도 근육 떨림이나 발작이 남을 수 있다고 보고되므로, 과거 신경 증상 이력을 입양 전에 확인해 두세요.",
-      "sources": [
-        "cornell-cdv"
       ],
       "species": [
         "dog"
       ]
+    },
+    {
+      "text": "입양한다면 동물병원 진료부터 받아 원인을 확인하세요. 고양이에게 이런 징후가 보이면 미루지 말고 바로 진료를 받아야 합니다.",
+      "sources": [
+        "cornell-cat-neuro"
+      ],
+      "species": [
+        "cat"
+      ]
+    },
+    {
+      "text": "마비된 동물은 스스로 배뇨가 어려울 수 있고 피부 상처가 생기기 쉬워, 수의사에게 관리 방법을 배워야 합니다. 보조 기구(슬링, 하네스, 휠체어)가 도움이 될 수 있습니다.",
+      "sources": [
+        "vca-paralyzed"
+      ]
     }
   ],
   "ask_shelter": [
-    "신경 증상이 처음 나타난 시점과 빈도(발작은 몇 분 지속, 하루 몇 번)",
-    "홍역 검사나 뇌 영상 검사를 했는지",
+    "증상이 처음 나타난 시점과 빈도(발작은 몇 분 지속, 하루 몇 번)",
+    "신경 검사나 영상 검사를 했는지",
+    "마비가 있다면 통증을 느끼는지, 배뇨와 배변을 스스로 하는지",
     "현재 치료나 약이 있는지",
-    "발작 시 안전하게 지내는 방법을 안내받았는지"
+    "재활이나 발작 때의 돌봄에 필요한 준비를 안내받았는지"
   ],
   "sources": {
     "merck-nervous": {
@@ -111,21 +135,21 @@
       "language": "en",
       "checked_at": "2026-11-06"
     },
-    "merck-distemper": {
-      "org": "Merck Veterinary Manual",
-      "title": "Canine Distemper (Hardpad Disease) (보호자용)",
-      "url": "https://www.merckvetmanual.com/dog-owners/disorders-affecting-multiple-body-systems-of-dogs/canine-distemper-hardpad-disease",
-      "tier": "A",
+    "vca-paralyzed": {
+      "org": "VCA Animal Hospitals",
+      "title": "Homecare for Paralyzed Pets",
+      "url": "https://vcahospitals.com/know-your-pet/homecare-for-paralyzed-pets",
+      "tier": "B",
       "language": "en",
       "checked_at": "2026-11-06"
     },
-    "cornell-cdv": {
-      "org": "Cornell Riney Canine Health Center",
-      "title": "Canine distemper virus",
-      "url": "https://www.vet.cornell.edu/departments-centers-and-institutes/riney-canine-health-center/canine-health-topics/canine-distemper-virus",
+    "cornell-cat-neuro": {
+      "org": "Cornell Feline Health Center",
+      "title": "Neurological Disorders",
+      "url": "https://www.vet.cornell.edu/node/4065",
       "tier": "A",
       "language": "en",
-      "checked_at": "2026-11-06"
+      "checked_at": "2026-12-24"
     }
   },
   "review": {

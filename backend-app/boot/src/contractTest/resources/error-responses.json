@@ -1573,21 +1573,21 @@
   },
   "POST /api/v1/animals/images | 기본" : {
     "request" : "POST /api/v1/animals/images",
-    "status" : 500,
+    "status" : 400,
     "body" : {
-      "code" : 500,
-      "errorCode" : "INTERNAL_SERVER_ERROR",
-      "message" : "서버 내부 오류가 발생했습니다.",
+      "code" : 400,
+      "errorCode" : "BAD_REQUEST",
+      "message" : "업로드 요청 형식이 올바르지 않습니다.",
       "data" : null
     }
   },
   "POST /api/v1/animals/images/multiple | 기본" : {
     "request" : "POST /api/v1/animals/images/multiple",
-    "status" : 500,
+    "status" : 400,
     "body" : {
-      "code" : 500,
-      "errorCode" : "INTERNAL_SERVER_ERROR",
-      "message" : "서버 내부 오류가 발생했습니다.",
+      "code" : 400,
+      "errorCode" : "BAD_REQUEST",
+      "message" : "업로드 요청 형식이 올바르지 않습니다.",
       "data" : null
     }
   },
@@ -1747,11 +1747,11 @@
   },
   "POST /api/v1/images | 기본" : {
     "request" : "POST /api/v1/images",
-    "status" : 500,
+    "status" : 400,
     "body" : {
-      "code" : 500,
-      "errorCode" : "INTERNAL_SERVER_ERROR",
-      "message" : "서버 내부 오류가 발생했습니다.",
+      "code" : 400,
+      "errorCode" : "BAD_REQUEST",
+      "message" : "업로드 요청 형식이 올바르지 않습니다.",
       "data" : null
     }
   },

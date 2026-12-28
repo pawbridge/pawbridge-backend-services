@@ -19,6 +19,7 @@ class CreatePost(
         files: List<PostUpload>?,
     ): PostDetails {
         boardType.requireGeneralPost()
+        PostMediaTypes.requireSupported(files)
         val imageUrls = mediaUploader.upload(files)
         val nickname = findAuthorNickname(authorId)
         // Each adapter owns its short transaction; uploads never hold a DB connection.

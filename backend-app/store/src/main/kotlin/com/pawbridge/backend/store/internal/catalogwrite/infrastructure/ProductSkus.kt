@@ -1,5 +1,6 @@
 package com.pawbridge.backend.store.internal.catalogwrite.infrastructure
 
+import com.pawbridge.backend.store.internal.application.StoreConflictException
 import com.pawbridge.backend.store.internal.application.StoreInvalidRequestException
 import com.pawbridge.backend.store.internal.catalogwrite.infrastructure.jpa.repository.OptionValueRepository
 import com.pawbridge.backend.store.internal.catalogwrite.infrastructure.jpa.repository.SKUValueRepository
@@ -40,6 +41,15 @@ internal class ProductSkus internal constructor(
         }
         if (optionValuesById.size != optionValueIds.size) {
             throw StoreInvalidRequestException("존재하지 않는 옵션 값이 포함되어 있습니다.")
+        }
+        // 흔한 코드 충돌은 DB까지 보내지 않는다. 제약에 걸리면 SQL 오류가 ERROR로 남아 경보가 울린다.
+        // 확인 뒤 다른 요청이 먼저 저장하는 경쟁은 StoreConstraintConflictTranslator가 같은 409로 바꾼다.
+        val codes = skuDtos.mapNotNull { it.skuCode }
+        if (codes.size != codes.toSet().size) {
+            throw StoreInvalidRequestException("한 요청 안에 같은 SKU 코드가 있습니다.")
+        }
+        if (codes.isNotEmpty() && productSKURepository.existsBySkuCodeIn(codes)) {
+            throw StoreConflictException(StoreConflictException.Conflict.SKU_CODE_ALREADY_EXISTS)
         }
 
         for (skuDto in skuDtos) {

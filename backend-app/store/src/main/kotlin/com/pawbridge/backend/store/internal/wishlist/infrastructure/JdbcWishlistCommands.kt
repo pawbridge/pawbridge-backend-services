@@ -1,5 +1,6 @@
 package com.pawbridge.backend.store.internal.wishlist.infrastructure
 
+import com.pawbridge.backend.store.internal.application.StoreConflictException
 import com.pawbridge.backend.store.internal.application.StoreInvalidRequestException
 import com.pawbridge.backend.store.internal.wishlist.application.WishlistCommands
 import org.springframework.jdbc.core.ResultSetExtractor
@@ -23,7 +24,7 @@ class JdbcWishlistCommands(
             params["sku"] = skuId
             // Original precedence: duplicate check first, missing/null SKU second; no product-status/stock restriction.
             if (jdbc.queryForObject(EXISTS, params, Boolean::class.javaObjectType) == true) {
-                throw IllegalStateException("이미 찜한 상품입니다.")
+                throw StoreConflictException(StoreConflictException.Conflict.WISHLIST_ALREADY_EXISTS)
             }
             if (skuId == null) {
                 throw StoreInvalidRequestException("The given id must not be null")

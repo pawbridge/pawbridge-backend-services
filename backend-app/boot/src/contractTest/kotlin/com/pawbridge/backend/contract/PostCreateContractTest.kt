@@ -69,8 +69,13 @@ class PostCreateContractTest : ApiContractTestBase() {
             assertThat(missingTitle.message).isEqualTo("필수 요청 파라미터 'title'(이)가 누락되었습니다.")
 
             assertThat(create(token, board = "NOT_A_BOARD").status).isEqualTo(400)
-            val badFormat = create(token, files = listOf(Upload("bad.txt", "text/plain", "forbidden format".toByteArray())))
-            assertThat(badFormat.status).isEqualTo(500)
+            // 앞의 정상 사진도 올리지 않는다. 먼저 올리면 어느 글에도 쓰이지 않는 파일이 저장소에 남는다.
+            val badFormat = create(
+                token,
+                files = listOf(Upload("a.jpg", "image/jpeg", "ok".toByteArray()), Upload("bad.txt", "text/plain", "bad".toByteArray())),
+            )
+            assertThat(badFormat.status).isEqualTo(400)
+            assertThat(badFormat.message).isEqualTo("지원하지 않는 파일 형식입니다. JPG, PNG, GIF, WebP 사진을 올려 주세요.")
 
             val emoji = create(token, title = "unsupported 😀")
             assertThat(emoji.status).isEqualTo(400)

@@ -3,6 +3,7 @@ package com.pawbridge.backend
 import com.ninjasquad.springmockk.MockkBean
 import com.pawbridge.backend.boot.configuration.ReadSecurityConfiguration
 import com.pawbridge.backend.boot.web.CommonExceptionHandler
+import com.pawbridge.backend.store.internal.application.StoreConflictException
 import com.pawbridge.backend.store.internal.application.StoreInvalidRequestException
 import com.pawbridge.backend.store.internal.catalog.application.CatalogSearchUnavailableException
 import com.pawbridge.backend.store.internal.catalog.application.StoreCatalog
@@ -219,13 +220,13 @@ class StoreCatalogManagementHttpTest {
     }
 
     @Test
-    fun `승인된 비즈니스 거절이 있을 때__공통 어드바이스가 처리하면__입력 거절은 400이고 나머지는 500이다`() {
+    fun `입력 거절과 상태 충돌이 있을 때__공통 어드바이스가 처리하면__입력 거절은 400이고 충돌은 409와 사유 문구다`() {
         // given
         val adminToken = "Bearer " + F3TestInputs.token(7, "ROLE_ADMIN")
 
         every { products.createProduct(any()) } throws StoreInvalidRequestException("synthetic input refusal")
-        every { products.deleteProduct(any()) } throws IllegalStateException("synthetic cart refusal")
-        every { categories.deleteCategory(any()) } throws IllegalStateException("synthetic child refusal")
+        every { products.deleteProduct(any()) } throws StoreConflictException(StoreConflictException.Conflict.PRODUCT_IN_CART)
+        every { categories.deleteCategory(any()) } throws StoreConflictException(StoreConflictException.Conflict.CATEGORY_HAS_CHILDREN)
 
         // when
         val created = mvc.perform(command(WRITES.first()).header("Authorization", adminToken))
@@ -238,11 +239,13 @@ class StoreCatalogManagementHttpTest {
             .andExpect(jsonPath("$.errorCode").value("INVALID_REQUEST"))
             .andExpect(jsonPath("$.message").value("입력값이 올바르지 않습니다."))
         deleted
-            .andExpect(status().isInternalServerError())
-            .andExpect(jsonPath("$.errorCode").value("INTERNAL_SERVER_ERROR"))
+            .andExpect(status().isConflict())
+            .andExpect(jsonPath("$.errorCode").value("PRODUCT_IN_CART"))
+            .andExpect(jsonPath("$.message").value("장바구니에 담긴 상품은 삭제할 수 없습니다."))
         categoryDeleted
-            .andExpect(status().isInternalServerError())
-            .andExpect(jsonPath("$.errorCode").value("INTERNAL_SERVER_ERROR"))
+            .andExpect(status().isConflict())
+            .andExpect(jsonPath("$.errorCode").value("CATEGORY_HAS_CHILDREN"))
+            .andExpect(jsonPath("$.message").value("하위 카테고리가 있어 삭제할 수 없습니다."))
         verify(exactly = 1) { products.createProduct(any()) }
         verify(exactly = 1) { products.deleteProduct(8L) }
         verify(exactly = 1) { categories.deleteCategory(4L) }

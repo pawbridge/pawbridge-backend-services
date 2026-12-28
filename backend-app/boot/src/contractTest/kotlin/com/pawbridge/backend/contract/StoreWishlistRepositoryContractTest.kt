@@ -1,5 +1,6 @@
 package com.pawbridge.backend.contract
 
+import com.pawbridge.backend.store.internal.application.StoreConflictException
 import com.pawbridge.backend.store.internal.application.StoreInvalidRequestException
 import com.pawbridge.backend.store.internal.wishlist.infrastructure.JdbcWishlistCommands
 import java.time.Clock
@@ -52,7 +53,7 @@ class StoreWishlistRepositoryContractTest : StoreRepositoryContractBase() {
 
         // when
         // then
-        assertThatThrownBy { wishlists.add(ME, 100) }.isInstanceOf(IllegalStateException::class.java).hasMessage("이미 찜한 상품입니다.")
+        assertThatThrownBy { wishlists.add(ME, 100) }.isInstanceOf(StoreConflictException::class.java).hasFieldOrPropertyWithValue("errorCode", "WISHLIST_ALREADY_EXISTS")
         assertThatThrownBy { wishlists.add(ME, 999) }.isInstanceOf(StoreInvalidRequestException::class.java)
         assertThatThrownBy { wishlists.add(ME, null) }.isInstanceOf(StoreInvalidRequestException::class.java)
         assertThat(rows(ME)).isOne()

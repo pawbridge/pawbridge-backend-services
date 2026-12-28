@@ -65,9 +65,10 @@ class UpdatePostTest {
     }
 
     @Test
-    fun `빈 파일 하나와 명시적 빈 문자열이 있을 때__수정하면__삭제와 업로드와 조회와 저장을 순서대로 한다`() {
+    fun `빈 파일 하나와 명시적 빈 문자열이 있을 때__수정하면__업로드와 조회와 저장과 삭제를 순서대로 한다`() {
         // given
-        val file = PostUpload("empty.png", "image/png", 0, PostUpload.Content { ByteArrayInputStream(ByteArray(0)) })
+        // 파일을 고르지 않은 HTML 폼을 그대로 제출하면 브라우저가 보내는 모양. 기존 첨부를 모두 비우는 요청이다.
+        val file = PostUpload("", "application/octet-stream", 0, PostUpload.Content { ByteArrayInputStream(ByteArray(0)) })
 
         every { reader.findById(any()) } returns Optional.of(previous)
         justRun { remover.remove(any()) }
@@ -83,10 +84,10 @@ class UpdatePostTest {
         assertThat(result.imageUrls).isEmpty()
         verifyOrder {
             reader.findById(42)
-            remover.remove(previous.imageUrls())
             uploader.upload(listOf(file))
             users.findNickname(7)
             writer.update(42, 7, "", "", listOf())
+            remover.remove(previous.imageUrls())
         }
     }
 
@@ -117,7 +118,7 @@ class UpdatePostTest {
     }
 
     @Test
-    fun `기존 미디어 삭제를 시도한 뒤 업로드가 실패할 때__수정하면__저장이나 보상 없이 예외를 전파한다`() {
+    fun `업로드가 실패할 때__수정하면__저장이나 기존 미디어 삭제 없이 예외를 전파한다`() {
         // given
         val file = PostUpload("a.png", "image/png", 1, PostUpload.Content { ByteArrayInputStream(byteArrayOf(1)) })
         val failure = IllegalStateException("synthetic upload failure")
@@ -131,12 +132,12 @@ class UpdatePostTest {
 
         // then
         thrown.isSameAs(failure)
-        verify(exactly = 1) { remover.remove(previous.imageUrls()) }
-        confirmVerified(users, writer, remover)
+        verify(exactly = 0) { remover.remove(any()) }
+        confirmVerified(users, writer)
     }
 
     @Test
-    fun `업로드 뒤 저장이 늦게 거부될 때__수정하면__재시도나 미디어 보상 없이 예외를 전파한다`() {
+    fun `업로드 뒤 저장이 늦게 거부될 때__수정하면__재시도나 기존 미디어 삭제 없이 예외를 전파한다`() {
         // given
         val file = PostUpload("a.png", "image/png", 1, PostUpload.Content { ByteArrayInputStream(byteArrayOf(1)) })
         val failure = PostNotFoundException()
@@ -153,8 +154,8 @@ class UpdatePostTest {
         // then
         thrown.isSameAs(failure)
         verify(exactly = 1) { writer.update(42, 7, null, null, listOf("https://fixture.invalid/new")) }
-        verify(exactly = 1) { remover.remove(previous.imageUrls()) }
-        confirmVerified(remover, writer)
+        verify(exactly = 0) { remover.remove(any()) }
+        confirmVerified(writer)
     }
 
     @Test

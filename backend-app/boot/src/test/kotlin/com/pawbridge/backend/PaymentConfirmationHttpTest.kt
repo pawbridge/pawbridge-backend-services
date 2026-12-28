@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.ObjectMapper
 import com.ninjasquad.springmockk.MockkBean
 import com.pawbridge.backend.boot.configuration.ReadSecurityConfiguration
 import com.pawbridge.backend.boot.web.CommonExceptionHandler
+import com.pawbridge.backend.payment.internal.confirmation.application.PaymentAmountMismatchException
 import com.pawbridge.backend.payment.internal.confirmation.application.PaymentOrderAccessDeniedException
 import com.pawbridge.backend.payment.internal.confirmation.application.PaymentOrderNotPayableException
 import com.pawbridge.backend.payment.internal.confirmation.application.Payments
@@ -123,6 +124,7 @@ class PaymentConfirmationHttpTest {
     @ParameterizedTest
     @CsvSource(
         "foreign,403,PAYMENT_ORDER_FORBIDDEN,본인의 주문만 결제할 수 있습니다.",
+        "amount,400,PAYMENT_AMOUNT_MISMATCH,결제 금액이 주문과 다릅니다.",
         "not-pending,409,PAYMENT_ORDER_NOT_PAYABLE,결제 대기 상태의 주문만 결제할 수 있습니다.",
     )
     fun `제공자 호출 전 주문 거절이 주어졌을 때__결제를 승인하면__공통 모양의 업무 오류로 답한다`(
@@ -133,7 +135,11 @@ class PaymentConfirmationHttpTest {
     ) {
         // given
         every { payments.confirmPayment(any(), any()) } throws
-            if (kind == "foreign") PaymentOrderAccessDeniedException() else PaymentOrderNotPayableException()
+            when (kind) {
+                "foreign" -> PaymentOrderAccessDeniedException()
+                "amount" -> PaymentAmountMismatchException()
+                else -> PaymentOrderNotPayableException()
+            }
 
         // when
         val result = mvc.perform(

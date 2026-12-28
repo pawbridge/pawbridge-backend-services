@@ -1,11 +1,11 @@
 package com.pawbridge.backend.community.internal.post.infrastructure.media
 
+import com.pawbridge.backend.community.internal.post.application.PostMediaTypes
 import com.pawbridge.backend.community.internal.post.application.PostMediaUploader
 import com.pawbridge.backend.community.internal.post.application.PostUpload
 import java.io.IOException
 import java.io.InputStream
 import java.io.UncheckedIOException
-import java.util.Locale
 import java.util.UUID
 import java.util.regex.Pattern
 import software.amazon.awssdk.core.sync.RequestBody
@@ -46,19 +46,14 @@ class S3PostMediaUploader(
     }
 
     private fun uploadSingleFile(upload: PostUpload): String {
-        validateMedia(upload)
         val originalFilename = upload.originalFilename
         val extension = if (originalFilename != null && originalFilename.contains(".")) {
             originalFilename.substring(originalFilename.lastIndexOf('.'))
         } else {
             ""
         }
-        // Java String.toLowerCase() uses the default locale.
-        val folder = if (VIDEO_TYPES.contains(upload.contentType!!.lowercase(Locale.getDefault()))) {
-            "posts/videos/"
-        } else {
-            "posts/images/"
-        }
+        // 형식은 글을 쓰고 고치는 쪽이 저장소를 건드리기 전에 검사한다(PostMediaTypes.requireSupported).
+        val folder = if (PostMediaTypes.isVideo(upload.contentType)) "posts/videos/" else "posts/images/"
         val key = objectPrefix + folder + UUID.randomUUID() + extension
         val request = PutObjectRequest.builder()
             .bucket(bucket)
@@ -98,29 +93,7 @@ class S3PostMediaUploader(
     }
 
     private companion object {
-        private val IMAGE_TYPES = listOf("image/jpeg", "image/jpg", "image/png", "image/gif", "image/webp")
-        private val VIDEO_TYPES = listOf("video/mp4", "video/quicktime", "video/x-msvideo", "video/x-matroska")
         private val OBJECT_PREFIX = Pattern.compile("[A-Za-z0-9_-]+(?:/[A-Za-z0-9_-]+)*/?")
-
-        private fun validateMedia(upload: PostUpload) {
-            val contentType = upload.contentType
-            if (contentType == null) {
-                throw IllegalArgumentException(
-                    String.format("파일 타입을 확인할 수 없습니다. (파일: %s)", upload.originalFilename),
-                )
-            }
-            val lowerContentType = contentType.lowercase(Locale.getDefault())
-            if (!IMAGE_TYPES.contains(lowerContentType) && !VIDEO_TYPES.contains(lowerContentType)) {
-                throw IllegalArgumentException(
-                    String.format(
-                        "지원하지 않는 파일 형식입니다. (업로드한 파일: %s, 타입: %s). " +
-                            "허용된 형식 - 이미지: jpg, jpeg, png, gif, webp / 영상: mp4, mov, avi, mkv",
-                        upload.originalFilename,
-                        contentType,
-                    ),
-                )
-            }
-        }
 
         private fun normalizeObjectPrefix(prefix: String): String {
             if (prefix.isEmpty()) {

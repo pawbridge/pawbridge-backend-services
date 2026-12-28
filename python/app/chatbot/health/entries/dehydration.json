@@ -53,15 +53,10 @@
   ],
   "cautions": [
     {
-      "text": "피부를 들어 올렸을 때 바로 돌아오지 않고 솟은 채로 있으면 보통 탈수를 뜻한다는 보호자용 설명이 있습니다. 참고만 하고 판단은 수의사에게 맡기세요.",
+      "text": "입양한다면 동물병원 진료부터 받아 지금 탈수 정도와 원인을 확인하세요. 기운이 없거나 먹지 않으면 진료를 미루지 마세요.",
       "sources": [
-        "vca-illness-cat"
-      ]
-    },
-    {
-      "text": "이 동물의 현재 탈수 정도와 원인은 동물병원 진료로 확인해야 합니다.",
-      "sources": [
-        "merck-fluid"
+        "merck-fluid",
+        "cornell-hydration"
       ]
     }
   ],
@@ -93,14 +88,6 @@
       "title": "The Fluid Resuscitation Plan in Animals (전문가판)",
       "url": "https://www.merckvetmanual.com/therapeutics/fluid-therapy/the-fluid-resuscitation-plan-in-animals",
       "tier": "A",
-      "language": "en",
-      "checked_at": "2026-11-06"
-    },
-    "vca-illness-cat": {
-      "org": "VCA Animal Hospitals",
-      "title": "Recognizing the Signs of Illness in Cats",
-      "url": "https://vcahospitals.com/know-your-pet/recognizing-signs-of-illness-in-cats",
-      "tier": "B",
       "language": "en",
       "checked_at": "2026-11-06"
     }

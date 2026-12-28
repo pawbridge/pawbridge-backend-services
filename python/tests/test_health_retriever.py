@@ -148,6 +148,50 @@ class RuleHealthRetrieverTest(unittest.TestCase):
         self.assertEqual(ids(retriever.search("수유동에서 구조됨", None, "DOG")), [])
         self.assertEqual(ids(retriever.search("수유중, 수유역 근처", None, "DOG")), ["pregnant-nursing-mother"])
 
+    def test_confirmed_disease_is_not_pushed_out_by_milder_conditions(self):
+        """해설은 3개까지만 쓴다. 양성으로 확인된 병이 앞에 적힌 증상들에 밀려 빠지지 않는다."""
+        retriever = RuleHealthRetriever(load_entries())
+        found = ids(retriever.search("피부 각질, 마른 편, 치아상태 불량, 심장사상충 양성", None, "DOG"))
+        self.assertEqual(found, ["skin-disease", "underweight-malnutrition", "heartworm-positive"])
+
+    def test_no_injury_in_the_notice_blocks_the_injury_note(self):
+        """벡터 검색이 외상 해설을 다시 넣지 못하도록 '없음'으로 읽는다."""
+        retriever = RuleHealthRetriever(load_entries())
+        for notice in ("외상 없음", "외관상 다친곳 없음"):
+            with self.subTest(notice=notice):
+                self.assertIn("wound-trauma", retriever.blocked_entry_ids(notice, "다친 데 없나요?", "DOG"))
+                self.assertEqual(ids(retriever.search(notice, "다친 데 없나요?", "DOG")), [])
+
+    def test_words_about_the_mother_or_the_litter_follow_the_animal_in_the_notice(self):
+        """어미 공고의 '새끼'와 새끼 공고의 '어미'에는 해설을 붙이지 않는다. 챗봇이 이 해설을 근거로 쓴다."""
+        young, mother = ["neonatal-young"], ["pregnant-nursing-mother"]
+        retriever = RuleHealthRetriever(load_entries())
+        for species, cases in {
+            "DOG": {
+                "새끼들은 잘 보살핌": [],
+                "새끼랑 둘이 함께 입소": [],
+                "새끼와 같이 구조": [],
+                "새끼포유중": [],
+                "새끼 2개월령": young,
+                "어미와 같이 구조된 새끼들중 암컷": young,
+                "모견+자매들 입소, 수유중": [],
+                "모견 동시입소, 수유시기": [],
+                "모견+자매들 입소, 피부병, 수유중": ["skin-disease"],
+                "어미(34번, 8kg)가 임신한채 구조되어 보호소에서 출산": [],
+                "임신중인어미견": mother,
+            },
+            "CAT": {
+                "수유자묘": young,
+                "수유냥 5주 추정": young,
+                "분유 수유 중입니다": young,
+                "사람을 경계함,자묘 수유중": mother,
+                "어미 고양이 로드킬로 자연사": [],
+            },
+        }.items():
+            for notice, expected in cases.items():
+                with self.subTest(notice=notice):
+                    self.assertEqual(ids(retriever.search(notice, None, species)), expected)
+
     def test_phrase_excluded_in_notices_is_still_answered_as_question(self):
         """'새끼 3마리와 입소'는 이 동물이 새끼라는 말이 아니지만, '새끼 3마리 있나요?'라는 질문에는 새끼 해설로 답한다."""
         retriever = RuleHealthRetriever(load_entries())

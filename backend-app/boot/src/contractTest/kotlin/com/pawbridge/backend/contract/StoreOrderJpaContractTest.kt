@@ -2,6 +2,7 @@ package com.pawbridge.backend.contract
 
 import com.pawbridge.backend.store.api.StoreMemberReads.Order
 import com.pawbridge.backend.store.api.StoreMemberReads.Request
+import com.pawbridge.backend.store.internal.application.StoreConflictException
 import com.pawbridge.backend.store.internal.application.StoreInvalidRequestException
 import com.pawbridge.backend.store.internal.directorder.application.DirectOrders
 import com.pawbridge.backend.store.internal.directorder.application.OrderActorRejectedException
@@ -55,8 +56,8 @@ class StoreOrderJpaContractTest : JpaContractBase() {
 
         // when
         // then
-        assertThatThrownBy { orders.create(ME, purchase(quantity = 4)) }.isInstanceOf(IllegalStateException::class.java)
-        assertThatThrownBy { orders.create(ME, purchase(HIDDEN_SKU)) }.isInstanceOf(IllegalStateException::class.java)
+        assertThatThrownBy { orders.create(ME, purchase(quantity = 4)) }.isInstanceOf(StoreConflictException::class.java).hasFieldOrPropertyWithValue("errorCode", "OUT_OF_STOCK")
+        assertThatThrownBy { orders.create(ME, purchase(HIDDEN_SKU)) }.isInstanceOf(StoreConflictException::class.java).hasFieldOrPropertyWithValue("errorCode", "PRODUCT_NOT_ORDERABLE")
         assertThatThrownBy { orders.create(ME, purchase(99_999_999L)) }.isInstanceOf(StoreInvalidRequestException::class.java)
         assertThatThrownBy { orders.create(ME, purchase(quantity = 0)) }.isInstanceOf(StoreInvalidRequestException::class.java)
         assertThat(count("SELECT count(*) FROM pawbridge_store.orders")).isZero()

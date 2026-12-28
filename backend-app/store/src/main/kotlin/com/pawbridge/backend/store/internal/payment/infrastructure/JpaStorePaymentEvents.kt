@@ -1,6 +1,7 @@
 package com.pawbridge.backend.store.internal.payment.infrastructure
 
 import com.pawbridge.backend.store.api.StorePaymentEvents
+import com.pawbridge.backend.store.internal.application.StoreConflictException
 import com.pawbridge.backend.store.internal.application.StoreInvalidRequestException
 import com.pawbridge.backend.store.internal.directorder.infrastructure.jpa.repository.OrderRepository
 import com.pawbridge.backend.store.internal.memberread.infrastructure.jpa.model.Order
@@ -103,7 +104,7 @@ class JpaStorePaymentEvents internal constructor(
         writes.executeWithoutResult {
             val order = orders.findById(orderId).orElseThrow { StoreInvalidRequestException("Order not found: $orderId") }
             if (order.status != OrderStatus.PENDING) {
-                throw IllegalStateException("Order is not in PENDING state. Current: ${order.status}")
+                throw StoreConflictException(StoreConflictException.Conflict.PAYMENT_ORDER_NOT_PAYABLE)
             }
             order.paid()
         }
