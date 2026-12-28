@@ -16,11 +16,13 @@ import io.mockk.mockk
 import io.mockk.verify
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.catchThrowable
+import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.ValueSource
 import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.beans.factory.annotation.Qualifier
 import org.springframework.boot.autoconfigure.security.servlet.UserDetailsServiceAutoConfiguration
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc
 import org.springframework.boot.test.autoconfigure.web.servlet.MockMvcPrint
@@ -45,6 +47,10 @@ import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPat
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 import java.io.PrintWriter
 import java.io.StringWriter
+import java.time.Clock
+import java.time.Duration
+import java.time.Instant
+import java.time.ZoneId
 import java.util.Optional
 
 @WebMvcTest(
@@ -71,6 +77,16 @@ class LocalLoginHttpTest {
 
     @MockkBean
     lateinit var login: LocalLogin
+
+    @Autowired
+    @Qualifier("serviceClock")
+    lateinit var clock: Clock
+
+    // The failure counts live as long as the shared context. Moving past every count keeps each test on its own.
+    @BeforeEach
+    fun forgetEarlierFailures() {
+        (clock as MovingClock).advance(Duration.ofDays(1))
+    }
 
     @ParameterizedTest
     @ValueSource(strings = ["POST", "GET"])
@@ -262,6 +278,77 @@ class LocalLoginHttpTest {
         confirmVerified(login)
     }
 
+    @Test
+    fun `같은 이메일로 5번 틀린 뒤에__다시 로그인하면__비밀번호를 확인하지 않고 429와 대기 시간을 돌려준다`(
+        output: CapturedOutput,
+    ) {
+        // given
+        every { login.findByEmail(any()) } returns Optional.of(account(HASH, "ROLE_USER", null))
+        every { login.complete(any()) } returns LocalLogin.CompletedLogin("synthetic-access", IssuedRefreshToken(REFRESH, 60))
+        repeat(5) { mvc.perform(loginRequest("wrong-synthetic-password")).andExpect(status().isUnauthorized()) }
+
+        // when
+        val result = mvc.perform(loginRequest(PASSWORD))
+
+        // then
+        result
+            .andExpect(status().isTooManyRequests())
+            .andExpect(header().string("Retry-After", "60"))
+            .andExpect(
+                content().json(
+                    "{\"code\":429,\"message\":\"로그인 시도가 너무 많습니다. 1분 뒤 다시 시도해 주세요.\",\"data\":null}",
+                    JsonCompareMode.STRICT,
+                ),
+            )
+        verify(exactly = 5) { login.findByEmail("synthetic@example.invalid") }
+        verify(exactly = 0) { login.complete(any()) }
+        assertThat(output.all).contains("Local login locked").doesNotContain("synthetic@example.invalid", CLIENT_IP)
+    }
+
+    @Test
+    fun `한 IP에서 같은 이메일이 잠겼을 때__다른 Cloudflare 접속 IP로 로그인하면__받는다`() {
+        // given
+        val account = account(HASH, "ROLE_USER", null)
+        every { login.findByEmail(any()) } returns Optional.of(account)
+        every { login.complete(any()) } returns LocalLogin.CompletedLogin("synthetic-access", IssuedRefreshToken(REFRESH, 60))
+        repeat(5) { mvc.perform(loginRequest("wrong-synthetic-password")).andExpect(status().isUnauthorized()) }
+
+        // when
+        val result = mvc.perform(loginRequest(PASSWORD, ip = "198.51.100.9"))
+
+        // then
+        result.andExpect(status().isOk())
+        verify(exactly = 1) { login.complete(account) }
+    }
+
+    @Test
+    fun `성공한 로그인 사이에 틀렸을 때__실패 수는__성공에서 다시 센다`() {
+        // given
+        val account = account(HASH, "ROLE_USER", null)
+        every { login.findByEmail(any()) } returns Optional.of(account)
+        every { login.complete(any()) } returns LocalLogin.CompletedLogin("synthetic-access", IssuedRefreshToken(REFRESH, 60))
+        repeat(4) { mvc.perform(loginRequest("wrong-synthetic-password")).andExpect(status().isUnauthorized()) }
+        mvc.perform(loginRequest(PASSWORD)).andExpect(status().isOk())
+
+        // when
+        val results = List(4) { mvc.perform(loginRequest("wrong-synthetic-password")).andReturn().response.status }
+
+        // then
+        assertThat(results).containsOnly(401)
+    }
+
+    @Test
+    fun `계정 조회가 계속 실패할 때__로그인을 거듭해도__자격 증명 실패로 세지 않는다`() {
+        // given
+        every { login.findByEmail(any()) } throws DataAccessResourceFailureException(PRIVATE)
+
+        // when
+        val results = List(6) { mvc.perform(loginRequest(PASSWORD)).andReturn().response.status }
+
+        // then
+        assertThat(results).containsOnly(401)
+    }
+
     @ParameterizedTest
     @ValueSource(strings = ["/api/v1/auth/login/extra", "/api/v1/auth/login/", "/api/auth/login"])
     fun `인접 경로일 때__요청하면__로그인이나 정책 확장 없이 거절한다`(path: String) {
@@ -280,6 +367,9 @@ class LocalLoginHttpTest {
     class Inputs {
         @Bean
         fun sessionTokens(): JwtSessionTokens = TOKENS
+
+        @Bean("serviceClock")
+        fun serviceClock(): Clock = MovingClock()
 
         @Bean
         fun authSessionStore(): JdbcAuthSessionStore {
@@ -308,6 +398,12 @@ class LocalLoginHttpTest {
         private const val PRIVATE = "synthetic-private-login-failure-marker"
         private val TOKENS = JwtSessionTokens(F3TestInputs.KEY, 600000)
         private const val REFRESH = "CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC"
+        private const val CLIENT_IP = "203.0.113.7"
+
+        private fun loginRequest(password: String, ip: String = CLIENT_IP) = post("/api/v1/auth/login")
+            .contentType("application/json")
+            .content("{\"email\":\"synthetic@example.invalid\",\"password\":\"" + password + "\"}")
+            .header("CF-Connecting-IP", ip)
 
         private fun account(password: String?, role: String, care: String?): LocalLogin.Account {
             return LocalLogin.Account(7, "synthetic@example.invalid", "synthetic-name", password, role, care)
@@ -319,6 +415,21 @@ class LocalLoginHttpTest {
             return text.toString()
         }
     }
+}
+
+/** A clock the tests move by hand; the login failure counts read the time only through it. */
+class MovingClock : Clock() {
+    private var now: Instant = Instant.parse("2026-12-28T00:00:00Z")
+
+    fun advance(by: Duration) {
+        now = now.plus(by)
+    }
+
+    override fun instant(): Instant = now
+
+    override fun getZone(): ZoneId = ZoneId.of("Asia/Seoul")
+
+    override fun withZone(zone: ZoneId): Clock = this
 }
 
 @WebMvcTest(excludeAutoConfiguration = [UserDetailsServiceAutoConfiguration::class])
