@@ -512,7 +512,7 @@ ADMIN GET `/api/v1/admin/posts`, GET/PUT/DELETE `/api/v1/admin/posts/{postId}`�
 
 회원은 Google·Naver로 가입하고 로그인한다. 이메일 로그인 `POST /api/v1/auth/login`은 이미 있는 LOCAL 계정(운영 시험 계정)만 쓰도록 남겨 두었다. 가입·인증 코드·비밀번호 재설정·변경은 없다.
 
-`pawbridge.auth.local-enabled`(환경변수 `PAWBRIDGE_AUTH_LOCAL_ENABLED`)는 기본 false다. true면 `pawbridge.auth.sessions-enabled=true`를 요구하고, 이 정확한 경로에만 별도 보안 체인을 만든다. 요청은 JSON `email`·`password`이며 이메일은 대소문자를 무시하고 BCrypt로 확인한다. 200 본문은 userId·email·name·role·careRegNo·accessToken이고 refresh token은 refresh 쿠키로만 준다. 실패는 401이다. 실패 횟수 제한은 없다.
+`pawbridge.auth.local-enabled`(환경변수 `PAWBRIDGE_AUTH_LOCAL_ENABLED`)는 기본 false다. true면 `pawbridge.auth.sessions-enabled=true`를 요구하고, 이 정확한 경로에만 별도 보안 체인을 만든다. 요청은 JSON `email`·`password`이며 이메일은 대소문자를 무시하고 BCrypt로 확인한다. 200 본문은 userId·email·name·role·careRegNo·accessToken이고 refresh token은 refresh 쿠키로만 준다. 실패는 401이다. 실패가 쌓이면 비밀번호를 확인하기 전에 429와 `Retry-After`로 거절한다. 한도는 이메일+IP 5번(1분부터 15분까지 늘어나는 대기), IP 10분 10번(10분), 전체 1분 120번(1분)이고, 횟수는 서버 메모리에 있어 재시작하면 0부터 센다(`LocalLoginAttempts`).
 
 ## Naver 로그인 추가
 
