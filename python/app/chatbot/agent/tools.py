@@ -75,7 +75,8 @@ def search_health(args: SearchHealthArgs, context: ToolContext) -> str:
     else:
         found = context.retriever.search(context.notice_text, args.query, context.species)
     found = [*found, *context.retriever.diseases_negative_in_notice(context.notice_text, args.query, context.species)]
-    new_matches = [match for match in found if match.entry.id not in seen]
+    # 두 검색이 같은 해설을 찾으면 한 번만 넣는다.
+    new_matches = list({match.entry.id: match for match in reversed(found) if match.entry.id not in seen}.values())[::-1]
     if not new_matches:
         return NOTHING_FOUND
     new_evidence = build_evidence(new_matches, context.species, start=len(context.evidence) + 1)
