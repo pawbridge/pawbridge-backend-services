@@ -24,6 +24,7 @@ import org.springframework.security.core.userdetails.UserDetailsService
 import org.springframework.security.crypto.password.PasswordEncoder
 import org.springframework.security.web.DefaultSecurityFilterChain
 import org.springframework.security.web.SecurityFilterChain
+import java.time.Clock
 import java.util.function.Supplier
 
 class LocalLoginConfigurationTest {
@@ -60,7 +61,7 @@ class LocalLoginConfigurationTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = ["jdbc", "manager", "tokens", "sessions"])
+    @ValueSource(strings = ["jdbc", "manager", "tokens", "sessions", "clock"])
     fun `켜졌지만 공유 입력 하나가 없을 때__조립하면__대체물을 만들지 않고 실패한다`(
         missing: String,
     ) {
@@ -133,6 +134,9 @@ class LocalLoginConfigurationTest {
         }
         if (missing != "sessions") {
             runner = runner.withBean(JdbcAuthSessionStore::class.java, Supplier { mockk<JdbcAuthSessionStore>() })
+        }
+        if (missing != "clock") {
+            runner = runner.withBean("serviceClock", Clock::class.java, Supplier { Clock.systemUTC() })
         }
         return runner
     }
