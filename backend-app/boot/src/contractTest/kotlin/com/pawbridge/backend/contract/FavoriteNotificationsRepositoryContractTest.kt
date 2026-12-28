@@ -10,7 +10,7 @@ import io.mockk.verify
 import java.time.Clock
 import java.time.Instant
 import java.time.LocalDateTime
-import java.time.ZoneOffset
+import java.time.ZoneId
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Tag
@@ -33,8 +33,8 @@ class FavoriteNotificationsRepositoryContractTest : UserRepositoryContractBase()
     @Tag("timezone-sensitive")
     fun `관심 등록 전후로 상태가 바뀌고 한 동물은 사라졌을 때__알림을 읽으면__등록 뒤 변화만 최신순으로 준다`() {
         // given
-        insertFavorite(MEMBER, 11, "2026-10-30 10:00:00")
-        insertFavorite(MEMBER, 12, "2026-11-05 00:00:00")
+        insertFavorite(MEMBER, 11, "2026-11-03 09:59:59")
+        insertFavorite(MEMBER, 12, "2026-11-05 09:00:00")
         insertFavorite(MEMBER, 14, "2026-10-30 10:00:00")
         insertFavorite(MEMBER, 15, "2026-10-30 10:00:00")
         insertFavorite(OTHER, 16, "2026-10-30 10:00:00")
@@ -50,7 +50,7 @@ class FavoriteNotificationsRepositoryContractTest : UserRepositoryContractBase()
         val notifications = notifications(at("2026-11-16T14:59:59Z")).recent(MEMBER)
 
         // then
-        // Animal 12 changed before it was favorited; animal 14 disappeared between the two animal reads.
+        // Animal 11 changed at 10:00 Korean time, one second after it was favorited; animal 12 changed one second before; animal 14 disappeared between the two animal reads.
         assertThat(notifications.content.map { it.animalId }).containsExactly(15L, 11L)
         val latest = notifications.content.first()
         assertThat(listOf(latest.status, latest.previousStatus, latest.changedAt.toString(), latest.breed, latest.shelterName))
@@ -96,13 +96,13 @@ class FavoriteNotificationsRepositoryContractTest : UserRepositoryContractBase()
 
     private fun notifications(clock: Clock) = JdbcFavoriteNotifications(write, readOnlyTransaction(), animals, clock)
 
-    private fun at(instant: String): Clock = Clock.fixed(Instant.parse(instant), ZoneOffset.UTC)
+    private fun at(instant: String): Clock = Clock.fixed(Instant.parse(instant), ZoneId.of("Asia/Seoul"))
 
-    // created_at holds the UTC wall clock, as the favorite writer stores it.
-    private fun insertFavorite(userId: Long, animalId: Long, utcWallClock: String) {
+    // created_at holds the Korean wall clock, as the favorite writer stores it.
+    private fun insertFavorite(userId: Long, animalId: Long, createdAt: String) {
         execute(
             "INSERT INTO pawbridge_user.favorites(user_id,animal_id,created_at) VALUES (?,?,?::timestamp)",
-            userId, animalId, utcWallClock,
+            userId, animalId, createdAt,
         )
     }
 

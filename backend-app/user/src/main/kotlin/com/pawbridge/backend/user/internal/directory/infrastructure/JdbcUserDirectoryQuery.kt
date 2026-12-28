@@ -12,9 +12,7 @@ import org.springframework.jdbc.core.RowMapper
 import org.springframework.transaction.support.TransactionOperations
 import java.beans.Introspector
 import java.sql.ResultSet
-import java.sql.Timestamp
-import java.util.Calendar
-import java.util.TimeZone
+import java.time.LocalDateTime
 
 class JdbcUserDirectoryQuery(
     private val jdbc: JdbcOperations,
@@ -97,8 +95,6 @@ class JdbcUserDirectoryQuery(
         }
 
         private fun profile(row: ResultSet): UserProfile {
-            val utc = Calendar.getInstance(TimeZone.getTimeZone("UTC"))
-            val created: Timestamp? = row.getTimestamp("created_at", utc)
             return UserProfile(
                 row.getLong("user_id"),
                 row.getString("email"),
@@ -106,7 +102,7 @@ class JdbcUserDirectoryQuery(
                 row.getString("nickname"),
                 row.getString("provider"),
                 row.getString("role"),
-                created?.toLocalDateTime(),
+                row.getObject("created_at", LocalDateTime::class.java),
             )
         }
     }

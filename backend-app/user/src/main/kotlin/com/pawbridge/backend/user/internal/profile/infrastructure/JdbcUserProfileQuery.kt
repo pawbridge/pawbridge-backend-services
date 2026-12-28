@@ -6,8 +6,7 @@ import com.pawbridge.backend.user.internal.profile.application.UserProfileQuery
 import org.springframework.jdbc.core.JdbcOperations
 import org.springframework.jdbc.core.ResultSetExtractor
 import org.springframework.transaction.support.TransactionOperations
-import java.util.Calendar
-import java.util.TimeZone
+import java.time.LocalDateTime
 
 class JdbcUserProfileQuery(
     private val jdbc: JdbcOperations,
@@ -22,8 +21,6 @@ class JdbcUserProfileQuery(
                     if (!rows.next()) {
                         throw UserNotFoundException()
                     }
-                    val utc = Calendar.getInstance(TimeZone.getTimeZone("UTC"))
-                    val createdAt = rows.getTimestamp("created_at", utc)
                     UserProfile(
                         rows.getLong("user_id"),
                         rows.getString("email"),
@@ -31,7 +28,7 @@ class JdbcUserProfileQuery(
                         rows.getString("nickname"),
                         rows.getString("provider"),
                         rows.getString("role"),
-                        createdAt?.toLocalDateTime(),
+                        rows.getObject("created_at", LocalDateTime::class.java),
                     )
                 },
                 userId,

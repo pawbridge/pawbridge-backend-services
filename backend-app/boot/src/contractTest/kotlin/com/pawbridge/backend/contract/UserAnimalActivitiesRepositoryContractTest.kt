@@ -15,7 +15,6 @@ import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
 import java.time.LocalDateTime
-import java.util.function.Supplier
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.BeforeEach
@@ -36,7 +35,7 @@ class UserAnimalActivitiesRepositoryContractTest : UserRepositoryContractBase() 
     fun build() {
         insertUser(MEMBER, nickname = "찜하는회원")
         every { counts.adjust(any(), any()) } returns true
-        activities = JdbcUserAnimalActivities(write, writeTransaction(), readOnlyTransaction(), animals, counts, Supplier { created })
+        activities = JdbcUserAnimalActivities(write, writeTransaction(), readOnlyTransaction(), animals, counts, koreanClock(created))
     }
 
     // ---- Add --------------------------------------------------------------------------------------------------
@@ -55,7 +54,7 @@ class UserAnimalActivitiesRepositoryContractTest : UserRepositoryContractBase() 
         assertThat(favorite.createdAt).isEqualTo(created)
         assertThat(stored.get("user_id").asLong()).isEqualTo(MEMBER)
         assertThat(stored.get("animal_id").asLong()).isEqualTo(55)
-        assertThat(stored.get("created_at").asText()).isEqualTo(storedWallClock(created))
+        assertThat(stored.get("created_at").asText()).isEqualTo(created.toString())
         verify(exactly = 1) { counts.adjust(55, 1) }
     }
 
@@ -178,7 +177,7 @@ class UserAnimalActivitiesRepositoryContractTest : UserRepositoryContractBase() 
         assertThat(content.map { it.animalId }).containsExactly(13L, 12L, 11L)
         assertThat(content.map { it.status }).containsExactly("DELETED", "PROTECTING", "PROTECTING")
         assertThat(content.map { it.breed }).containsExactly(null, "푸들", "믹스")
-        assertThat(content[0].createdAt.toString()).isEqualTo(shownInJvmZone("2026-03-03 10:00:01"))
+        assertThat(content[0].createdAt.toString()).isEqualTo("2026-03-03T10:00:01")
         assertThat(content.map { it.favoriteId }.toSet()).hasSize(3)
     }
 
