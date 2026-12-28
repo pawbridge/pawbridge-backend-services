@@ -2,6 +2,7 @@ package com.pawbridge.backend.boot.configuration
 
 import com.pawbridge.backend.boot.security.GatewayCors
 import com.pawbridge.backend.user.internal.login.application.LocalLogin
+import com.pawbridge.backend.user.internal.login.application.LocalLoginAttempts
 import com.pawbridge.backend.user.internal.login.infrastructure.JdbcLocalLogin
 import com.pawbridge.backend.user.internal.login.web.LocalLoginFilter
 import com.pawbridge.backend.user.internal.login.web.LocalLoginPrincipal
@@ -28,6 +29,7 @@ import org.springframework.security.web.context.RequestAttributeSecurityContextR
 import org.springframework.security.web.util.matcher.AntPathRequestMatcher
 import org.springframework.transaction.support.TransactionTemplate
 import org.springframework.web.filter.CorsFilter
+import java.time.Clock
 
 @Configuration(proxyBeanMethods = false)
 @ConditionalOnProperty(prefix = "pawbridge.auth", name = ["local-enabled"], havingValue = "true", matchIfMissing = false)
@@ -53,6 +55,7 @@ class LocalLoginConfiguration {
         http: HttpSecurity,
         login: LocalLogin,
         @Value(GatewayCors.ORIGIN_PATTERNS_VALUE) corsOriginPatterns: String,
+        @Qualifier("serviceClock") clock: Clock,
     ): SecurityFilterChain {
         val users = UserDetailsService { email ->
             login.findByEmail(email)
@@ -66,7 +69,7 @@ class LocalLoginConfiguration {
         val manager = ProviderManager(provider)
 
         val securityContextRepository = RequestAttributeSecurityContextRepository()
-        val localLoginFilter = LocalLoginFilter(manager, login)
+        val localLoginFilter = LocalLoginFilter(manager, login, LocalLoginAttempts(clock))
 
         return http
             .securityMatcher(AntPathRequestMatcher(LocalLoginFilter.PATH))
