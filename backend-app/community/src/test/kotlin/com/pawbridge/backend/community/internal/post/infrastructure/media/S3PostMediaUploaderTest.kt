@@ -1,8 +1,10 @@
 package com.pawbridge.backend.community.internal.post.infrastructure.media
 
+import com.pawbridge.backend.community.internal.post.application.PostMediaRemover
 import com.pawbridge.backend.community.internal.post.application.PostUpload
 import io.mockk.confirmVerified
 import io.mockk.every
+import io.mockk.justRun
 import io.mockk.mockk
 import io.mockk.slot
 import io.mockk.verify
@@ -15,8 +17,7 @@ import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
-import org.junit.jupiter.params.provider.Arguments
-import org.junit.jupiter.params.provider.MethodSource
+import org.junit.jupiter.params.provider.CsvSource
 import org.junit.jupiter.params.provider.ValueSource
 import software.amazon.awssdk.core.sync.RequestBody
 import software.amazon.awssdk.services.s3.S3Client
@@ -27,11 +28,11 @@ import java.io.FilterInputStream
 import java.io.IOException
 import java.io.InputStream
 import java.io.UncheckedIOException
-import java.util.stream.Stream
 
 class S3PostMediaUploaderTest {
     private val s3 = mockk<S3Client>()
-    private val uploader = S3PostMediaUploader(s3, BUCKET, "$PUBLIC_BASE///", "")
+    private val remover = mockk<PostMediaRemover>()
+    private val uploader = S3PostMediaUploader(s3, BUCKET, "$PUBLIC_BASE///", "", remover)
 
     @Test
     fun `첨부가 없거나 크기가 0일 때__업로드하면__저장소를 호출하지 않고 내용을 열지 않는다`() {
@@ -56,10 +57,10 @@ class S3PostMediaUploaderTest {
     }
 
     @ParameterizedTest
-    @MethodSource("allowedMedia")
-    fun `허용된 미디어일 때__업로드하면__바이트와 MIME과 폴더와 공개 URL이 기존과 같다`(
+    @CsvSource("image/jpeg, .jpg", "image/png, .png", "image/gif, .gif", "image/webp, .webp")
+    fun `사진일 때__업로드하면__바이트와 형식을 그대로 올리고 확장자는 파일 이름이 아니라 형식으로 정한다`(
         mime: String,
-        folder: String,
+        extension: String,
     ) {
         // given
         val bytes = byteArrayOf(0, 7, 255.toByte(), 11)
@@ -75,7 +76,7 @@ class S3PostMediaUploaderTest {
 
         // when
         val urls = uploader.upload(
-            listOf(PostUpload("pet.Photo.PNG", mime, bytes.size.toLong(), PostUpload.Content { stream })),
+            listOf(PostUpload("pet.Photo.x) , url(https://fixture.invalid/", mime, bytes.size.toLong(), PostUpload.Content { stream })),
         )
 
         // then
@@ -84,7 +85,7 @@ class S3PostMediaUploaderTest {
         val request = captured.captured
         assertEquals(BUCKET, request.bucket())
         assertEquals(mime, request.contentType())
-        assertTrue(request.key().matches(Regex(folder + "[0-9a-f-]{36}\\.PNG")))
+        assertTrue(request.key().matches(Regex("posts/images/[0-9a-f-]{36}" + Regex.escape(extension))))
         assertEquals(listOf(PUBLIC_BASE + "/" + request.key()), urls)
         assertTrue(stream.closed)
     }
@@ -95,7 +96,7 @@ class S3PostMediaUploaderTest {
         prefix: String,
     ) {
         // given
-        val prefixed = S3PostMediaUploader(s3, BUCKET, PUBLIC_BASE, prefix)
+        val prefixed = S3PostMediaUploader(s3, BUCKET, PUBLIC_BASE, prefix, remover)
 
         every { s3.putObject(any<PutObjectRequest>(), any<RequestBody>()) } returns PutObjectResponse.builder().build()
 
@@ -104,7 +105,7 @@ class S3PostMediaUploaderTest {
             listOf(
                 upload("first.png", "image/png", byteArrayOf(1)),
                 upload("empty", null, byteArrayOf()),
-                upload("second.mp4", "video/mp4", byteArrayOf(2)),
+                upload("second.gif", "image/gif", byteArrayOf(2)),
             ),
         )
 
@@ -114,23 +115,21 @@ class S3PostMediaUploaderTest {
         val normalized = if (prefix.endsWith("/")) prefix else "$prefix/"
         assertEquals(2, requests.size)
         assertTrue(requests[0].key().startsWith(normalized + "posts/images/"))
-        assertTrue(requests[1].key().startsWith(normalized + "posts/videos/"))
+        assertTrue(requests[1].key().startsWith(normalized + "posts/images/"))
         assertEquals(requests.map { request -> PUBLIC_BASE + "/" + request.key() }, urls)
     }
 
-    @ParameterizedTest
-    @MethodSource("filenames")
-    fun `파일 이름이 주어질 때__업로드하면__마지막 확장자만 보존한다`(filename: String?, extension: String) {
+    @Test
+    fun `형식을 확인하지 않은 파일일 때__업로드하면__저장소 호출 없이 실패한다`() {
         // given
-        every { s3.putObject(any<PutObjectRequest>(), any<RequestBody>()) } returns PutObjectResponse.builder().build()
+        val unchecked = upload("pet.mp4", "video/mp4", byteArrayOf(1))
+        justRun { remover.remove(any()) }
 
         // when
-        uploader.upload(listOf(upload(filename, "image/png", byteArrayOf(1))))
+        assertThrows(RuntimeException::class.java) { uploader.upload(listOf(unchecked)) }
 
         // then
-        val captured = slot<PutObjectRequest>()
-        verify(exactly = 1) { s3.putObject(capture(captured), any<RequestBody>()) }
-        assertTrue(captured.captured.key().matches(Regex("posts/images/[0-9a-f-]{36}$extension")))
+        confirmVerified(s3)
     }
 
     @Test
@@ -138,6 +137,7 @@ class S3PostMediaUploaderTest {
         // given
         val cause = IOException("synthetic read failure")
         val upload = PostUpload("pet.png", "image/png", 1, PostUpload.Content { throw cause })
+        justRun { remover.remove(any()) }
 
         // when
         val failure = assertThrows(RuntimeException::class.java) { uploader.upload(listOf(upload)) }
@@ -149,7 +149,7 @@ class S3PostMediaUploaderTest {
     }
 
     @Test
-    fun `두 번째 저장이 실패할 때__업로드하면__스트림을 닫고 정리나 이후 저장을 하지 않는다`() {
+    fun `두 번째 저장이 실패할 때__업로드하면__스트림을 닫고 먼저 올린 사진을 지우며 이후 저장을 하지 않는다`() {
         // given
         val first = TrackingStream(byteArrayOf(1))
         val second = TrackingStream(byteArrayOf(2))
@@ -163,6 +163,7 @@ class S3PostMediaUploaderTest {
 
         every { s3.putObject(any<PutObjectRequest>(), any<RequestBody>()) } returns
             PutObjectResponse.builder().build() andThenThrows cause
+        justRun { remover.remove(any()) }
 
         // when
         val failure = assertThrows(RuntimeException::class.java) {
@@ -180,8 +181,10 @@ class S3PostMediaUploaderTest {
         assertSame(cause, failure.cause)
         assertTrue(first.closed)
         assertTrue(second.closed)
-        verify(exactly = 2) { s3.putObject(any<PutObjectRequest>(), any<RequestBody>()) }
-        confirmVerified(s3)
+        val requests = mutableListOf<PutObjectRequest>()
+        verify(exactly = 2) { s3.putObject(capture(requests), any<RequestBody>()) }
+        verify(exactly = 1) { remover.remove(listOf("$PUBLIC_BASE/${requests[0].key()}")) }
+        confirmVerified(s3, remover)
     }
 
     @ParameterizedTest
@@ -254,6 +257,7 @@ class S3PostMediaUploaderTest {
             body.contentStreamProvider().newStream()
             PutObjectResponse.builder().build()
         }
+        justRun { remover.remove(any()) }
 
         // when
         val failure = assertThrows(RuntimeException::class.java) { uploader.upload(listOf(upload)) }
@@ -273,7 +277,7 @@ class S3PostMediaUploaderTest {
 
         // when
         val thrown = assertThrows(IllegalArgumentException::class.java) {
-            S3PostMediaUploader(s3, BUCKET, PUBLIC_BASE, invalidPrefix)
+            S3PostMediaUploader(s3, BUCKET, PUBLIC_BASE, invalidPrefix, remover)
         }
 
         // then
@@ -296,30 +300,5 @@ class S3PostMediaUploaderTest {
 
         private fun upload(filename: String?, mime: String?, bytes: ByteArray): PostUpload =
             PostUpload(filename, mime, bytes.size.toLong(), PostUpload.Content { ByteArrayInputStream(bytes) })
-
-        @JvmStatic
-        fun allowedMedia(): Stream<Arguments> =
-            Stream.of(
-                Arguments.of("image/jpeg", "posts/images/"),
-                Arguments.of("image/jpg", "posts/images/"),
-                Arguments.of("image/png", "posts/images/"),
-                Arguments.of("image/gif", "posts/images/"),
-                Arguments.of("image/webp", "posts/images/"),
-                Arguments.of("video/mp4", "posts/videos/"),
-                Arguments.of("video/quicktime", "posts/videos/"),
-                Arguments.of("video/x-msvideo", "posts/videos/"),
-                Arguments.of("video/x-matroska", "posts/videos/"),
-                Arguments.of("IMAGE/PNG", "posts/images/"),
-                Arguments.of("VIDEO/MP4", "posts/videos/"),
-            )
-
-        @JvmStatic
-        fun filenames(): Stream<Arguments> =
-            Stream.of(
-                Arguments.of(null, ""),
-                Arguments.of("no-extension", ""),
-                Arguments.of("image.tar.GZ", "\\.GZ"),
-                Arguments.of("image.", "\\."),
-            )
     }
 }

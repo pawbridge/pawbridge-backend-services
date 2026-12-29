@@ -3,6 +3,7 @@ package com.pawbridge.backend.community.internal.post.application
 import com.pawbridge.backend.community.internal.post.domain.PostBoardNotAllowedException
 import com.pawbridge.backend.community.internal.post.domain.PostBoardType
 import com.pawbridge.backend.community.internal.post.domain.PostToCreate
+import com.pawbridge.backend.community.support.PhotoBytes
 import com.pawbridge.backend.community.support.postMediaUploader
 import com.pawbridge.backend.community.support.postWriter
 import com.pawbridge.backend.community.support.userNicknameQuery
@@ -14,12 +15,13 @@ import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.Arguments
 import org.junit.jupiter.params.provider.EnumSource
-import org.junit.jupiter.params.provider.NullSource
-import org.junit.jupiter.params.provider.ValueSource
+import org.junit.jupiter.params.provider.MethodSource
 import java.time.LocalDateTime
 import java.util.Optional
 import java.util.concurrent.atomic.AtomicInteger
+import java.util.stream.Stream
 
 class CreatePostTest {
 
@@ -30,10 +32,10 @@ class CreatePostTest {
     ) {
         // given
         val calls = ArrayList<String>()
-        val uploads = listOf(PostUpload("photo.png", "image/png", 3L, PostUpload.Content { throw AssertionError() }))
+        val uploads = listOf(PostUpload("photo.png", "image/png", 3L, PostUpload.Content { PhotoBytes.PNG.inputStream() }))
         val create = CreatePost(
             postMediaUploader { files ->
-                assertSame(uploads, files)
+                assertEquals(uploads, files)
                 calls.add("upload")
                 URLS
             },
@@ -79,49 +81,76 @@ class CreatePostTest {
     }
 
     @ParameterizedTest
-    @ValueSource(
-        strings = [
-            "image/jpeg", "image/jpg", "image/png", "image/gif", "image/webp", "IMAGE/PNG",
-            "video/mp4", "video/quicktime", "video/x-msvideo", "video/x-matroska",
-        ],
-    )
-    fun `지원하는 형식의 파일일 때__생성하면__업로드한다`(contentType: String) {
+    @MethodSource("photos")
+    fun `사진일 때__생성하면__보낸 쪽이 적은 형식이 아니라 내용으로 알아낸 형식으로 업로드한다`(
+        declaredType: String?,
+        content: ByteArray,
+        actualType: String,
+    ) {
         // given
-        val file = PostUpload("pet", contentType, 1, PostUpload.Content { throw AssertionError("Must not be opened") })
+        val file = PostUpload("pet", declaredType, content.size.toLong(), PostUpload.Content { content.inputStream() })
         val uploaded = ArrayList<PostUpload>()
-        val create = CreatePost(
-            postMediaUploader { files ->
-                uploaded.addAll(files.orEmpty())
-                URLS
-            },
-            userNicknameQuery { Optional.of("반려친구") },
-            postWriter { post -> snapshot(post) },
-        )
 
         // when
-        create.create(7L, "제목", "본문", PostBoardType.COMMUNICATION, listOf(file))
+        creating(uploaded).create(7L, "제목", "본문", PostBoardType.COMMUNICATION, listOf(file))
 
         // then
-        assertEquals(listOf(file), uploaded)
+        assertEquals(listOf(file.copy(contentType = actualType)), uploaded)
     }
 
     @ParameterizedTest
-    @NullSource
-    @ValueSource(strings = ["text/plain", "image/svg+xml", "image/heic"])
-    fun `지원하지 않는 형식의 파일일 때__생성하면__업로드 전에 거부한다`(contentType: String?) {
+    @MethodSource("notPhotos")
+    fun `내용이 사진이 아닐 때__생성하면__적은 형식과 관계없이 업로드 전에 거부한다`(declaredType: String?, content: ByteArray) {
         // given
-        val create = CreatePost(
-            postMediaUploader { throw AssertionError("No media upload") },
-            userNicknameQuery { throw AssertionError("No nickname read") },
-            postWriter { throw AssertionError("No post write") },
-        )
-        val file = PostUpload("pet.txt", contentType, 1, PostUpload.Content { throw AssertionError("Must not be opened") })
+        val file = PostUpload("pet.png", declaredType, content.size.toLong(), PostUpload.Content { content.inputStream() })
 
         // when
         // then
         assertThrows(UnsupportedPostMediaException::class.java) {
-            create.create(7L, "제목", "본문", PostBoardType.COMMUNICATION, listOf(file))
+            rejecting().create(7L, "제목", "본문", PostBoardType.COMMUNICATION, listOf(file))
         }
+    }
+
+    @Test
+    fun `사진 10장이 모두 10MB이고 빈 파일이 섞였을 때__생성하면__빈 파일은 세지 않고 업로드한다`() {
+        // given
+        val empty = PostUpload("", "application/octet-stream", 0, PostUpload.Content { throw AssertionError("Must not be opened") })
+        val files = List(10) { photo(TEN_MEGABYTES) } + empty
+        val uploaded = ArrayList<PostUpload>()
+
+        // when
+        creating(uploaded).create(7L, "제목", "본문", PostBoardType.COMMUNICATION, files)
+
+        // then
+        assertEquals(files, uploaded)
+    }
+
+    @Test
+    fun `사진이 11장일 때__생성하면__내용을 열지 않고 거부한다`() {
+        // given
+        val files = List(11) { unopened(1) }
+
+        // when
+        val failure = assertThrows(TooManyPostPhotosException::class.java) {
+            rejecting().create(7L, "제목", "본문", PostBoardType.COMMUNICATION, files)
+        }
+
+        // then
+        assertEquals("사진은 최대 10장까지 올릴 수 있습니다.", failure.message)
+    }
+
+    @Test
+    fun `사진 하나가 10MB를 넘을 때__생성하면__내용을 열지 않고 거부한다`() {
+        // given
+        val files = listOf(unopened(1), unopened(TEN_MEGABYTES + 1))
+
+        // when
+        val failure = assertThrows(PostPhotoTooLargeException::class.java) {
+            rejecting().create(7L, "제목", "본문", PostBoardType.COMMUNICATION, files)
+        }
+
+        // then
+        assertEquals("사진은 한 장에 10MB까지 올릴 수 있습니다.", failure.message)
     }
 
     @Test
@@ -243,6 +272,29 @@ class CreatePostTest {
         assertEquals(1, writes.get())
     }
 
+    private fun creating(uploaded: MutableList<PostUpload>): CreatePost =
+        CreatePost(
+            postMediaUploader { files ->
+                uploaded.addAll(files.orEmpty())
+                URLS
+            },
+            userNicknameQuery { Optional.of("반려친구") },
+            postWriter { post -> snapshot(post) },
+        )
+
+    private fun rejecting(): CreatePost =
+        CreatePost(
+            postMediaUploader { throw AssertionError("No media upload") },
+            userNicknameQuery { throw AssertionError("No nickname read") },
+            postWriter { throw AssertionError("No post write") },
+        )
+
+    private fun photo(size: Long): PostUpload =
+        PostUpload("pet.png", "image/png", size, PostUpload.Content { PhotoBytes.PNG.inputStream() })
+
+    private fun unopened(size: Long): PostUpload =
+        PostUpload("pet.png", "image/png", size, PostUpload.Content { throw AssertionError("Must not be opened") })
+
     private fun createWithNickname(nicknames: UserNicknameQuery): PostDetails =
         CreatePost(postMediaUploader { listOf() }, nicknames, postWriter { post -> snapshot(post) })
             .create(7L, "", " ", PostBoardType.PROTECTION, listOf())
@@ -259,8 +311,37 @@ class CreatePostTest {
             NOW,
         )
 
-    private companion object {
-        val NOW: LocalDateTime = LocalDateTime.of(2026, 10, 18, 12, 30, 10, 123456789)
-        val URLS = listOf("https://media.example.test/first.png", "https://media.example.test/second.mp4")
+    companion object {
+        private const val TEN_MEGABYTES = 10L * 1024 * 1024
+        private val NOW: LocalDateTime = LocalDateTime.of(2026, 10, 18, 12, 30, 10, 123456789)
+        private val URLS = listOf("https://media.example.test/first.png", "https://media.example.test/second.png")
+
+        @JvmStatic
+        fun photos(): Stream<Arguments> =
+            Stream.of(
+                Arguments.of("image/jpeg", PhotoBytes.JPEG, "image/jpeg"),
+                Arguments.of("image/png", PhotoBytes.PNG, "image/png"),
+                Arguments.of("image/gif", PhotoBytes.GIF87, "image/gif"),
+                Arguments.of("image/gif", PhotoBytes.GIF89, "image/gif"),
+                Arguments.of("image/webp", PhotoBytes.WEBP, "image/webp"),
+                // 이름만 바꾼 사진은 브라우저가 다른 형식으로 적어 보낸다.
+                Arguments.of("image/jpeg", PhotoBytes.PNG, "image/png"),
+                Arguments.of("text/plain", PhotoBytes.WEBP, "image/webp"),
+                Arguments.of(null, PhotoBytes.JPEG, "image/jpeg"),
+            )
+
+        @JvmStatic
+        fun notPhotos(): Stream<Arguments> =
+            Stream.of(
+                Arguments.of("image/png", "<html>".toByteArray()),
+                Arguments.of("image/svg+xml", "<svg xmlns=".toByteArray()),
+                Arguments.of("image/heic", PhotoBytes.bytes(0, 0, 0, 0x18) + "ftypheic".toByteArray()),
+                Arguments.of("video/mp4", PhotoBytes.bytes(0, 0, 0, 0x18) + "ftypmp42".toByteArray()),
+                Arguments.of("image/webp", PhotoBytes.riff("AVI ")),
+                Arguments.of("image/jpeg", PhotoBytes.JPEG.copyOf(2)),
+                Arguments.of("image/png", PhotoBytes.PNG.copyOf(7)),
+                Arguments.of("image/gif", "GIF88a".toByteArray()),
+                Arguments.of(null, PhotoBytes.bytes(0)),
+            )
     }
 }

@@ -165,31 +165,21 @@ class S3PostMediaRemoverTest {
 
     @ParameterizedTest
     @MethodSource("opaqueUploadSuffixes")
-    fun `업로더가 만든 불투명 키일 때__저장된 URL을 삭제하면__다시 해석하지 않고 올린 키 그대로 삭제한다`(
+    fun `예전 업로더가 파일 이름에서 가져온 확장자일 때__삭제하면__다시 해석하지 않고 저장된 키 그대로 삭제한다`(
         suffix: String,
-        mime: String,
+        folder: String,
     ) {
         // given
-        val uploader = S3PostMediaUploader(s3, "synthetic-bucket", base, "owner")
-        val file = PostUpload("pet$suffix", mime, 1, PostUpload.Content { ByteArrayInputStream(byteArrayOf(1)) })
+        val key = "owner/posts/$folder/12345678-1234-4234-8234-123456789abc$suffix"
 
-        every { s3.putObject(any<PutObjectRequest>(), any<RequestBody>()) } returns PutObjectResponse.builder().build()
         every { s3.deleteObject(any<DeleteObjectRequest>()) } returns DeleteObjectResponse.builder().build()
 
         // when
-        val savedUrls = uploader.upload(listOf(file))
-        remover.remove(savedUrls)
+        remover.remove(listOf("$base/$key"))
 
         // then
-        val uploaded = slot<PutObjectRequest>()
-        verify(exactly = 1) { s3.putObject(capture(uploaded), any<RequestBody>()) }
-        val put = uploaded.captured
-        val folder = "owner/posts/" + (if (mime.startsWith("video/")) "videos/" else "images/")
-        assertTrue(put.key().startsWith(folder))
-        assertEquals(suffix, put.key().substring(folder.length + 36))
-        assertEquals(listOf(base + "/" + put.key()), savedUrls)
         verify(exactly = 1) {
-            s3.deleteObject(DeleteObjectRequest.builder().bucket(put.bucket()).key(put.key()).build())
+            s3.deleteObject(DeleteObjectRequest.builder().bucket("synthetic-bucket").key(key).build())
         }
         confirmVerified(s3)
     }
@@ -223,13 +213,12 @@ class S3PostMediaRemoverTest {
         confirmVerified(s3)
     }
 
-    @ParameterizedTest
-    @ValueSource(strings = ["image/png", "video/mp4"])
-    fun `접두사가 빈 게시글 업로드일 때__저장된 URL을 삭제하면__루트 키 그대로 삭제한다`(mime: String) {
+    @Test
+    fun `접두사가 빈 게시글 업로드일 때__저장된 URL을 삭제하면__루트 키 그대로 삭제한다`() {
         // given
-        val rootUploader = S3PostMediaUploader(s3, "synthetic-bucket", base, "")
         val rootRemover = S3PostMediaRemover(s3, "synthetic-bucket", base, "")
-        val file = PostUpload("pet.png", mime, 1, PostUpload.Content { ByteArrayInputStream(byteArrayOf(1)) })
+        val rootUploader = S3PostMediaUploader(s3, "synthetic-bucket", base, "", rootRemover)
+        val file = PostUpload("pet.png", "image/png", 1, PostUpload.Content { ByteArrayInputStream(byteArrayOf(1)) })
 
         every { s3.putObject(any<PutObjectRequest>(), any<RequestBody>()) } returns PutObjectResponse.builder().build()
         every { s3.deleteObject(any<DeleteObjectRequest>()) } returns DeleteObjectResponse.builder().build()
@@ -242,8 +231,7 @@ class S3PostMediaRemoverTest {
         val uploaded = slot<PutObjectRequest>()
         verify(exactly = 1) { s3.putObject(capture(uploaded), any<RequestBody>()) }
         val key = uploaded.captured.key()
-        val folder = if (mime.startsWith("video/")) "posts/videos/" else "posts/images/"
-        assertTrue(key.startsWith(folder))
+        assertTrue(key.startsWith("posts/images/"))
         assertEquals(listOf(base + "/" + key), savedUrls)
         verify(exactly = 1) {
             s3.deleteObject(DeleteObjectRequest.builder().bucket("synthetic-bucket").key(key).build())
@@ -315,7 +303,7 @@ class S3PostMediaRemoverTest {
                 ".png?target=//elsewhere/object", ".png\nline", ".png\rline", ".png\tline", ".png\u0000tail",
                 ".png\u007Ftail",
             ).flatMap { suffix ->
-                listOf(Arguments.of(suffix, "image/png"), Arguments.of(suffix, "video/mp4"))
+                listOf(Arguments.of(suffix, "images"), Arguments.of(suffix, "videos"))
             }.stream()
     }
 }

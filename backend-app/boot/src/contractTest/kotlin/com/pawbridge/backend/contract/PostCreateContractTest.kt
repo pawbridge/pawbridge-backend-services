@@ -20,7 +20,7 @@ class PostCreateContractTest : ApiContractTestBase() {
     @Test
     fun `거부되는 토큰일 때__글을 작성하면__401 봉투를 주고 아무것도 바뀌지 않는다`() {
         // given
-        val files = listOf(Upload("a.jpg", "image/jpeg", "synthetic".toByteArray()))
+        val files = listOf(Upload("a.jpg", "image/jpeg", jpeg("synthetic")))
 
         // when
         // then
@@ -42,7 +42,7 @@ class PostCreateContractTest : ApiContractTestBase() {
     @Test
     fun `실종 또는 제보 게시판일 때__글을 작성하면__전용 화면 안내로 400이고 아무것도 바뀌지 않는다`() {
         // given
-        val files = listOf(Upload("a.jpg", "image/jpeg", "synthetic".toByteArray()))
+        val files = listOf(Upload("a.jpg", "image/jpeg", jpeg("synthetic")))
 
         // when
         // then
@@ -72,10 +72,17 @@ class PostCreateContractTest : ApiContractTestBase() {
             // 앞의 정상 사진도 올리지 않는다. 먼저 올리면 어느 글에도 쓰이지 않는 파일이 저장소에 남는다.
             val badFormat = create(
                 token,
-                files = listOf(Upload("a.jpg", "image/jpeg", "ok".toByteArray()), Upload("bad.txt", "text/plain", "bad".toByteArray())),
+                files = listOf(Upload("a.jpg", "image/jpeg", jpeg("ok")), Upload("bad.txt", "text/plain", "bad".toByteArray())),
             )
             assertThat(badFormat.status).isEqualTo(400)
             assertThat(badFormat.message).isEqualTo("지원하지 않는 파일 형식입니다. JPG, PNG, GIF, WebP 사진을 올려 주세요.")
+
+            val tooMany = create(token, files = List(11) { Upload("$it.jpg", "image/jpeg", jpeg("many")) })
+            assertThat(tooMany.status).isEqualTo(400)
+            assertThat(tooMany.message).isEqualTo("사진은 최대 10장까지 올릴 수 있습니다.")
+            val tooLarge = create(token, files = listOf(Upload("big.jpg", "image/jpeg", jpeg("big").copyOf(10 * 1024 * 1024 + 1))))
+            assertThat(tooLarge.status).isEqualTo(413)
+            assertThat(tooLarge.message).isEqualTo("사진은 한 장에 10MB까지 올릴 수 있습니다.")
 
             val emoji = create(token, title = "unsupported 😀")
             assertThat(emoji.status).isEqualTo(400)
@@ -124,12 +131,12 @@ class PostCreateContractTest : ApiContractTestBase() {
     }
 
     @Test
-    fun `이미지와 영상과 빈 파일일 때__글을 작성하면__빈 파일은 건너뛰고 SDK가 바이트와 MIME을 그대로 올린다`() {
+    fun `사진과 빈 파일일 때__글을 작성하면__빈 파일은 건너뛰고 SDK가 바이트와 형식을 그대로 올린다`() {
         // given
         val files = listOf(
             Upload("empty.jpg", "image/jpeg", ByteArray(0)),
-            Upload("dog.jpg", "image/jpeg", "F3-image".toByteArray()),
-            Upload("dog.mp4", "video/mp4", "F3-video".toByteArray()),
+            Upload("dog.jpg", "image/jpeg", jpeg("F3-image")),
+            Upload("dog.gif", "image/gif", "GIF89a-F3".toByteArray()),
         )
 
         // when
@@ -141,10 +148,10 @@ class PostCreateContractTest : ApiContractTestBase() {
         assertThat(puts).`as`("The empty file is skipped").hasSize(2)
         assertThat(ContractFakeS3.requestCount("DELETE")).isZero()
         val stored = ContractFakeS3.objects()
-        for ((mime, content) in listOf("image/jpeg" to "F3-image", "video/mp4" to "F3-video")) {
+        for ((mime, content) in listOf("image/jpeg" to jpeg("F3-image"), "image/gif" to "GIF89a-F3".toByteArray())) {
             val matching = stored.values.filter { it.contentType == mime }
             assertThat(matching).`as`(mime).hasSize(1)
-            assertThat(matching.single().sha256).isEqualTo(ContractFakeS3.sha256(content.toByteArray()))
+            assertThat(matching.single().sha256).isEqualTo(ContractFakeS3.sha256(content))
         }
         assertThat(stored.keys).allMatch { it.startsWith(ContractFakeS3.OBJECT_PREFIX) }
         val urls = get("/api/v1/posts/read/${reply.data.get("postId").asLong()}").data.get("imageUrls").map { it.asText() }
@@ -158,7 +165,7 @@ class PostCreateContractTest : ApiContractTestBase() {
 
         // when
         val failed = ContractPostgres.withRevoked("INSERT", "pawbridge_community.post_search_documents") {
-            create(accessToken(AUTHOR), files = listOf(Upload("rollback.jpg", "image/jpeg", "rollback-object".toByteArray())))
+            create(accessToken(AUTHOR), files = listOf(Upload("rollback.jpg", "image/jpeg", jpeg("rollback-object"))))
         }
 
         // then
@@ -171,7 +178,7 @@ class PostCreateContractTest : ApiContractTestBase() {
     }
 
     @Test
-    fun `두 번째 업로드가 거부될 때__글을 작성하면__500이고 첫 객체는 남으며 DB는 그대로다`() {
+    fun `두 번째 업로드가 거부될 때__글을 작성하면__500이고 첫 객체는 지워지며 DB는 그대로다`() {
         // given
         val before = ContractPostgres.snapshot()
         ContractFakeS3.failNextPut(after = 1, count = 1)
@@ -179,14 +186,14 @@ class PostCreateContractTest : ApiContractTestBase() {
         // when
         val reply = create(
             accessToken(AUTHOR),
-            files = listOf(Upload("one.jpg", "image/jpeg", "one".toByteArray()), Upload("two.jpg", "image/jpeg", "two".toByteArray())),
+            files = listOf(Upload("one.jpg", "image/jpeg", jpeg("one")), Upload("two.jpg", "image/jpeg", jpeg("two"))),
         )
 
         // then
         assertThat(reply.status).isEqualTo(500)
         assertThat(ContractFakeS3.requestCount("PUT")).isEqualTo(2)
-        assertThat(ContractFakeS3.objects()).`as`("The first object stays").hasSize(1)
-        assertThat(ContractFakeS3.requestCount("DELETE")).isZero()
+        assertThat(ContractFakeS3.objects()).`as`("The first object is removed").isEmpty()
+        assertThat(ContractFakeS3.requestCount("DELETE")).isOne()
         assertThat(ContractPostgres.snapshot() == before).isTrue()
     }
 

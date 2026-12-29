@@ -150,7 +150,7 @@ DB의 `TIMESTAMP(6)`에 저장된 한국 시각을 그대로 읽는다. 문자�
 
 `POST /api/v1/posts`는 기존 `title`, `content`, `boardType`, 선택 `files` multipart 계약과 HTTP 200 envelope·응답 9필드를 유지한다. 검증된 Bearer JWT의 양수 `userId`만 사용하며 클라이언트의 작성자 헤더·파라미터를 신뢰하지 않는다. 기존 발급기의 access token·역할을 수용하고 refresh·위조·만료·잘못된 identity는 업로드·DB 작업 전에 401로 거부한다. 신규 로그인·토큰 발급·갱신은 구현하지 않는다.
 
-일반 게시판 3종만 작성하고 MISSING/REPORT는 업로드 전에 전용 등록 안내로 거부한다. 기존에 적용되지 않던 NotBlank 등 새 입력 규칙은 추가하지 않는다. 작성 순서는 게시판 검증 → 파일 형식 확인(지원하지 않으면400) → S3 업로드 → 독립된 짧은 User 닉네임 조회 → writer 트랜잭션 → 응답이다. 예상 밖 닉네임 오류가 DB commit 뒤에 발생하지 않도록 기존 HTTP 호출 순서를 조정했다. User 부재·명시적 unavailable fallback은 F2와 같으며, 닉네임과 게시글의 동일 시점 snapshot을 보장하지 않는다.
+일반 게시판 3종만 작성하고 MISSING/REPORT는 업로드 전에 전용 등록 안내로 거부한다. 기존에 적용되지 않던 NotBlank 등 새 입력 규칙은 추가하지 않는다. 작성 순서는 게시판 검증 → 사진 확인(개수·크기·형식) → S3 업로드 → 독립된 짧은 User 닉네임 조회 → writer 트랜잭션 → 응답이다. 예상 밖 닉네임 오류가 DB commit 뒤에 발생하지 않도록 기존 HTTP 호출 순서를 조정했다. User 부재·명시적 unavailable fallback은 F2와 같으며, 닉네임과 게시글의 동일 시점 snapshot을 보장하지 않는다.
 
 쓰기 JDBC·TM은 위 단일 풀(`writeDataSource` 별칭)을 쓰며 qualifier로 조립한다. F3 게시글 작성 조합에는 application 외곽 트랜잭션·REQUIRES_NEW·XA를 추가하지 않는다. `posts`, `post_search_documents`의 2개 쓰기는 writer의 단일 트랜잭션에 참여한다. 구 시스템의 POST_CREATED `outbox_events` 쓰기는 의도적으로 제거했다(Debezium·Kafka·outbox를 모놀리스에서 제거하기로 결정했고 유일한 소비자였던 community-service ES 색인은 운영에서 쓰지 않았다. 이벤트 큐는 필요할 때 다시 도입한다). 후보 writer 역할에는 `outbox_events` 권한이 필요 없다. Nori 9.12.3·검색 가중치·UTC JDBC 바인딩 의미는 보존한다. F3 범위에는 검색 조회나 이벤트 소비자를 추가하지 않으며 검색 조회는 아래 F7 계약으로 구분한다.
 
@@ -162,7 +162,9 @@ DB의 `TIMESTAMP(6)`에 저장된 한국 시각을 그대로 읽는다. 문자�
 | PAWBRIDGE_STORAGE_OBJECT_PREFIX | 게시글·신고 미디어 객체 key 앞에 붙는 prefix(예: `posts/`). 미설정 또는 빈 값이면 bucket 루트이며 기존 MSA `R2_OBJECT_PREFIX` 빈 값과 같은 key·URL(`posts/images/<uuid>.<확장자>`, `reports/images/<uuid>.<확장자>`)을 만든다. 값이 있으면 영문·숫자·`-`·`_`와 `/` 구분자만 허용하며 공백만 있는 값은 거부한다. 동물·상품 이미지는 이 값과 관계없이 bucket 루트를 쓴다 |
 | PAWBRIDGE_STORAGE_ACCESS_KEY_ID / PAWBRIDGE_STORAGE_SECRET_ACCESS_KEY | 해당 저장소에 한정한 실행 시 인증값 |
 
-설정은 Spring/listener/외부 client 기동 전에 검사한다. multipart 한도는 파일 100MB·요청 200MB다. 실제 application.properties를 로드한 boot 시험에서 두 한도의 Servlet 바인딩을 보호한다. 선택 파일의 순서·MIME·확장자·URL 의미를 유지하고 stream을 닫는다. 업로드 일부 실패 또는 뒤이은 DB 실패 시 이미 업로드한 객체가 남는 기존 정책을 유지한다. 자동 POST 재시도·객체 삭제·idempotency·보상 큐를 추가하지 않는다. commit 결과가 불명확한 경우에도 업로드 객체를 임의 삭제하지 않는다. 이 후보의 시험 성공은 실제 R2 연결·운영 전환 증거가 아니다.
+게시글 사진은 한 건에 10장(400 `TOO_MANY_FILES`), 한 장에 10MB(413 `FILE_TOO_LARGE`)까지 받고, 형식은 JPG·PNG·GIF·WebP만 받는다(400 `UNSUPPORTED_FILE_TYPE`). 빈 파일은 세지 않는다. 형식은 보낸 쪽이 적은 Content-Type이 아니라 파일 앞부분의 고정 표시로 알아내며, 저장하는 Content-Type과 확장자도 알아낸 형식으로 정한다. 파일 전체가 온전한 사진인지는 확인하지 않는다. 영상은 화면에 보여 주는 곳이 없어 받지 않는다. 제보 사진은 이 규칙을 쓰지 않는다.
+
+설정은 Spring/listener/외부 client 기동 전에 검사한다. multipart 한도는 파일 100MB·요청 200MB다. 실제 application.properties를 로드한 boot 시험에서 두 한도의 Servlet 바인딩을 보호한다. 선택 파일의 순서를 유지하고 stream을 닫는다. 여러 장 중 하나의 업로드가 실패하면 먼저 올린 사진을 지운다(최선 노력). 뒤이은 DB 실패 때는 이미 올린 객체를 지우지 않는다. commit 결과를 알 수 없는 실패에서 지우면 저장된 글의 사진이 사라질 수 있기 때문이다. 자동 POST 재시도·idempotency·보상 큐를 추가하지 않는다. 이 후보의 시험 성공은 실제 R2 연결·운영 전환 증거가 아니다.
 
 예상 밖 작성 오류는 기존 500 응답을 유지하며, 서버 로그에는 예외 종류와 제한된 코드 위치만 남긴다. 예외 메시지·cause/suppressed 메시지·원본 Throwable·요청값·인증값·업로드 파일명·서명 URL은 로그 인자로 전달하지 않는다. 원인은 최대4개, 원인별 코드 위치는 최대6개, 진단 문자열은 최대4096자로 제한한다. 상세 SQL/SDK 메시지를 보존하는 로그가 아니므로 이 메타데이터만으로 장애 원인을 확정할 수는 없다.
 
@@ -172,7 +174,7 @@ DB의 `TIMESTAMP(6)`에 저장된 한국 시각을 그대로 읽는다. 문자�
 
 짧은 reader 조회·소유권 확인 → 짧은 writer tx → 저장된 URL의 미디어 삭제 시도 순서다. 글 삭제가 실패하면 미디어를 지우지 않으며, 외부 미디어 I/O 중 DB 연결을 점유하지 않는다. writer는 `FOR UPDATE`로 미삭제 상태·소유자를 다시 확인하고 조건부 soft delete·updatedAt·검색 문서 삭제를 한 트랜잭션으로 처리한다(구 시스템의 POST_DELETED Outbox 쓰기는 제거). soft delete는 본문·작성자·생성일·미디어 URL·댓글/쪽지를 물리 삭제하지 않는다. 같은 글의 경쟁 요청은 하나만 DB 삭제를 커밋하고 나머지는404가 된다. 미디어 삭제는 커밋한 요청만 시도한다.
 
-미디어는 명시 public-base·bucket·object-prefix 안의 DB 저장 URL만 처리한다. object-prefix가 비어 있으면 prefix 소유 범위 검사는 없고 public-base URL 안의 key만 대상이며, 경로·인코딩 우회 방지 가드는 그대로 적용한다. 업로더가 생성하는 `posts/images|videos/UUIDv4`와 마지막 점부터의 suffix는 원문 객체 key로 인식해 SDK에 그대로 전달한다. 이 경우 `%`, `?`, `#`, 구분자·제어문자를 URL로 재해석하거나 디코딩하지 않으며, 일반 key에는 기존 경로·인코딩 우회 방지 가드를 유지한다. URL별 검증/SDK 실패 후에도 다음 URL을 계속 처리하고 응답은 성공이며 null·중복·순서를 임의 정규화하지 않는다. 저장소 삭제가 실패하거나, commit 직후 서버가 멈추거나, commit 결과가 불명이면 글은 삭제되고 파일이 남을 수 있다. 이때도 DB 행에는 URL이 남는다. 삭제 요청이 글을 읽은 뒤 다른 요청이 첨부를 바꾸면 새 첨부 파일도 남는다. commit 결과 불명은 원래 오류로 전달하며 새 자동 재시도·보상 큐를 추가하지 않는다. SDK의 기존 같은 key 재시도와 새 애플리케이션 재처리는 구분한다. 오류 로그에는 URL·키·예외 메시지·원본 Throwable을 전달하지 않는다.
+미디어는 명시 public-base·bucket·object-prefix 안의 DB 저장 URL만 처리한다. object-prefix가 비어 있으면 prefix 소유 범위 검사는 없고 public-base URL 안의 key만 대상이며, 경로·인코딩 우회 방지 가드는 그대로 적용한다. 예전 업로더가 파일 이름에서 확장자를 가져와 만든 `posts/images|videos/UUIDv4`와 마지막 점부터의 suffix는 원문 객체 key로 인식해 SDK에 그대로 전달한다. 이 경우 `%`, `?`, `#`, 구분자·제어문자를 URL로 재해석하거나 디코딩하지 않으며, 일반 key에는 기존 경로·인코딩 우회 방지 가드를 유지한다. URL별 검증/SDK 실패 후에도 다음 URL을 계속 처리하고 응답은 성공이며 null·중복·순서를 임의 정규화하지 않는다. 저장소 삭제가 실패하거나, commit 직후 서버가 멈추거나, commit 결과가 불명이면 글은 삭제되고 파일이 남을 수 있다. 이때도 DB 행에는 URL이 남는다. 삭제 요청이 글을 읽은 뒤 다른 요청이 첨부를 바꾸면 새 첨부 파일도 남는다. commit 결과 불명은 원래 오류로 전달하며 새 자동 재시도·보상 큐를 추가하지 않는다. SDK의 기존 같은 key 재시도와 새 애플리케이션 재처리는 구분한다. 오류 로그에는 URL·키·예외 메시지·원본 Throwable을 전달하지 않는다.
 
 기존 reader max2/writer max1과 F3 설정을 재사용한다. 실제 운영 역할/ACL·라우팅·R2 권한은 이 후보가 변경하지 않는다.
 
@@ -180,7 +182,7 @@ DB의 `TIMESTAMP(6)`에 저장된 한국 시각을 그대로 읽는다. 문자�
 
 `PUT /api/v1/posts/{postId}`는 선택 `title`, `content`, `files` multipart와 기존200 envelope·응답9필드를 유지한다. 검증된 작성자 본인만 허용하고 ADMIN도 타인의 글을 수정할 수 없다. F3 작성 제한을 가져오지 않으므로 기존5개 게시판 모두 수정 대상이다. title/content 생략은 현재 값을 유지하고 명시 빈 문자열은 그대로 전달한다. files 미전달은 유지, 빈 파일 한 개는 기존 첨부를 삭제하고 빈 목록으로 교체하는 요청이다. 제목과 본문에는 새 웹 입력 제약을 추가하지 않으며 DB 길이 위반은 기존500, 명시된 문자 rollback 제약만400으로 매핑한다.
 
-reader 조회·소유권 확인 → 새 파일의 형식 확인(지원하지 않으면400) → 새 업로드 → 닉네임 조회 → 짧은 writer tx → 첨부를 바꿨으면 기존 파일 삭제 시도 순서다. 업로드나 저장이 실패하면 기존 파일을 지우지 않는다. 외부 미디어·닉네임 I/O 중 두 DB 연결을 점유하지 않는다. writer는 `FOR UPDATE`로 미삭제 상태·소유자를 다시 확인하고 누락 필드는 잠근 현재 행에서 가져온다. 이로써 경쟁 수정의 다른 필드가 사라지거나 삭제된 글이 되살아나지 않는다. 외부 업로드 뒤의 재확인에서404/403이 발생할 수 있으며, 저장에 실패하면 새로 올린 객체가 남고 삭제에 실패하면 기존 객체가 남는다. 새 자동 보상·애플리케이션 재시도는 넣지 않는다.
+reader 조회·소유권 확인 → 새 사진 확인(작성과 같은 규칙) → 새 업로드 → 닉네임 조회 → 짧은 writer tx → 첨부를 바꿨으면 기존 파일 삭제 시도 순서다. 업로드나 저장이 실패하면 기존 파일을 지우지 않는다. 외부 미디어·닉네임 I/O 중 두 DB 연결을 점유하지 않는다. writer는 `FOR UPDATE`로 미삭제 상태·소유자를 다시 확인하고 누락 필드는 잠근 현재 행에서 가져온다. 이로써 경쟁 수정의 다른 필드가 사라지거나 삭제된 글이 되살아나지 않는다. 외부 업로드 뒤의 재확인에서404/403이 발생할 수 있으며, 저장에 실패하면 새로 올린 객체가 남고 삭제에 실패하면 기존 객체가 남는다. 새 자동 보상·애플리케이션 재시도는 넣지 않는다.
 
 실제 legacy JPA dirty checking·auditing·응답 생성 순서를 PostgreSQL에서 비교한다. 무변경/동일값 PUT은 행과 updatedAt을 바꾸지 않아도 검색 투영을 갱신한다(구 시스템의 `POST_UPDATED` outbox 행은 쓰지 않는다). 값이 바뀐 PUT의 응답 updatedAt은 commit 전의 이전 값이며, 후속 GET은 감사 처리한 새 시각을 반환하는 기존 차이를 보존한다. SQL NULL 이미지는 빈 목록으로 읽는다. 구 시스템에서 JSON literal null 이미지의 text-only 수정이 500으로 rollback한 것은 POST_UPDATED outbox payload 생성(`Map.of`) 때문이었으므로, outbox를 쓰지 않는 후보는 이 경우를 오류 없이 처리하는 의도적 차이가 있다(후보는 outbox를 쓰지 않으므로 이 저장 형태를 만들지 않는다). 첨부 교체가 성공하면 빈 목록 또는 새 URL 목록으로 바꿀 수 있다.
 

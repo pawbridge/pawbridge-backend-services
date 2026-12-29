@@ -16,7 +16,7 @@ class PostDeleteContractTest : PostContractTestBase() {
     @Test
     fun `거부되는 토큰일 때__글을 삭제하면__401이고 DB와 저장소는 그대로다`() {
         // given
-        val post = createPost(accessToken(OWNER), files = listOf(Upload("one.jpg", "image/jpeg", "F4-image".toByteArray())))
+        val post = createPost(accessToken(OWNER), files = listOf(Upload("one.jpg", "image/jpeg", jpeg("F4-image"))))
         val postId = post.get("postId").asLong()
 
         // when
@@ -35,7 +35,7 @@ class PostDeleteContractTest : PostContractTestBase() {
     @Test
     fun `다른 작성자의 글일 때__역할에 상관없이 삭제하면__403이고 DB와 저장소는 그대로다`() {
         // given
-        val foreign = createPost(accessToken(OTHER), files = listOf(Upload("one.jpg", "image/jpeg", "F4-foreign".toByteArray())))
+        val foreign = createPost(accessToken(OTHER), files = listOf(Upload("one.jpg", "image/jpeg", jpeg("F4-foreign"))))
         val postId = foreign.get("postId").asLong()
 
         // when
@@ -74,7 +74,7 @@ class PostDeleteContractTest : PostContractTestBase() {
         val token = accessToken(OWNER)
         val post = createPost(
             token,
-            files = listOf(Upload("one.jpg", "image/jpeg", "F4-image".toByteArray()), Upload("two.mp4", "video/mp4", "F4-video".toByteArray())),
+            files = listOf(Upload("one.jpg", "image/jpeg", jpeg("F4-image")), Upload("two.jpg", "image/jpeg", jpeg("F4-second"))),
         )
         val postId = post.get("postId").asLong()
         val first = post.get("imageUrls").get(0).asText()
@@ -121,7 +121,7 @@ class PostDeleteContractTest : PostContractTestBase() {
     fun `삭제된 글일 때__다시 삭제하면__404이고 DB와 저장소에 아무 일도 없다`() {
         // given
         val token = accessToken(OWNER)
-        val postId = createPost(token, files = listOf(Upload("one.jpg", "image/jpeg", "F4-image".toByteArray()))).get("postId").asLong()
+        val postId = createPost(token, files = listOf(Upload("one.jpg", "image/jpeg", jpeg("F4-image")))).get("postId").asLong()
         assertThat(deletePost(postId, token).status).isEqualTo(200)
 
         // when
@@ -159,7 +159,7 @@ class PostDeleteContractTest : PostContractTestBase() {
         val token = accessToken(OWNER)
         val post = createPost(
             token,
-            files = listOf(Upload("keep.jpg", "image/jpeg", "keep".toByteArray()), Upload("remove.jpg", "image/jpeg", "remove".toByteArray())),
+            files = listOf(Upload("keep.jpg", "image/jpeg", jpeg("keep")), Upload("remove.jpg", "image/jpeg", jpeg("remove"))),
         )
         val postId = post.get("postId").asLong()
         val keys = post.get("imageUrls").map { storageKey(it.asText()) }
@@ -183,7 +183,7 @@ class PostDeleteContractTest : PostContractTestBase() {
     fun `검색 문서를 지울 권한이 없을 때__삭제하면__500이고 글과 사진이 그대로 남으며 복구 후 둘 다 삭제된다`() {
         // given
         val token = accessToken(OWNER)
-        val post = createPost(token, files = listOf(Upload("rollback.jpg", "image/jpeg", "kept-object".toByteArray())))
+        val post = createPost(token, files = listOf(Upload("rollback.jpg", "image/jpeg", jpeg("kept-object"))))
         val postId = post.get("postId").asLong()
         val original = postRow(postId)
         val stable = postBusinessState(postId)

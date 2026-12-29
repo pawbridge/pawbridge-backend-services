@@ -318,6 +318,9 @@ abstract class ApiContractTestBase : ContractTestBase() {
 /** A file part of a multipart request. */
 class Upload(val name: String, val mime: String, val content: ByteArray)
 
+/** 앞부분만 진짜 JPEG인 합성 사진. 게시글은 내용이 사진인 파일만 받는다. */
+fun jpeg(marker: String): ByteArray = byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte()) + marker.toByteArray()
+
 /** A multipart/form-data body with a fixed boundary. */
 class Multipart private constructor(val bytes: ByteArray, val contentType: String) {
     companion object {
