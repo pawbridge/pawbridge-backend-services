@@ -15,7 +15,7 @@ class PostUpdateContractTest : PostContractTestBase() {
     @Test
     fun `토큰이 없거나 리프레시 토큰일 때__글을 수정하면__401이고 DB와 저장소는 그대로다`() {
         // given
-        val postId = createPost(accessToken(OWNER), files = listOf(Upload("old.jpg", "image/jpeg", "F5-old".toByteArray()))).get("postId").asLong()
+        val postId = createPost(accessToken(OWNER), files = listOf(Upload("old.jpg", "image/jpeg", jpeg("F5-old")))).get("postId").asLong()
 
         // when
         // then
@@ -28,7 +28,7 @@ class PostUpdateContractTest : PostContractTestBase() {
     @Test
     fun `다른 작성자의 글일 때__관리자가 수정하면__403이고 DB와 저장소는 그대로다`() {
         // given
-        val foreign = createPost(accessToken(OTHER), files = listOf(Upload("old.jpg", "image/jpeg", "F5-foreign".toByteArray())))
+        val foreign = createPost(accessToken(OTHER), files = listOf(Upload("old.jpg", "image/jpeg", jpeg("F5-foreign"))))
 
         // when
         val reply = assertNoSideEffects {
@@ -51,17 +51,17 @@ class PostUpdateContractTest : PostContractTestBase() {
     }
 
     @Test
-    fun `제목과 빈 내용과 새 영상일 때__작성자가 수정하면__이전 값을 응답하고 저장소는 업로드 뒤 삭제 순서다`() {
+    fun `제목과 빈 내용과 형식을 잘못 적은 새 사진일 때__작성자가 수정하면__이전 값을 응답하고 저장소는 업로드 뒤 삭제 순서다`() {
         // given
         val token = accessToken(OWNER)
-        val first = createPost(token, files = listOf(Upload("old.jpg", "image/jpeg", "F5-old".toByteArray())))
+        val first = createPost(token, files = listOf(Upload("old.jpg", "image/jpeg", jpeg("F5-old"))))
         val postId = first.get("postId").asLong()
         val before = readPost(postId).data
         val requestsBefore = ContractFakeS3.requests().size
 
         // when
         val reply = put(
-            postId, mapOf("title" to "수정된 제목", "content" to ""), listOf(Upload("new.mp4", "video/mp4", "F5-new-video".toByteArray())),
+            postId, mapOf("title" to "수정된 제목", "content" to ""), listOf(Upload("new.mp4", "video/mp4", jpeg("F5-new"))),
             token,
         )
 
@@ -82,8 +82,8 @@ class PostUpdateContractTest : PostContractTestBase() {
         assertThat(changed[1].key).isEqualTo(storageKeyOf(first.get("imageUrls").get(0)))
         val newKey = storageKeyOf(reply.data.get("imageUrls").get(0))
         val stored = ContractFakeS3.objects().getValue(newKey)
-        assertThat(stored.sha256).isEqualTo(ContractFakeS3.sha256("F5-new-video".toByteArray()))
-        assertThat(stored.contentType).isEqualTo("video/mp4")
+        assertThat(stored.sha256).isEqualTo(ContractFakeS3.sha256(jpeg("F5-new")))
+        assertThat(stored.contentType).isEqualTo("image/jpeg")
         assertThat(ContractFakeS3.objects()).`as`("The replaced object is gone").hasSize(1)
         assertThat(outboxCount(postId)).`as`("The monolith writes no POST_UPDATED outbox row").isZero()
     }
@@ -107,7 +107,7 @@ class PostUpdateContractTest : PostContractTestBase() {
     fun `빈 파일 하나일 때__수정하면__이미지 목록이 비고 기존 객체만 삭제하며 업로드는 없다`() {
         // given
         val token = accessToken(OWNER)
-        val postId = createPost(token, files = listOf(Upload("old.jpg", "image/jpeg", "F5-old".toByteArray()))).get("postId").asLong()
+        val postId = createPost(token, files = listOf(Upload("old.jpg", "image/jpeg", jpeg("F5-old")))).get("postId").asLong()
         val putsBefore = ContractFakeS3.requestCount("PUT")
         val deletesBefore = ContractFakeS3.requestCount("DELETE")
 
@@ -125,7 +125,7 @@ class PostUpdateContractTest : PostContractTestBase() {
     fun `지원하지 않는 형식의 파일일 때__작성자나 관리자가 수정하면__400이고 기존 사진과 글이 그대로다`() {
         // given
         val token = accessToken(OWNER)
-        val postId = createPost(token, files = listOf(Upload("old.jpg", "image/jpeg", "keep-old".toByteArray()))).get("postId").asLong()
+        val postId = createPost(token, files = listOf(Upload("old.jpg", "image/jpeg", jpeg("keep-old")))).get("postId").asLong()
         val heic = listOf(Upload("new.heic", "image/heic", "unsupported".toByteArray()))
 
         // when
@@ -146,39 +146,39 @@ class PostUpdateContractTest : PostContractTestBase() {
     fun `이전 객체 삭제가 거부될 때__수정하면__삭제는 최선 노력이라 수정은 성공한다`() {
         // given
         val token = accessToken(OWNER)
-        val postId = createPost(token, files = listOf(Upload("old.jpg", "image/jpeg", "best-effort-old".toByteArray()))).get("postId").asLong()
+        val postId = createPost(token, files = listOf(Upload("old.jpg", "image/jpeg", jpeg("best-effort-old")))).get("postId").asLong()
         val putsBefore = ContractFakeS3.requestCount("PUT")
         val deletesBefore = ContractFakeS3.requestCount("DELETE")
         ContractFakeS3.failNextDelete(after = 0, count = 1)
 
         // when
-        val reply = put(postId, emptyMap(), listOf(Upload("new.jpg", "image/jpeg", "best-effort-new".toByteArray())), token)
+        val reply = put(postId, emptyMap(), listOf(Upload("new.jpg", "image/jpeg", jpeg("best-effort-new"))), token)
 
         // then
         assertThat(reply.status).isEqualTo(200)
         assertThat(ContractFakeS3.requestCount("PUT")).isEqualTo(putsBefore + 1)
         assertThat(ContractFakeS3.requestCount("DELETE")).isEqualTo(deletesBefore + 1)
         val saved = ContractFakeS3.objects().getValue(storageKeyOf(readPost(postId).data.get("imageUrls").get(0)))
-        assertThat(saved.sha256).isEqualTo(ContractFakeS3.sha256("best-effort-new".toByteArray()))
+        assertThat(saved.sha256).isEqualTo(ContractFakeS3.sha256(jpeg("best-effort-new")))
     }
 
     @Test
     fun `새 업로드가 거부될 때__수정하면__500이고 글과 기존 사진이 그대로다`() {
         // given
         val token = accessToken(OWNER)
-        val first = createPost(token, files = listOf(Upload("old.jpg", "image/jpeg", "upload-failure-old".toByteArray())))
+        val first = createPost(token, files = listOf(Upload("old.jpg", "image/jpeg", jpeg("upload-failure-old"))))
         val postId = first.get("postId").asLong()
         val unchanged = postBusinessState(postId)
         ContractFakeS3.failNextPut(after = 0, count = 1)
 
         // when
-        val failed = put(postId, mapOf("title" to "실패 변경"), listOf(Upload("new.jpg", "image/jpeg", "upload-failure-new".toByteArray())), token)
+        val failed = put(postId, mapOf("title" to "실패 변경"), listOf(Upload("new.jpg", "image/jpeg", jpeg("upload-failure-new"))), token)
 
         // then
         assertThat(failed.status).isEqualTo(500)
         assertThat(postBusinessState(postId)).isEqualTo(unchanged)
         assertThat(ContractFakeS3.objects()).containsKey(storageKeyOf(first.get("imageUrls").get(0)))
-        val recovered = put(postId, mapOf("title" to "복구 변경"), listOf(Upload("new.jpg", "image/jpeg", "upload-recovered".toByteArray())), token)
+        val recovered = put(postId, mapOf("title" to "복구 변경"), listOf(Upload("new.jpg", "image/jpeg", jpeg("upload-recovered"))), token)
         assertThat(recovered.status).isEqualTo(200)
         assertThat(recovered.data.get("title").asText()).isEqualTo("복구 변경")
     }
@@ -187,12 +187,12 @@ class PostUpdateContractTest : PostContractTestBase() {
     fun `저장이 실패하거나 거절될 때__새 사진으로 수정하면__글과 기존 사진이 그대로고 복구 후 수정된다`() {
         // given
         val token = accessToken(OWNER)
-        val first = createPost(token, files = listOf(Upload("old.jpg", "image/jpeg", "rollback-old".toByteArray())))
+        val first = createPost(token, files = listOf(Upload("old.jpg", "image/jpeg", jpeg("rollback-old"))))
         val postId = first.get("postId").asLong()
         val oldPhoto = storageKeyOf(first.get("imageUrls").get(0))
         val unchanged = postBusinessState(postId)
         val putsBefore = ContractFakeS3.requestCount("PUT")
-        val newPhoto = listOf(Upload("new.jpg", "image/jpeg", "rollback-new".toByteArray()))
+        val newPhoto = listOf(Upload("new.jpg", "image/jpeg", jpeg("rollback-new")))
 
         // when
         val failed = ContractPostgres.withRevoked("INSERT", "pawbridge_community.post_search_documents") {
@@ -206,7 +206,7 @@ class PostUpdateContractTest : PostContractTestBase() {
         assertThat(postBusinessState(postId)).isEqualTo(unchanged)
         assertThat(ContractFakeS3.objects()).containsKey(oldPhoto)
         assertThat(ContractFakeS3.requestCount("PUT")).`as`("올린 새 사진은 따로 지우지 않는다").isEqualTo(putsBefore + 2)
-        val recovered = put(postId, mapOf("title" to "복구"), listOf(Upload("new.jpg", "image/jpeg", "rollback-recovered".toByteArray())), token)
+        val recovered = put(postId, mapOf("title" to "복구"), listOf(Upload("new.jpg", "image/jpeg", jpeg("rollback-recovered"))), token)
         assertThat(recovered.status).isEqualTo(200)
     }
 

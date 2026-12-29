@@ -116,7 +116,7 @@ class PackagedJarRunContractTest {
     @Order(3)
     fun `유효한 토큰일 때__글을 작성하면__저장되고 파일은 저장소로 가며 검색 투영이 생긴다`() {
         // given
-        val image = "packaged-jar-image".toByteArray()
+        val image = jpeg("packaged-jar-image")
 
         // when
         val reply = create("패키지 작성 글", "본문", listOf(Upload("dog.jpg", "image/jpeg", image)))

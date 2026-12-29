@@ -34,8 +34,7 @@ class UpdatePost(
         var imageUrls: List<String>? = null
         // One empty multipart file still requests replacement; the uploader then returns an empty list.
         if (!files.isEmpty()) {
-            PostMediaTypes.requireSupported(files)
-            imageUrls = uploader.upload(files)
+            imageUrls = uploader.upload(PostPhotos.requireAcceptable(files))
         }
         val nickname = nickname(previous.authorId())
         // Reader, media and nickname I/O have finished before the short locking writer transaction.

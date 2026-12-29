@@ -42,7 +42,7 @@ class S3PostMediaRemover(
         if (isBlank(key) || !key.startsWith(objectPrefix) || key.length == objectPrefix.length) {
             throw IllegalArgumentException("Post media key outside configured storage path")
         }
-        // The uploader appends UUID.randomUUID() and the substring from the filename's last dot.
+        // Older uploads appended UUID.randomUUID() and the substring from the filename's last dot.
         // That suffix cannot contain another dot, so it cannot introduce a period-only path segment.
         // Preserve its percent signs, separators and control characters as one opaque SDK key:
         // parsing, decoding or normalizing the returned string could select a different object.

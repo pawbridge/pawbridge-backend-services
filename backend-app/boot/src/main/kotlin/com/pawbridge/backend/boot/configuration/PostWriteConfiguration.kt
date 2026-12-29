@@ -81,8 +81,8 @@ class PostWriteConfiguration {
     }
 
     @Bean
-    fun postMediaUploader(client: S3Client, settings: PostWriteSettings): PostMediaUploader {
-        return S3PostMediaUploader(client, settings.bucket(), settings.publicBaseUrl(), settings.objectPrefix())
+    fun postMediaUploader(client: S3Client, settings: PostWriteSettings, remover: PostMediaRemover): PostMediaUploader {
+        return S3PostMediaUploader(client, settings.bucket(), settings.publicBaseUrl(), settings.objectPrefix(), remover)
     }
 
     @Bean(destroyMethod = "close")
