@@ -66,6 +66,7 @@ def search_health(args: SearchHealthArgs, context: ToolContext) -> str:
     """검색어로 해설을 더 찾아 근거에 잇는다. 이미 받은 해설은 다시 넣지 않는다.
 
     공고 특이사항을 함께 넘겨야 '사상충'처럼 공고에 결과(양성, 음성)가 적힌 용어가 공고 문맥을 따른다.
+    공고에 음성으로 적힌 병을 검색하면 그 병의 해설도 일반 정보라는 표시를 붙여 돌려준다.
     """
     seen = {match.entry.id for match in context.matches}
     search_tool = getattr(context.retriever, "search_tool", None)
@@ -73,7 +74,9 @@ def search_health(args: SearchHealthArgs, context: ToolContext) -> str:
         found = search_tool(context.notice_text, args.query, context.question, context.species)
     else:
         found = context.retriever.search(context.notice_text, args.query, context.species)
-    new_matches = [match for match in found if match.entry.id not in seen]
+    found = [*found, *context.retriever.diseases_negative_in_notice(context.notice_text, args.query, context.species)]
+    # 두 검색이 같은 해설을 찾으면 한 번만 넣는다.
+    new_matches = list({match.entry.id: match for match in reversed(found) if match.entry.id not in seen}.values())[::-1]
     if not new_matches:
         return NOTHING_FOUND
     new_evidence = build_evidence(new_matches, context.species, start=len(context.evidence) + 1)
