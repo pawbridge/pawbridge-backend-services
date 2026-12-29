@@ -32,7 +32,7 @@ class PostCreateController(private val createPost: CreatePost) {
         )
     }
 
-    // The stream is opened lazily by the uploader, never while the controller maps the multipart files.
+    // The stream is opened lazily by the format check and the uploader, never while the controller maps the multipart files.
     private fun toUploads(files: Array<MultipartFile>?): List<PostUpload> {
         if (files == null) {
             return java.util.List.of()

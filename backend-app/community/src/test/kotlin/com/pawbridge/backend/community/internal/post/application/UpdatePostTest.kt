@@ -1,6 +1,7 @@
 package com.pawbridge.backend.community.internal.post.application
 
 import com.pawbridge.backend.community.internal.post.domain.PostNotOwnedException
+import com.pawbridge.backend.community.support.PhotoBytes
 import com.pawbridge.backend.user.api.UserNicknameQuery
 import com.pawbridge.backend.user.api.UserNicknameUnavailableException
 import io.mockk.confirmVerified
@@ -120,7 +121,7 @@ class UpdatePostTest {
     @Test
     fun `업로드가 실패할 때__수정하면__저장이나 기존 미디어 삭제 없이 예외를 전파한다`() {
         // given
-        val file = PostUpload("a.png", "image/png", 1, PostUpload.Content { ByteArrayInputStream(byteArrayOf(1)) })
+        val file = PostUpload("a.png", "image/png", 1, PostUpload.Content { PhotoBytes.PNG.inputStream() })
         val failure = IllegalStateException("synthetic upload failure")
 
         every { reader.findById(any()) } returns Optional.of(previous)
@@ -139,7 +140,7 @@ class UpdatePostTest {
     @Test
     fun `업로드 뒤 저장이 늦게 거부될 때__수정하면__재시도나 기존 미디어 삭제 없이 예외를 전파한다`() {
         // given
-        val file = PostUpload("a.png", "image/png", 1, PostUpload.Content { ByteArrayInputStream(byteArrayOf(1)) })
+        val file = PostUpload("a.png", "image/png", 1, PostUpload.Content { PhotoBytes.PNG.inputStream() })
         val failure = PostNotFoundException()
 
         every { reader.findById(any()) } returns Optional.of(previous)

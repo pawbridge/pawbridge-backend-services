@@ -4,46 +4,39 @@ import com.pawbridge.backend.community.internal.post.application.CreatePost
 import com.pawbridge.backend.community.internal.post.application.PostSnapshot
 import com.pawbridge.backend.community.internal.post.domain.PostBoardNotAllowedException
 import com.pawbridge.backend.community.internal.post.domain.PostBoardType
+import com.pawbridge.backend.community.support.PhotoBytes
 import com.pawbridge.backend.community.support.postMediaUploader
 import com.pawbridge.backend.community.support.postWriter
 import com.pawbridge.backend.community.support.userNicknameQuery
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
+import org.junit.jupiter.api.Assertions.assertArrayEquals
 import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Test
 import org.springframework.web.multipart.MultipartFile
-import java.io.ByteArrayInputStream
-import java.io.IOException
 import java.time.LocalDateTime
 import java.util.Optional
 
 class PostCreateControllerTest {
     @Test
-    fun `멀티파트 미디어가 있을 때__컨트롤러가 업로드로 변환하면__스트림은 업로더가 필요할 때 열린다`() {
+    fun `멀티파트 미디어가 있을 때__글을 작성하면__형식을 확인하느라 앞부분을 읽어도 업로더는 처음부터 전체를 읽는다`() {
         // given
         val file = mockk<MultipartFile>()
-        val bytes = ByteArrayInputStream(byteArrayOf(1, 2, 3))
 
         every { file.originalFilename } returns "photo.png"
         every { file.contentType } returns "image/png"
-        every { file.size } returns 3L
-        every { file.inputStream } returns bytes
+        every { file.size } returns PhotoBytes.PNG.size.toLong()
+        every { file.inputStream } answers { PhotoBytes.PNG.inputStream() }
 
         val useCase = CreatePost(
             postMediaUploader { files ->
                 assertEquals(1, files!!.size)
                 assertEquals("photo.png", files.first().originalFilename)
                 assertEquals("image/png", files.first().contentType)
-                assertEquals(3L, files.first().size)
-                try {
-                    verify(exactly = 0) { file.inputStream }
-                    assertSame(bytes, files.first().content.open())
-                } catch (failure: IOException) {
-                    throw AssertionError(failure)
-                }
+                assertEquals(PhotoBytes.PNG.size.toLong(), files.first().size)
+                assertArrayEquals(PhotoBytes.PNG, files.first().content.open().readAllBytes())
                 listOf("https://example.test/photo.png")
             },
             userNicknameQuery { Optional.of("합성 회원") },
@@ -74,7 +67,7 @@ class PostCreateControllerTest {
         // then
         assertEquals(200, response.code)
         assertEquals("게시글이 생성되었습니다.", response.message)
-        verify(exactly = 1) { file.inputStream }
+        verify(exactly = 2) { file.inputStream }
     }
 
     @Test

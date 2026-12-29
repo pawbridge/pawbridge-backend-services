@@ -208,7 +208,7 @@ class AdminPostMutationHttpTest {
         // when
         val result = mvc.perform(
             multipart(HttpMethod.PUT, "$ROOT/42")
-                .file(MockMultipartFile("files", "a.png", "image/png", byteArrayOf(1)))
+                .file(MockMultipartFile("files", "a.gif", "image/gif", "GIF89a".toByteArray()))
                 .header("Authorization", admin()),
         )
 
