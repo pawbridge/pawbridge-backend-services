@@ -10,8 +10,10 @@ buildscript {
 
 import com.tngtech.archunit.core.importer.ClassFileImporter
 import org.gradle.api.artifacts.ProjectDependency
+import org.gradle.api.artifacts.component.ModuleComponentIdentifier
 import org.gradle.api.artifacts.component.ProjectComponentIdentifier
 import org.gradle.api.artifacts.result.ResolvedDependencyResult
+import org.gradle.api.tasks.SourceSet
 import org.gradle.api.tasks.SourceSetContainer
 import org.gradle.api.tasks.bundling.AbstractArchiveTask
 import org.gradle.api.tasks.compile.JavaCompile
@@ -33,6 +35,12 @@ def libraryModules = businessModules + [':common']
 
 def rejectArchitecture = { String detail ->
     throw new GradleException("Architecture violation: ${detail}")
+}
+
+// 운영 코드를 만들 때 쓰는 의존 구성. kapt는 Kotlin 쪽 annotationProcessor로, 플러그인을 쓰는 모듈에만 있다.
+def productionConfigurations = { Project module, SourceSet main ->
+    [main.compileClasspathConfigurationName, main.runtimeClasspathConfigurationName,
+     main.annotationProcessorConfigurationName, 'kapt'].collect { module.configurations.findByName(it) }.findAll { it != null }
 }
 
 // Run the declaration preflight before Gradle constructs producer task dependencies.
@@ -61,10 +69,8 @@ def verifyDeclaredGraph = {
             rejectArchitecture("${module.path} must apply a Java production plugin")
         }
         def main = sourceSets.named('main').get()
-        [main.compileClasspathConfigurationName,
-         main.runtimeClasspathConfigurationName,
-         main.annotationProcessorConfigurationName].each { name ->
-            module.configurations.getByName(name).allDependencies.withType(ProjectDependency).each { dependency ->
+        productionConfigurations(module, main).each { configuration ->
+            configuration.allDependencies.withType(ProjectDependency).each { dependency ->
                 def target = dependency.dependencyProject.path
                 if (!expectedProjects.contains(target) || !allowedDependencies[module.path].contains(target)) {
                     rejectArchitecture("forbidden project dependency ${module.path} -> ${target}")
@@ -122,11 +128,7 @@ def verifyArchitecture = tasks.register('verifyArchitecture') {
             }
 
             // Include compileOnly and processors even though runtimeClasspath omits them.
-            def configurations = [main.compileClasspathConfigurationName,
-                                  main.runtimeClasspathConfigurationName,
-                                  main.annotationProcessorConfigurationName].collect {
-                module.configurations.getByName(it)
-            }
+            def configurations = productionConfigurations(module, main)
             // Only exact artifacts resolved from a verified project graph may arrive transitively.
             // Directory ownership alone does not authorize arbitrary files(...) or classpath overrides.
             def resolvedProjectArtifacts = [:].withDefault { [] as Set }
@@ -139,6 +141,13 @@ def verifyArchitecture = tasks.register('verifyArchitecture') {
                             rejectArchitecture("external dependency imports project ${dependency.selected.id}")
                         }
                         checkTarget(owner.projectPath, dependency.selected.id)
+                    }
+                    // com.querydsl은 5.1.0에서 멈췄고 CVE-2024-49203이 남아 있다. 버전 없이 적으면 Spring Boot
+                    // 버전표가 이 묶음을 골라 주므로 막는다.
+                    if (dependency instanceof ResolvedDependencyResult && !dependency.constraint &&
+                        dependency.selected.id instanceof ModuleComponentIdentifier &&
+                        dependency.selected.id.group == 'com.querydsl') {
+                        rejectArchitecture("use io.github.openfeign.querydsl instead of com.querydsl: ${dependency.from.id}")
                     }
                 }
                 // Fail on unresolved dependencies too; an incomplete graph is not evidence.
@@ -181,7 +190,7 @@ def verifyArchitecture = tasks.register('verifyArchitecture') {
             def productionClasspaths = [main.compileClasspath, main.runtimeClasspath,
                                         compileJava.classpath, compileJava.options.annotationProcessorPath,
                                         module.configurations.getByName(main.annotationProcessorConfigurationName),
-                                        compileKotlin?.libraries]
+                                        module.configurations.findByName('kapt'), compileKotlin?.libraries]
                                         .findAll { it != null }
             productionClasspaths.each { classpath ->
                 classpath.files.each { artifact ->
@@ -331,6 +340,16 @@ def verifyBusinessPackages = tasks.register('verifyBusinessPackages') {
         if (!unreadableMainNames.empty) {
             reject('BUSINESS_PACKAGE', "main class files were not imported: ${unreadableMainNames.sort()}")
         }
+        // 앱 전체가 EntityManagerFactory 하나를 쓰므로, 엔티티 이름이 겹치면 서버가 켜질 때 오류가 난다.
+        classes.findAll { it.isAnnotatedWith('jakarta.persistence.Entity') }
+            .groupBy { type ->
+                type.getAnnotationOfType('jakarta.persistence.Entity').get('name').orElse('') ?: type.simpleName
+            }
+            .each { entityName, types ->
+                if (types.size() > 1) {
+                    reject('ENTITY_NAME', "${entityName}: ${types.collect { it.name }.sort().join(', ')}")
+                }
+            }
         classes.each { type ->
             def originModule = classOwners[type.name]
             def origin = describeBusinessType(type.name)
@@ -417,7 +436,7 @@ def verifyBusinessPackages = tasks.register('verifyBusinessPackages') {
                         'org.springframework.transaction.annotation.Isolation']
                     def forbiddenSpring = targetName.startsWith('org.springframework.') && !allowedTransactionType
                     def forbiddenPersistence = ['jakarta.persistence.', 'javax.persistence.', 'org.hibernate.',
-                        'jakarta.transaction.', 'javax.transaction.', 'feign.'].any { targetName.startsWith(it) }
+                        'jakarta.transaction.', 'javax.transaction.', 'com.querydsl.', 'feign.'].any { targetName.startsWith(it) }
                     if (forbiddenOwnRole || forbiddenSpring || forbiddenPersistence ||
                         jdbcTechnology(targetName) || httpTechnology(targetName)) {
                         reject('APPLICATION_DEPENDENCY', detail)
@@ -446,7 +465,7 @@ subprojects {
             dependsOn verifyArchitecture
         }
         // Lazy name match: Kotlin compile tasks exist only where the Kotlin plugin is applied.
-        tasks.named { it ==~ /compile\w*Kotlin/ }.configureEach {
+        tasks.named { it ==~ /(compile|kapt)\w*Kotlin/ }.configureEach {
             dependsOn verifyArchitecture
         }
         tasks.withType(ProcessResources).configureEach {

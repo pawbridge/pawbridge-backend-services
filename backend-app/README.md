@@ -301,7 +301,7 @@ User 내부 `UserProfileQuery.require(id)`가 같은 reader의 3초 read-only �
 - 루트는 집계만, boot만 실행 JAR, user/community는 java-library다.
 - 세 모듈 DAG·순환/boot 역참조·외부 source/resource/compiler input·class output 소유권을 검사한다.
 - api에는 JDK/허용 api만 노출하며 타 업무 internal 접근과 내부 타입 signature 누출을 거부한다.
-- domain은 자기 domain과 기술을 제외한 JDK만 허용한다. application은 web/infrastructure/JPA/JDBC/HTTP/Feign/TransactionTemplate을 참조하지 않는다. Spring 선언 예외는 Transactional/Propagation/Isolation뿐이다.
+- domain은 자기 domain과 기술을 제외한 JDK만 허용한다. application은 web/infrastructure/JPA/QueryDSL/JDBC/HTTP/Feign/TransactionTemplate을 참조하지 않는다. Spring 선언 예외는 Transactional/Propagation/Isolation뿐이다.
 - application 검사는 명시 기술 blacklist이며 임의 외부 라이브러리의 모든 의미를 판정하는 샌드박스는 아니다. 리플렉션·업무 책임도 코드 리뷰한다.
 - common은 모든 모듈이 의존할 수 있고 자신은 아무것도 의존하지 않는다. 클래스는 `com.pawbridge.backend.common.error` 아래에만 두고(`COMMON_ERROR_ONLY`), JDK와 언어 runtime만 참조한다(`COMMON_JDK_ONLY`). 그래서 api와 domain에서도 common 오류 타입을 부모로 쓸 수 있다.
 - ArchUnit은 빌드 도구이며 앱 runtime에 포함하지 않는다.
@@ -311,6 +311,8 @@ User 내부 `UserProfileQuery.require(id)`가 같은 reader의 3초 read-only �
 
 - 루트 `build.gradle`이 모든 모듈에 Kotlin 1.9.25(Spring Boot 3.4.11 BOM의 `kotlin.version`), kotlin-spring(all-open), kotlin-jpa(no-arg)를 적용한다. JPA `@Entity`·`@MappedSuperclass`·`@Embeddable`도 all-open으로 Java처럼 non-final이다. JVM 대상은 21이고 `-Xjsr305=strict`와 `-Xemit-jvm-type-annotations`를 쓴다. 뒤쪽 옵션은 `List<@NotNull UUID>` 같은 type-use 애노테이션(Bean Validation 컨테이너 요소 제약)을 javac처럼 class 파일에 기록한다. `kotlin-reflect`와 `jackson-module-kotlin`은 common을 뺀 모든 모듈의 `implementation`에 있다. common은 Spring 버전표를 가져오지 않으므로 버전을 그 표에 기대는 의존(이 둘과 시험용 springmockk)을 넣지 않는다.
 - 모듈 `build.gradle`에는 Kotlin plugin을 쓰지 않는다. 구조 TestKit fixture가 실제 모듈 스크립트를 Kotlin plugin 없는 루트에 복사해 적용하기 때문이다.
+- QueryDSL 조회 클래스(Q클래스)는 kapt가 빌드 때 엔티티에서 만든다. 모듈을 더할 때는 루트 `build.gradle`의 `querydslModules`에 적는다.
+- JDBC에서 JPA로 옮기는 모듈은 `SharedJpaUnit`(boot의 `persistence` 패키지) 하나를 함께 쓴다. 아직 앱에 등록하지 않았고 쓰는 기능도 없다. 엔티티 이름은 앱 전체에서 겹칠 수 없으며 `verifyBusinessPackages`가 확인한다.
 - `.kt`는 `src/main/kotlin` 또는 `src/main/java`에 둘 수 있다. Kotlin이 먼저 컴파일되고 Java가 그 class를 본다. 같은 모듈의 Java Lombok 생성 멤버는 Kotlin에서 보이지 않으므로 Lombok class는 함께 Kotlin으로 옮기거나 일반 Java 접근자로 바꾼다.
 
 ## 운영 배포

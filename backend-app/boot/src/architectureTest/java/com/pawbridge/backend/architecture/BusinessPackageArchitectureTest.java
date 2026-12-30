@@ -10,7 +10,9 @@ import java.io.IOException;
 import java.util.List;
 import java.util.Map;
 
+import static org.gradle.testkit.runner.TaskOutcome.FAILED;
 import static org.gradle.testkit.runner.TaskOutcome.SUCCESS;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class BusinessPackageArchitectureTest extends BusinessBuildFixture {
     @Test
@@ -313,6 +315,7 @@ class BusinessPackageArchitectureTest extends BusinessBuildFixture {
             "com.pawbridge.backend.user.internal.infrastructure.UserStore",
             "org.springframework.web.bind.annotation.RestController",
             "jakarta.persistence.Entity",
+            "com.querydsl.core.types.Predicate",
             "org.springframework.data.repository.Repository",
             "org.springframework.cloud.openfeign.FeignClient",
             "java.sql.Connection",
@@ -332,6 +335,8 @@ class BusinessPackageArchitectureTest extends BusinessBuildFixture {
                     technicalDeclarations("user", Map.of(target, "public @interface RestController {}"));
             case "jakarta.persistence.Entity" ->
                     technicalDeclarations("user", Map.of(target, "public @interface Entity {}"));
+            case "com.querydsl.core.types.Predicate" ->
+                    technicalDeclarations("user", Map.of(target, "public interface Predicate {}"));
             case "org.springframework.data.repository.Repository" ->
                     technicalDeclarations("user", Map.of(target, "public interface Repository<T, ID> {}"));
             case "org.springframework.cloud.openfeign.FeignClient" ->
@@ -349,6 +354,46 @@ class BusinessPackageArchitectureTest extends BusinessBuildFixture {
 
         assertPackageRejected(result, "APPLICATION_DEPENDENCY", target);
         assertCompiled("user", "internal.application.TechnicalApplication");
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "@jakarta.persistence.Entity, internal.infrastructure.Product, Product",
+            "@jakarta.persistence.Entity(name = \"StoreItem\"), internal.infrastructure.Item, StoreItem"
+    })
+    void givenTwoModulesUseTheSameEntityName_whenCheck_thenRejectsEntityName(
+            String annotation, String storeType, String entityName) throws IOException {
+        // 앱 전체가 EntityManagerFactory 하나를 쓰므로 이름이 겹치면 서버가 켜지지 않는다.
+        entityAnnotationFor("user", "store");
+        javaSource("user", "internal.infrastructure." + entityName,
+                "@jakarta.persistence.Entity public class " + entityName + " {}");
+        javaSource("store", storeType, annotation + " public class "
+                + storeType.substring(storeType.lastIndexOf('.') + 1) + " {}");
+
+        BuildResult result = runner("check").buildAndFail();
+
+        assertTask(result, ":verifyBusinessPackages", FAILED);
+        assertTrue(result.getOutput().contains("Business package violation: [ENTITY_NAME] " + entityName + ": "
+                + "com.pawbridge.backend.store." + storeType
+                + ", com.pawbridge.backend.user.internal.infrastructure." + entityName), result.getOutput());
+    }
+
+    @Test
+    void givenEntitiesShareAClassNameButNotTheEntityName_whenCheck_thenAllows() throws IOException {
+        entityAnnotationFor("user", "store");
+        javaSource("user", "internal.infrastructure.Product",
+                "@jakarta.persistence.Entity(name = \"UserProduct\") public class Product {}");
+        javaSource("store", "internal.infrastructure.Product", "@jakarta.persistence.Entity public class Product {}");
+
+        assertCheckCompleted(runner("check").build(), ":verifyBusinessPackages");
+    }
+
+    private void entityAnnotationFor(String module, String other) throws IOException {
+        technicalDeclarations(module, Map.of("jakarta.persistence.Entity",
+                "@java.lang.annotation.Retention(java.lang.annotation.RetentionPolicy.RUNTIME) "
+                        + "public @interface Entity { String name() default \"\"; }"));
+        appendModuleBuild(other,
+                "dependencies { compileOnly files(rootProject.file('repository/technical-markers.jar')) }");
     }
 
     @Test
