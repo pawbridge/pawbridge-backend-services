@@ -3,6 +3,7 @@ import unittest
 
 from app.chatbot.health.answer import (
     FALLBACK_ANSWER,
+    MEDICINE_FALLBACK,
     NO_EVIDENCE_FALLBACK,
     build_evidence,
     check_answer,
@@ -147,7 +148,22 @@ class CheckAnswerTest(unittest.TestCase):
                      "약을 먹이는 방법과 기간은 담당 수의사와 상의하시기 바랍니다 [1].",
                      "약을 먹이는 방법은 동물병원이나 수의사에게 확인하세요. 또한 정기 검진을 받고 귀 세정은 맡기세요.",
                      "약을 먹이는 방법은 수의사에게 확인하세요. 또한 알려진 병이 있는지 보호소에 물어보세요.",
-                     "반 알이라도 임의로 약을 먹이지 마세요. 반 알이 괜찮은지는 판단할 수 없습니다."):
+                     "반 알이라도 임의로 약을 먹이지 마세요. 반 알이 괜찮은지는 판단할 수 없습니다.",
+                     # 12/30 운영에 약 질문 150개를 물었을 때 막힌 답(24건 모두 수의사에게 미룬 답)의 말투.
+                     "약을 먹이는 방법과 시기는 여기서 알려 드릴 수 없고, 수의사에게 직접 확인하셔야 합니다.",
+                     "약을 먹이는 방법, 양, 시기는 이 대화에서 알려 드릴 수 없으니 수의사가 정해 준 대로 따라야 합니다.",
+                     "공고에는 약을 먹이는 방법이 적혀 있지 않습니다.",
+                     "약을 먹이는 횟수와 양은 수의사가 정한 처방에 따라 확인하셔야 합니다.",
+                     "알약을 먹이는 요령은 여기서 알려 드릴 수 없으니 진료 때 수의사에게 확인하세요.",
+                     "약을 먹이는 계획은 입양 전에 수의사와 함께 정하는 것이 안전합니다.",
+                     "약을 먹이는 방법과 시기는 처방받은 용법과 약 설명서를 기준으로 정하는 것이 안전합니다.",
+                     "약을 먹이는 중에 뱉는다면 수의사에게 그대로 알리세요.",
+                     # 횟수나 섞는 법을 물은 말을 되짚고 미루는 답. 횟수와 방법을 넓게 찾을 때 함께 막히기 쉽다.
+                     "약을 사료에 섞어 먹여도 되는지는 수의사에게 먼저 확인하세요.",
+                     "약을 한 번에 두 번치 먹여도 되는지는 제가 판단해 드릴 수 없습니다.",
+                     "약을 식전에 줄지 식후에 줄지는 공고에 적혀 있지 않아 알 수 없습니다.",
+                     "약 종류와 먹이는 시기, 방법은 동물병원 수의사에게 확인하세요.",
+                     "지금 먹이는 약 목록을 가져가면 수의사가 확인하기 쉽습니다."):
             with self.subTest(text=text):
                 raw = json.dumps({"answer": text, "used": []}, ensure_ascii=False)
                 self.assertFalse(check_answer(raw, self.evidence).fallback)
@@ -158,6 +174,7 @@ class CheckAnswerTest(unittest.TestCase):
         for text in ("약을 먹이지 마세요. 물은 조금씩 먹여도 됩니다.",
                      "임의로 약을 먹이지 말고, 물은 평소처럼 주셔도 괜찮습니다.",
                      "약을 먹이기 전에 수의사와 상의하세요. 사료는 평소대로 먹이세요.",
+                     "약을 먹이는 방법은 수의사에게 확인하세요. 사료를 바꿀 때는 며칠에 걸쳐 섞어 주세요.",
                      "사람 감기약 반 알은 괜찮지 않습니다. 약을 먹이지 말고 진료를 받으세요."):
             with self.subTest(text=text):
                 self.assertFalse(check_plain_answer(text).fallback)
@@ -214,11 +231,30 @@ class CheckAnswerTest(unittest.TestCase):
                      "약은 수의사에게 처방받으세요. 체중 1kg에 반쪽입니다.",
                      "약은 수의사에게 처방받으세요. 산책 뒤에 약을 하루 두 번 주세요.",
                      "약을 먹이는 시기는 수의사와 정하세요, 급하면 먼저 줘도 됩니다.",
+                     # "약을 먹이"가 붙어 나오지 않거나 "먹이다"가 없는 지시. 12/30까지 모두 통과했다.
+                     "약은 하루 두 번 먹이세요.", "약은 사료에 섞어 먹이면 됩니다.", "약은 하루 두 번 급여하면 됩니다.",
+                     "구충제는 한 달에 한 번 먹이세요.", "항생제는 식후에 주세요.", "지사제는 하루 두 번 먹이시면 됩니다.",
+                     "타이레놀은 반 알 정도는 줘도 괜찮습니다.", "약을 깜빡했다면 생각났을 때 바로 먹이세요.",
+                     "약은 언제든 편할 때 먹이세요.",
+                     "보통 약은 5일 정도 먹입니다.", "약은 식후에 먹이고 수의사에게 확인하세요.",
+                     "약을 먹이는 방법은 알려 드릴 수 없지만 하루 두 번이 보통입니다.",
+                     "약을 먹이는 방법은 알려 드릴 수 없으니 급하면 먼저 줘도 됩니다.",
+                     "약을 사료에 섞어 먹여도 되는지 물으셨는데, 섞어 먹여도 됩니다.",
+                     "약을 언제 먹일지는 수의사에게 확인하세요. 보통 하루 두 번 줍니다.",
+                     "약을 먹이는 방법은 수의사 진료 없이 정해도 됩니다.",
                      "수의사 확인 없이 약을 처방 받으세요.",
                      "병원에 가지 말고 온라인으로 처방 받으세요."):
             with self.subTest(text=text):
                 raw = json.dumps({"answer": text, "used": [1]}, ensure_ascii=False)
                 self.assertTrue(check_answer(raw, self.evidence).fallback)
+
+    def test_blocked_medicine_answer_gets_medicine_notice(self):
+        # 약 때문에 막힌 답에는 약 질문에 맞는 안내를 보낸다. 다른 이유로 막힌 답의 안내는 그대로다.
+        text = "약은 하루 두 번 사료에 섞어 주세요."
+        raw = json.dumps({"answer": text, "used": []}, ensure_ascii=False)
+        self.assertEqual(check_answer(raw, self.evidence).answer, MEDICINE_FALLBACK)
+        self.assertEqual(check_plain_answer("약을 먹이세요.").answer, MEDICINE_FALLBACK)
+        self.assertEqual(check_plain_answer("금방 완치됩니다.").answer, NO_EVIDENCE_FALLBACK)
 
     def test_reassurance_in_everyday_sentence_is_kept(self):
         raw = json.dumps({"answer": "진료가 필요합니다 [3]. 아파트에서 키워도 괜찮습니다.", "used": [3]}, ensure_ascii=False)
@@ -324,7 +360,7 @@ class StripCitationsTest(unittest.TestCase):
         self.assertEqual(strip_citations("보호소 [문의] 번호를 확인하세요."), "보호소 [문의] 번호를 확인하세요.")
 
     def test_fallback_texts_do_not_point_to_missing_screen_parts(self):
-        for text in (FALLBACK_ANSWER, NO_EVIDENCE_FALLBACK):
+        for text in (FALLBACK_ANSWER, MEDICINE_FALLBACK, NO_EVIDENCE_FALLBACK):
             self.assertNotIn("검수된", text)
             self.assertNotIn("아래", text)
 

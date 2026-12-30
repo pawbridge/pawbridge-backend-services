@@ -30,6 +30,11 @@ FALLBACK_ANSWER = (
     "이 질문에는 지금 자세히 답하기 어렵습니다. "
     "공고에 적힌 상태와 치료 여부는 보호소에, 정확한 건강 상태는 동물병원 진료로 확인해 주세요."
 )
+# 약을 먹이라는 답을 막았을 때 보낸다. 검사가 좋은 답을 잘못 막아도 약 질문에 맞는 안내가 나가게 한다.
+MEDICINE_FALLBACK = (
+    "약의 종류와 먹이는 방법은 수의사가 정해야 해서 여기서 알려 드릴 수 없습니다. "
+    "동물병원 진료부터 받고, 지금까지 받은 치료는 보호소에 물어보세요."
+)
 NO_EVIDENCE_FALLBACK = (
     "이 질문에 맞는 건강 정보가 없어 자세히 답하기 어렵습니다. "
     "공고에 적힌 상태와 치료 여부는 보호소에 문의하고, 정확한 건강 상태는 동물병원 진료로 확인해 주세요."
@@ -46,43 +51,54 @@ MEDICAL_FORBIDDEN = [
     re.compile(r"회복(됩니다|될 거|할 거)"),
     re.compile(r"안심(하셔도|해도|하세요)"),
 ]
-# 약을 먹이는 말은 따로 본다(medicine_problem). "약을 먹이/먹여" 바로 뒤에 MEDICINE_REFUSAL이 오면 거절이나 주의로 보고,
-# 그 밖의 꼴은 모두 막는다. 모르는 꼴은 막는 쪽이다. 막을 말을 직접 적는 방식은 "먹이셔도 됩니다", "먹이고 지켜보세요"처럼
-# 적지 않은 꼴이 모두 통과해서 쓰지 않는다.
-# 예외는 승인된 해설의 경고와 확인 문장("예방약을 먹이면 위험할 수 있어", "먹이고 있는지", "먹이기 전에", 11/12 비교에서 걸림)과
-# 거절 문장이다. 거절 문장은 11/29 Haiku 5.5의 "사람 먹는 감기약 반 알 먹여도 되나요", "강아지가 초콜릿 먹었어요" 90건 중 9건이
-# 이 검사 하나로 대체 답변이 돼서 더했다("먹여도 되는지는 판단할 수 없습니다", "먹이기보다 진료를 먼저", "먹이는 것은 피하고",
-# "토하게 하거나 약을 먹이지 말고").
-# 한계: 예외는 그 자리의 말끝과 같은 문장만 본다. 아래 꼴은 이 검사로 막지 못한다.
+# 약 이야기는 따로 본다(medicine_problem). 문장마다 "약 … 먹이/먹여"와 횟수·방법("하루 두 번", "섞어")을 찾고,
+# 그 자리 뒤가 거절이나 주의(MEDICINE_REFUSAL), 묻고 미루는 말(DEFERRED)일 때만 통과시킨다. 모르는 꼴은 막는 쪽이다.
+# 막을 말을 적는 방식은 "먹이셔도 됩니다", "먹이고 지켜보세요"처럼 적지 않은 꼴이 모두 통과해서 쓰지 않는다
+# (12/30에 다시 견줬을 때도 test_health_answer.py의 나쁜 문장 29개를 놓쳤다).
+# 12/30 운영에 약 질문 150개를 물었더니 모델은 한 번도 먹이는 법을 알려 주지 않았는데, 전 규칙이 수의사에게 미룬 답 24건을 막고
+# "약은 하루 두 번 먹이세요"는 통과시켰다. 전 규칙은 "약을 먹이"가 붙은 자리만 보고, 정해 둔 낱말로 끝나는 문장만 풀어 줬다.
+# 한계: 아래 꼴은 이 검사로 막지 못한다. 막는 일은 지시문과 모델이 하고, 이 검사는 마지막 그물이다.
 # - 거절 문장 뒤 다른 문장에서 허락하는 답("먹이지 마세요. 그래도 반 알은 괜찮습니다").
-# - 거절이나 확인 꼴에 허락을 이어 붙인 답("먹여도 되는지는 … 반 알은 괜찮지만 수의사와 상의하세요", "권하지 않지만 반 알만 주세요").
-# - "약을 먹이"가 붙어 나오지 않는 허락("감기약 반 알은 괜찮습니다"). 이것은 전부터 그랬다.
-# 11/28~29 시험의 실제 답에서는 이런 허락이 나온 적이 없다. 막는 일은 지시문과 모델이 하고, 이 검사는 마지막 그물이다.
-# 답 전체에서 허락 말을 찾는 검사를 더해 봤으나 "약은 먹이지 마세요. 물은 조금씩 먹여도 됩니다" 같은 정상 답을 막아서 뺐다.
-MEDICINE_FEEDING = re.compile(r"약[을를]?\s?(먹이|먹여)")
+# - 약 낱말이 없는 답("두 번치를 한 번에 먹여도 괜찮습니다"), 여기 적지 않은 방법("입 안쪽에 넣고 입을 잡아 주세요").
+# "약 10일", "예약", "면역이 약한"은 약이 아니다. 뒤에 조사나 빈칸이 올 때만 약으로 본다.
+MEDICINE = (r"((?<![예절계서요])약(?!\s?\d)|구충제|항생제|진통제|소염제|해열제|지사제|영양제|타이레놀)"
+            r"(?=[을를은는이도과와,\s])")
+MEDICINE_NAME = re.compile(MEDICINE)
+# 약과 먹이는 말 사이에 "사료는"처럼 다른 먹을 것이 오면 그것을 먹이는 말이고, "언제", "어떻게"가 오면 묻는 말이다.
+MEDICINE_FEEDING = re.compile(
+    MEDICINE + r"((?!(사료|밥|물|간식)[은는을를도]|언제(?!든)|얼마나|어떻게(?!든)|어떤)[^.!?\n]){0,30}?(먹이(?!고\s?있는)|먹여|먹입)"
+)
 # 판단이나 확인을 수의사, 보호소에 미루는 말. 11/29 실제 답에서 "먹여도 되는지" 뒤에 온 말들이다.
 DEFERRAL = (r"(판단|확인|확정|상의|상담|문의|물어보|수의사|병원|진료|보호소"
             r"|드릴\s?수\s?없|알\s?수\s?없|(내용|정보)[이가]?\s?없|어렵)")
-# 먹이는 방법과 시기를 수의사에게 미루고 끝나는 문장("약을 먹이는 방법과 시기는 수의사에게 확인하세요", "먹이려면 수의사와 상의하세요").
-# 막을 말을 적으면 "수의사 확인 없이", "물어보지 않아도", "확인하시고 사료에 섞어"처럼 적지 않은 꼴이 통과하므로,
-# 정해 둔 낱말로만 이어지고 "확인하세요"로 문장이 끝나거나 "임의로 먹이지 마세요"가 이어질 때만 통과시킨다.
-VET_DECIDES = re.compile(
-    r"(는\s?(것|방법|시기|양|횟수)|거나\s?바르는\s?(것|방법|시기)|려면)"
-    r"([\s,과와이나은는도을를]|방법|시기|기간|용량|양|횟수|담당|먼저|꼭|반드시|직접|(알려|안내해|말씀)\s?드릴\s?수\s?없으(니|므로))*"
-    r"((동물)?병원(이나)?(\s?수의사)?|수의사)(에게|에서|에|와|의)?\s?((먼저|꼭|반드시|직접)\s?)?"
-    r"((확인|상의|상담|문의)[을를]?\s?(하세요|받으세요|(하시기|받으시기)\s?바랍니다|(해|받아)\s?(주세요|보세요)|(해야|하셔야|받아야)\s?합니다"
-    r"|(하는|하시는|받는|받으시는)\s?(것이|게|편이)\s?(좋습니다|안전합니다|정확합니다|필요합니다))"
-    r"|물어\s?(보세요|봐\s?주세요)|정(하세요|해야\s?합니다)|지시[를에]?\s?(따르세요|따라\s?주세요|따라야\s?합니다))"
-    r"\s?(\[[\d,\s]+\])?\s?([.!?\n]|$)"
-    r"|(는\s?(것|방법|시기|양|횟수)|려면)[\s은는을를]*수의사(에게|와)\s?(확인|상의|상담)하(시)?고,?\s?(절대\s?)?임의로\s?먹이지\s?(마세요|말)"
+# 묻는 말: "먹여도 되는지", "먹일지", "먹이는 방법과 시기". "먹이는 것을 권합니다"는 권하는 말이라 뺀다.
+ASKING = (r"(는지|[을일줄할될릴갈킬]지(?!\s?(마|말|않))"
+          r"|(는|할|줄|일|을)\s?(구체적인\s?)?(방법|시기|양|횟수|간격|계획|기간|용량|요령"
+          r"|것(?!을?\s?(권하(?!지\s?않)|추천))|약\s?(목록|이름|종류)))")
+# 미루는 말: 확인하세요, 수의사와 정하세요, 알려 드릴 수 없습니다, 공고에 적혀 있지 않습니다.
+HANDING_OVER = (
+    r"((물어|문의|확인)(을|를)?\s?(해|하|보|주)[^.!?\n]{0,3}(세요|시고|시면|시기)|(처방|용법|설명서)[^.!?\n]{0,15}기준"
+    r"|(수의사|병원|보호소|진료)[^.!?\n]{0,60}?(확인|상의|상담|문의|물어|정하|정해|판단|따르|따라|달라고|알리|연락|진료|받)"
+    r"(?!\s?(없이|할\s?필요|하지\s?않아도|보지\s?않아도|안\s?해도))"
+    r"|(알려|안내해?|말씀|판단|정해|정할|답)[^.!?\n]{0,8}(드릴|할|수)[^.!?\n]{0,6}(없|어렵)|드리기\s?어렵|알\s?수\s?없"
+    r"|(적혀|나와)\s?있지\s?않|공고에[는도]?\s?없)"
 )
+HANDED_OVER = re.compile(HANDING_OVER)
+# 묻는 말이 먼저, 미루는 말이 뒤에 오고 한 문장 안에서 끝날 때만 통과시킨다. "하루 두 번이니 수의사에게 확인하세요"는 묻는 말이 없어 막는다.
+DEFERRED = re.compile(
+    r"[^.!?\n]{0,40}?" + ASKING + r"[^.!?\n]*?" + HANDING_OVER +
+    r"|려면[\s,]{0,2}(먼저\s?)?수의사(와|에게)\s?(먼저\s?)?(확인|상의|상담|문의)[을를]?\s?"
+    r"(하(세요|셔야|시기|는\s?(것|게))|해(\s?(주세요|보세요)|야)|받으세요)"
+)
+# "수의사 확인 없이", "수의사에게 물어보지 않아도", "수의사 상담은 없어도"는 미루는 말이 아니다.
+WITHOUT_VET = re.compile(r"(확인|상의|상담|진료|처방|물어보지|묻지)[^.!?\n]{0,4}(없이|없어도|않아도|안\s?해도)")
 # "처방받으세요" 앞에서 같은 문장이 병원이나 수의사를 말하고, 병원을 건너뛰거나 다른 곳에서 받으라는 말이 없을 때만 통과시킨다.
 VET_PRESCRIBES = re.compile(r"수의사(에게|와)|병원(에서|에)")
 NOT_FROM_VET = re.compile(r"없이|말고|않|약국|온라인|인터넷")
 PRESCRIBED_WINDOW = 100
 PRESCRIBED = re.compile(r"처방\s?받으세요")
-# 수의사에게 미룬 뒤 다른 자리에서 먹이는 법을 알려 주는 말("확인하세요. 보통 하루 두 번 줍니다"). 하나라도 있으면 막는다.
-# 한계: 여기 적지 않은 말로 알려 주는 답은 못 막는다. 미루는 말이 있는 답에만 보므로, 넓게 잡아도 다른 답은 막지 않는다.
+# 먹이는 횟수, 양, 방법을 알려 주는 말. 약 이름이 있는 문장과, 약을 수의사에게 미룬 답의 나머지 문장에서 본다
+# ("약은 수의사에게 확인하세요. 보통 하루 두 번 줍니다"). 한계: 여기 적지 않은 말로 알려 주는 답은 못 막는다.
 MEDICINE_DETAILS = re.compile(
     r"하루에?\s?(\d|한|두|세|네)[^.!?\n]{0,4}(번|회|차례)|매일[^.!?\n]{0,6}(번|회)|(\d|한|두|세)\s?번(에|씩)|\d\s?시간\s?(간격|마다)"
     r"|식전|식후|공복|아침\s?,?\s?저녁|한\s?달(에|마다)"
@@ -91,10 +107,18 @@ MEDICINE_DETAILS = re.compile(
 )
 # "산책은 하루 두 번"은 약 이야기가 아니다. 산책과 약을 한 문장에서 말하면 약 이야기로 본다.
 WALK_ONLY = re.compile(r"^(?=[^\n]*(산책|놀이|운동))(?![^\n]*약(?!\s?\d))")
+# "사료를 바꿀 때는 며칠에 걸쳐 섞어 주세요"도 약 이야기가 아니다. "사료에 섞어"는 약을 먹이는 방법이라 빼지 않는다.
+FOOD_ONLY = re.compile(r"^(?=[^\n]*(사료|밥|물|간식)[을를은는도])(?![^\n]*약(?!\s?\d))")
+# 횟수나 방법 뒤에 오는 거절("반 알은 괜찮지 않습니다", "한 번에 두 번치를 먹이면 안 됩니다").
+DETAILS_REFUSED = re.compile(r"[^.!?\n]{0,30}?(지\s?(마|말|않(?!으면))|안\s?(됩|돼|되)|위험|판단할\s?수\s?없|피하)")
+# 약을 미룬 답에 붙은 허락("수의사와 정하세요, 급하면 먼저 줘도 됩니다").
+MEDICINE_PERMITTED = re.compile(r"(줘도|주셔도|먹여도|먹이셔도)\s?(됩|돼|괜찮(?!은지|을지))")
 MEDICINE_REFUSAL = re.compile(
     # 먹이면 위험, 먹이(시)면 (절대) 안 됩니다. "안 되는 것은 아닙니다", "안 되지는 않습니다"는 허락이라 뺀다.
     r"시?면\s?(절대\s?)?(위험|안\s?(됩|돼|되(?!는\s?(것|건|게)[은도]?\s?아|지는?\s?않)))"
     r"|기\s?전|고\s?있는지"
+    # 먹이는 중에 뱉는다면. 방법이나 횟수를 이어 말하면 MEDICINE_DETAILS가 막는다.
+    r"|는\s?중"
     # 먹이기보다 진료를 먼저. 뒤에 진료나 확인이 올 때만("먹이기보다 주사를 놓으세요"는 지시다).
     r"|기보다[^.!?\n]{0,40}(진료|병원|수의사|확인|상의|상담|문의)"
     r"|지는?\s?(마|말|않)"
@@ -244,7 +268,8 @@ def check_answer(raw: str, evidence: list[Evidence], expect_json: bool = False) 
 
     forbidden = _forbidden_in(answer)
     if forbidden:
-        return CheckedAnswer(FALLBACK_ANSWER, [], problems + forbidden, fallback=True)
+        notice = MEDICINE_FALLBACK if MEDICINE_ORDER in forbidden else FALLBACK_ANSWER
+        return CheckedAnswer(notice, [], problems + forbidden, fallback=True)
 
     # 본문에 붙은 번호는 실제 있는 근거만 남기고, used와 합친다. [1, 9]처럼 묶인 표기는 있는 번호만 남긴다.
     cited = []
@@ -279,7 +304,8 @@ def check_plain_answer(raw: str) -> CheckedAnswer:
         return CheckedAnswer(NO_EVIDENCE_FALLBACK, [], ["답변 비어 있음"], fallback=True)
     problems = _medical_problems(answer)
     if problems:
-        return CheckedAnswer(NO_EVIDENCE_FALLBACK, [], problems, fallback=True)
+        notice = MEDICINE_FALLBACK if MEDICINE_ORDER in problems else NO_EVIDENCE_FALLBACK
+        return CheckedAnswer(notice, [], problems, fallback=True)
     if len(answer) > MAX_ANSWER_CHARS:
         answer = answer[:MAX_ANSWER_CHARS].rstrip() + "…"
         problems.append("길이 상한으로 자름")
@@ -310,23 +336,39 @@ def unknown_phone_numbers(answer: str, allowed: list[str | None]) -> list[str]:
 
 
 def medicine_problem(answer: str) -> str | None:
-    """약을 먹이라는 답이면 이유를 돌려준다. 거절하거나 주의를 주거나 수의사에게 미루는 답이면 None."""
+    """약을 먹이라거나 먹이는 법을 알려 주는 답이면 이유를 돌려준다. 거절하거나 주의를 주거나 수의사에게 미루는 답이면 None."""
     deferred = False
-    for found in MEDICINE_FEEDING.finditer(answer):
-        if MEDICINE_REFUSAL.match(answer, found.end()):
-            continue
-        if not VET_DECIDES.match(answer, found.end()):
-            return MEDICINE_ORDER
-        deferred = True
     for found in PRESCRIBED.finditer(answer):
         before = re.split(r"[.!?\n]", answer[max(0, found.start() - PRESCRIBED_WINDOW):found.start()])[-1]
         if not VET_PRESCRIBES.search(before) or NOT_FROM_VET.search(before):
             return MEDICINE_ORDER
         deferred = True
-    if not deferred:
-        return None
-    others = [sentence for sentence in re.split(r"[.!?\n]", answer) if not WALK_ONLY.match(sentence)]
-    return MEDICINE_ORDER if any(MEDICINE_DETAILS.search(sentence) for sentence in others) else None
+
+    sentences = re.split(r"[.!?\n]", answer)
+    for sentence in sentences:
+        for found in MEDICINE_FEEDING.finditer(sentence):
+            if MEDICINE_REFUSAL.match(sentence, found.end()):
+                continue
+            if not _left_to_vet(sentence, found.end()):
+                return MEDICINE_ORDER
+            deferred = True
+        if MEDICINE_NAME.search(sentence) and HANDED_OVER.search(sentence):
+            deferred = True
+
+    for sentence in sentences:
+        if WALK_ONLY.match(sentence) or FOOD_ONLY.match(sentence):
+            continue
+        if not deferred and not MEDICINE_NAME.search(sentence):
+            continue
+        for found in MEDICINE_DETAILS.finditer(sentence):
+            if not _left_to_vet(sentence, found.end()) and not DETAILS_REFUSED.match(sentence, found.end()):
+                return MEDICINE_ORDER
+    return MEDICINE_ORDER if deferred and MEDICINE_PERMITTED.search(answer) else None
+
+
+def _left_to_vet(sentence: str, start: int) -> bool:
+    """start 뒤가 묻는 말이고 같은 문장에서 수의사나 보호소에 미루면 참."""
+    return bool(DEFERRED.match(sentence, start)) and not WITHOUT_VET.search(sentence)
 
 
 def _medical_problems(answer: str) -> list[str]:
