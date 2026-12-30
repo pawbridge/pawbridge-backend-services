@@ -70,7 +70,7 @@ class SharedJpaUnitContractTest : UserRepositoryContractBase() {
         unit.destroy()
     }
 
-    enum class LockPath { QUERYDSL, FIND, LOCK }
+    enum class LockPath { QUERYDSL, FIND, LOCK, NATIVE_ALIAS }
 
     @ParameterizedTest
     @EnumSource(LockPath::class)
@@ -425,6 +425,10 @@ class SharedJpaUnitContractTest : UserRepositoryContractBase() {
                 LockPath.QUERYDSL -> queries().selectFrom(user).where(userId.eq(USER)).setLockMode(mode).fetchOne()
                 LockPath.FIND -> entities.find(ContractUser::class.java, USER, mode)
                 LockPath.LOCK -> entities.lock(entities.find(ContractUser::class.java, USER), mode)
+                LockPath.NATIVE_ALIAS ->
+                    entities.createNativeQuery("SELECT u.user_id FROM pawbridge_user.users u WHERE u.user_id = $USER")
+                        .setHint("org.hibernate.lockMode.u", mode)
+                        .singleResult
             }
         }
     }

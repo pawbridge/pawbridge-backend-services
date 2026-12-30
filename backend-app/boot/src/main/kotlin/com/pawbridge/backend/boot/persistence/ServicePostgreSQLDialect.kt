@@ -19,8 +19,8 @@ import org.hibernate.type.StandardBasicTypes
  *
  * Hibernate 기본값은 쓰기 잠금이 `FOR NO KEY UPDATE`라, 다른 트랜잭션이 그 행을 참조(`FOR KEY SHARE`)하는 동안에도
  * 잠금을 얻는다. 지금 JDBC 코드는 `FOR UPDATE`로 서로를 기다리게 하므로 같은 세기로 맞춘다. 읽기 잠금도 기본값
- * `FOR SHARE`는 그 행의 일반 수정까지 막아서, 지금 쓰는 `FOR KEY SHARE`로 맞춘다. 이미 JPA인 상점과 동물 코드는 기본값을
- * 쓰고 있어, 이 방언으로 옮기면 쓰기 잠금이 더 세진다.
+ * `FOR SHARE`는 그 행의 일반 수정까지 막아서, 지금 쓰는 `FOR KEY SHARE`로 맞춘다. 이미 JPA인 상점, 동물, 홈 영상 코드는
+ * 기본값을 쓰고 있어, 이 방언으로 옮기면 쓰기 잠금이 더 세진다.
  */
 class ServicePostgreSQLDialect : PostgreSQLDialect() {
     override fun getSqlAstTranslatorFactory(): SqlAstTranslatorFactory {
@@ -33,7 +33,12 @@ class ServicePostgreSQLDialect : PostgreSQLDialect() {
     }
 
     // 이미 읽은 엔티티를 em.lock으로 잠글 때는 위 변환기 대신 이 문자열이 쓰인다. 쓰기 잠금은 기본값이 이미 FOR UPDATE이다.
-    override fun getReadLockString(timeout: Int): String = READ_LOCK + when (timeout) {
+    override fun getReadLockString(timeout: Int): String = READ_LOCK + waitOption(timeout)
+
+    // 네이티브 쿼리에 `org.hibernate.lockMode.<별칭>` 힌트를 주면 이 문자열이 쓰인다.
+    override fun getReadLockString(aliases: String, timeout: Int): String = "$READ_LOCK of $aliases" + waitOption(timeout)
+
+    private fun waitOption(timeout: Int): String = when (timeout) {
         LockOptions.NO_WAIT -> " nowait"
         LockOptions.SKIP_LOCKED -> " skip locked"
         else -> ""
@@ -78,7 +83,10 @@ class ServicePostgreSQLDialect : PostgreSQLDialect() {
         /**
          * 바깥 조인, DISTINCT, 집계가 있는 조회에는 잠금을 붙일 수 없다. Hibernate 기본값은 읽은 엔티티를 나중에 따로
          * 잠그는 것이라, 번호 같은 값만 읽는 조회는 오류 없이 잠기지 않는다. 그래서 오류를 내게 한다. 바깥 조인은
-         * `org.hibernate.lockMode.<별칭>` 힌트로 잠글 표를 정하면 된다.
+         * `org.hibernate.lockMode.<별칭>` 힌트로 잠글 표를 정하면 된다. 즉시 읽는 관계나 엔티티 그래프 때문에 바깥 조인이
+         * 생기는 `find`와 `refresh`도 오류가 난다. 그때는 먼저 읽고 `em.lock`으로 잠근다.
+         *
+         * `union`으로 합친 조회는 여기서도 걸러지지 않아, 잠금을 걸어도 오류 없이 잠기지 않는다.
          */
         override fun determineLockingStrategy(
             querySpec: QuerySpec,

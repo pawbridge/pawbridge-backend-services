@@ -20,7 +20,7 @@ import javax.sql.DataSource
  * 때문이다. 반대로 이 설정의 트랜잭션 안에서 JDBC를 쓰면 함께 커밋된다. 그래서 바깥 트랜잭션부터 이쪽으로 옮긴다.
  *
  * `hibernate.jdbc.time_zone`은 일부러 넣지 않는다. 값을 넣으면 한국 시각인 [java.time.LocalDateTime]이 저장될 때 옮겨진다.
- * 아직 UTC로 저장하는 표(상점, 결제, 동물, 홈 영상)는 저장된 값을 한국 시각으로 바꾸기 전에 옮기면 9시간 어긋난다.
+ * 아직 UTC로 저장하는 표(상점, 결제, 동물)는 저장된 값을 한국 시각으로 바꾸기 전에 옮기면 9시간 어긋난다.
  */
 object SharedJpaUnit {
     fun entityManagerFactory(source: DataSource, vararg entities: String): LocalContainerEntityManagerFactoryBean {
@@ -63,6 +63,8 @@ object SharedJpaUnit {
  * Spring은 남은 시간을 밀리초로 넘기고 Hibernate는 이를 초로 반올림한다. 0.5초보다 적게 남으면 0이 되는데, JDBC에서 0은
  * 제한 없음이라 잠긴 행을 끝없이 기다린다. 넘기는 시간에 0.5초를 더하면 올림이 되어 적어도 1초가 된다. 제한 시간이 지난
  * 뒤의 쿼리는 Hibernate가 따로 재는 시간으로 거부하므로, 더한 0.5초 때문에 새 쿼리가 시작되지는 않는다.
+ * 다만 제한 시간이 지난 직후 0.5초 동안은 예외가 Spring의 `TransactionTimedOutException`이 아니라 Hibernate의
+ * `TransactionException`이다. 앞의 예외를 잡는 코드를 옮길 때 확인한다.
  */
 private class DeadlineKeepingTransactionManager(factory: EntityManagerFactory) : JpaTransactionManager(factory) {
     override fun doBegin(transaction: Any, definition: TransactionDefinition) {
