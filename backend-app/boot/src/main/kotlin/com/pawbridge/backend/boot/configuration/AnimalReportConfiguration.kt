@@ -1,6 +1,7 @@
 package com.pawbridge.backend.boot.configuration
 
 import com.fasterxml.jackson.databind.ObjectMapper
+import com.pawbridge.backend.community.internal.application.WriteRateLimit
 import com.pawbridge.backend.community.internal.post.application.PostMediaRemover
 import com.pawbridge.backend.community.internal.report.application.AnimalReports
 import com.pawbridge.backend.community.internal.report.infrastructure.JdbcAnimalReports
@@ -33,6 +34,7 @@ class AnimalReportConfiguration {
         remover: PostMediaRemover,
         mapper: ObjectMapper,
         @Qualifier("serviceClock") clock: Clock,
+        writeRateLimit: WriteRateLimit,
     ): AnimalReports {
         val uploader = S3AnimalReportMediaUploader(
             client,
@@ -41,7 +43,7 @@ class AnimalReportConfiguration {
             settings.objectPrefix(),
             remover,
         )
-        return JdbcAnimalReports(reader, writer, read, write, users, uploader, remover, mapper, clock)
+        return JdbcAnimalReports(reader, writer, read, write, users, uploader, remover, mapper, clock, writeRateLimit)
     }
 
     @Bean

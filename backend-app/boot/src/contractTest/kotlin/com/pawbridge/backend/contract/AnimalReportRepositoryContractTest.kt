@@ -1,6 +1,8 @@
 package com.pawbridge.backend.contract
 
 import com.fasterxml.jackson.databind.ObjectMapper
+import com.pawbridge.backend.community.internal.application.WriteRateLimit
+import com.pawbridge.backend.community.internal.application.WriteRateLimitExceededException
 import com.pawbridge.backend.community.internal.post.application.PostMediaRemover
 import com.pawbridge.backend.community.internal.post.application.PostMediaUploader
 import com.pawbridge.backend.community.internal.post.application.PostUpload
@@ -10,6 +12,7 @@ import com.pawbridge.backend.community.internal.report.application.AnimalReports
 import com.pawbridge.backend.community.internal.report.application.AnimalReports.Kind
 import com.pawbridge.backend.community.internal.report.infrastructure.JdbcAnimalReports
 import com.pawbridge.backend.user.api.UserNicknameQuery
+import io.mockk.clearMocks
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
@@ -65,7 +68,7 @@ class AnimalReportRepositoryContractTest : ApiContractTestBase() {
     fun build() {
         every { users.findNickname(any()) } answers { Optional.of("닉네임 ${firstArg<Long>()}") }
         every { uploads.upload(any()) } returns listOf("https://fixture.invalid/p1.png")
-        reports = JdbcAnimalReports(read, write, readTx, writeTx, users, uploads, remover, mapper, clock)
+        reports = JdbcAnimalReports(read, write, readTx, writeTx, users, uploads, remover, mapper, clock, WriteRateLimit(clock))
     }
 
     @Test
@@ -109,6 +112,36 @@ class AnimalReportRepositoryContractTest : ApiContractTestBase() {
             assertThatThrownBy { reports.create(draft(), null, null) }.isStatus(HttpStatus.UNAUTHORIZED)
         }
         verify(exactly = 0) { uploads.upload(any()) }
+    }
+
+    @Test
+    fun `잘못된 입력으로 다섯 번 거부됐을 때__고쳐서 작성하면__거부된 시도는 세지 않아 저장한다`() {
+        // given
+        repeat(5) { assertThatThrownBy { reports.create(draft(region = " "), null, AUTHOR) }.isStatus(HttpStatus.BAD_REQUEST) }
+
+        // when
+        val saved = reports.create(draft(), null, AUTHOR)
+
+        // then
+        assertThat(saved.reportId).isPositive()
+    }
+
+    @Test
+    fun `1분에 제보를 다섯 번 작성했을 때__또 작성하면__사진을 올리기 전에 거부하고 수정과 다른 회원의 작성은 받는다`() {
+        // given
+        val photo = PostUpload("a.png", "image/png", 12, PostUpload.Content { PNG.inputStream() })
+        val written = List(5) { reports.create(draft(), null, AUTHOR) }
+        clearMocks(uploads, answers = false)
+
+        // when
+        // then
+        assertNoSideEffects {
+            assertThatThrownBy { reports.create(draft(), listOf(photo), AUTHOR) }
+                .isInstanceOfSatisfying(WriteRateLimitExceededException::class.java) { assertThat(it.errorCode).isEqualTo("REPORT_RATE_LIMITED") }
+        }
+        verify(exactly = 0) { uploads.upload(any()) }
+        assertThat(reports.update(written.first().reportId!!, draft(description = "고친 설명"), null, AUTHOR).description).isEqualTo("고친 설명")
+        assertThat(reports.create(draft(), null, OTHER).reportId).isPositive()
     }
 
     @Test
