@@ -46,10 +46,9 @@ class UserStoreMyPageConfiguration {
     @Bean
     fun moduleStoreMyPage(
         profiles: UserProfileQuery,
-        @Qualifier("readOnlyTransaction") reads: TransactionTemplate,
         store: StoreMemberReads,
     ): StoreMyPage {
-        return ModuleStoreMyPage(profiles, reads, store)
+        return ModuleStoreMyPage(profiles, store)
     }
 
     @Bean

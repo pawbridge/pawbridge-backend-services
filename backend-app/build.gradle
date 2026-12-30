@@ -21,7 +21,7 @@ allprojects {
 }
 
 // QueryDSL 조회 클래스(Q클래스)를 만드는 모듈. DB 접근을 JPA로 옮기는 모듈을 하나씩 더한다.
-def querydslModules = [':store'] as Set
+def querydslModules = [':store', ':user'] as Set
 
 subprojects {
     // Every module accepts Kotlin next to Java: Kotlin compiles first and Java sees its classes,

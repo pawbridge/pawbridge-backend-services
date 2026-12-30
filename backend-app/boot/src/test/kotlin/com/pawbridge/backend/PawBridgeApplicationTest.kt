@@ -143,7 +143,8 @@ class PawBridgeApplicationTest {
                 assertThat(context).hasNotFailed()
                 assertThat(context).hasSingleBean(AnimalReports::class.java)
                 assertThat(context.getBeansOfType(DataSource::class.java)).hasSize(1)
-                assertThat(context.getBeansOfType(PlatformTransactionManager::class.java)).hasSize(2)
+                assertThat(context.getBeansOfType(PlatformTransactionManager::class.java))
+                    .containsOnlyKeys("transactionManager", "writeTransactionManager", "sharedTransactionManager")
             }
     }
 
@@ -170,7 +171,7 @@ class PawBridgeApplicationTest {
                 assertThat(context.getBeansOfType(MockOrderPaymentController::class.java)).isEmpty()
                 assertThat(context.getBeansOfType(ShelterDirectoryCollector::class.java)).isEmpty()
                 assertThat(context.getBeansOfType(StoreMyPage::class.java)).isEmpty()
-                assertThat(context.getBeansOfType(EntityManagerFactory::class.java)).isEmpty()
+                assertThat(context.getBeansOfType(EntityManagerFactory::class.java)).containsOnlyKeys("sharedEntityManagerFactory")
                 assertThat(context.getBeansOfType(JpaRepository::class.java)).isEmpty()
                 assertThat(context.getBeansOfType(StoreCatalog::class.java)).isEmpty()
                 assertThat(context.getBeansOfType(StoreCatalogController::class.java)).isEmpty()
@@ -187,7 +188,8 @@ class PawBridgeApplicationTest {
                 assertThat(periodTransaction.isolationLevel).isEqualTo(TransactionDefinition.ISOLATION_REPEATABLE_READ)
                 assertThat(context.getBean("readOnlyTransaction", TransactionTemplate::class.java).isolationLevel).isEqualTo(TransactionDefinition.ISOLATION_DEFAULT)
                 assertThat(context.getBeansOfType(DataSource::class.java)).hasSize(1)
-                assertThat(context.getBeansOfType(PlatformTransactionManager::class.java)).hasSize(2)
+                assertThat(context.getBeansOfType(PlatformTransactionManager::class.java))
+                    .containsOnlyKeys("transactionManager", "writeTransactionManager", "sharedTransactionManager")
                 assertThat(context.getBeansOfType(HomeVideoManagement::class.java)).isEmpty()
                 assertThat(context.getBeansOfType(YouTubeVideoClient::class.java)).isEmpty()
                 assertThat(context.getBeansOfType(HttpClient::class.java)).isEmpty()
@@ -217,6 +219,9 @@ class PawBridgeApplicationTest {
                 val readTransaction = context.getBean("readOnlyTransaction", TransactionTemplate::class.java)
                 val searchTransaction = context.getBean("searchReadOnlyTransaction", TransactionTemplate::class.java)
                 assertThat(readTransaction.timeout).isEqualTo(3)
+                val sharedReadTransaction = context.getBean("sharedReadOnlyTransaction", TransactionTemplate::class.java)
+                assertThat(sharedReadTransaction.timeout).isEqualTo(3)
+                assertThat(sharedReadTransaction.isReadOnly).isTrue()
                 assertThat(searchTransaction.timeout).isEqualTo(5)
                 assertThat(readTransaction.isReadOnly).isTrue()
                 assertThat(searchTransaction.isReadOnly).isTrue()

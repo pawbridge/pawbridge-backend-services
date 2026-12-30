@@ -1,22 +1,22 @@
 package com.pawbridge.backend.boot.configuration
 
+import com.pawbridge.backend.user.internal.infrastructure.jpa.UserRepository
 import com.pawbridge.backend.user.internal.statistics.application.TotalUserCountQuery
-import com.pawbridge.backend.user.internal.statistics.infrastructure.JdbcTotalUserCountQuery
+import com.pawbridge.backend.user.internal.statistics.infrastructure.JpaTotalUserCountQuery
 import com.pawbridge.backend.user.internal.statistics.web.TotalUserCountController
 import org.springframework.beans.factory.annotation.Qualifier
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
-import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.transaction.support.TransactionTemplate
 
 @Configuration(proxyBeanMethods = false)
 class TotalUserCountReadConfiguration {
     @Bean
     fun totalUserCountQuery(
-        @Qualifier("readJdbc") jdbc: JdbcTemplate,
-        @Qualifier("readOnlyTransaction") transaction: TransactionTemplate,
+        users: UserRepository,
+        @Qualifier("sharedReadOnlyTransaction") transaction: TransactionTemplate,
     ): TotalUserCountQuery {
-        return JdbcTotalUserCountQuery(jdbc, transaction)
+        return JpaTotalUserCountQuery(users, transaction)
     }
 
     @Bean

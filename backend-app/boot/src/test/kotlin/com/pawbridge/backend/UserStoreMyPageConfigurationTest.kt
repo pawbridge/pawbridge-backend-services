@@ -105,13 +105,5 @@ class UserStoreMyPageConfigurationTest {
     class Inputs {
         @Bean
         fun userProfileQuery(): UserProfileQuery = mockk<UserProfileQuery>()
-
-        @Bean
-        fun readOnlyTransaction(): TransactionTemplate {
-            val template = mockk<TransactionTemplate>()
-            // Spring runs this lifecycle callback when the bean is created; nothing else touches the template.
-            justRun { template.afterPropertiesSet() }
-            return template
-        }
     }
 }

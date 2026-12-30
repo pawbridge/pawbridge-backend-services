@@ -312,7 +312,7 @@ User 내부 `UserProfileQuery.require(id)`가 같은 reader의 3초 read-only �
 - 루트 `build.gradle`이 모든 모듈에 Kotlin 1.9.25(Spring Boot 3.4.11 BOM의 `kotlin.version`), kotlin-spring(all-open), kotlin-jpa(no-arg)를 적용한다. JPA `@Entity`·`@MappedSuperclass`·`@Embeddable`도 all-open으로 Java처럼 non-final이다. JVM 대상은 21이고 `-Xjsr305=strict`와 `-Xemit-jvm-type-annotations`를 쓴다. 뒤쪽 옵션은 `List<@NotNull UUID>` 같은 type-use 애노테이션(Bean Validation 컨테이너 요소 제약)을 javac처럼 class 파일에 기록한다. `kotlin-reflect`와 `jackson-module-kotlin`은 common을 뺀 모든 모듈의 `implementation`에 있다. common은 Spring 버전표를 가져오지 않으므로 버전을 그 표에 기대는 의존(이 둘과 시험용 springmockk)을 넣지 않는다.
 - 모듈 `build.gradle`에는 Kotlin plugin을 쓰지 않는다. 구조 TestKit fixture가 실제 모듈 스크립트를 Kotlin plugin 없는 루트에 복사해 적용하기 때문이다.
 - QueryDSL 조회 클래스(Q클래스)는 kapt가 빌드 때 엔티티에서 만든다. 모듈을 더할 때는 루트 `build.gradle`의 `querydslModules`에 적는다.
-- JDBC에서 JPA로 옮기는 모듈은 `SharedJpaUnit`(boot의 `persistence` 패키지) 하나를 함께 쓴다. 아직 앱에 등록하지 않았고 쓰는 기능도 없다. 엔티티 이름은 앱 전체에서 겹칠 수 없으며 `verifyBusinessPackages`가 확인한다.
+- JDBC에서 JPA로 옮기는 모듈은 `SharedJpaUnit`(boot의 `persistence` 패키지) 하나를 함께 쓴다. 빈은 `SharedJpaConfiguration`에 있고 새 엔티티도 거기에 더한다. JDBC 트랜잭션 안에서는 이 설정의 트랜잭션을 열 수 없으므로 바깥 트랜잭션부터 옮긴다. 엔티티 이름은 앱 전체에서 겹칠 수 없으며 `verifyBusinessPackages`가 확인한다.
 - `.kt`는 `src/main/kotlin` 또는 `src/main/java`에 둘 수 있다. Kotlin이 먼저 컴파일되고 Java가 그 class를 본다. 같은 모듈의 Java Lombok 생성 멤버는 Kotlin에서 보이지 않으므로 Lombok class는 함께 Kotlin으로 옮기거나 일반 Java 접근자로 바꾼다.
 
 ## 운영 배포

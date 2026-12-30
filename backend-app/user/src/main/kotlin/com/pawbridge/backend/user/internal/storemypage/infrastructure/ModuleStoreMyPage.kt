@@ -14,15 +14,13 @@ import com.pawbridge.backend.user.internal.storemypage.application.StoreMyPage.W
 import org.springframework.data.domain.PageImpl
 import org.springframework.data.domain.PageRequest
 import org.springframework.data.domain.Sort
-import org.springframework.transaction.support.TransactionOperations
 import org.springframework.util.StringUtils
 import java.util.Objects
 import java.util.Optional
 
-/** User-owned subset mapping; Store owns its own read transaction after the User check has ended. */
+/** User-owned subset mapping; the User check ends its own read transaction before Store opens another one. */
 class ModuleStoreMyPage(
     private val profiles: UserProfileQuery,
-    private val read: TransactionOperations,
     private val store: StoreMemberReads,
 ) : StoreMyPage {
 
@@ -109,10 +107,7 @@ class ModuleStoreMyPage(
 
     private fun requireMember(currentUserId: Long) {
         // Begin/lookup/commit failures precede Store and keep their original User failure category.
-        read.execute<Any?> {
-            profiles.require(currentUserId)
-            null
-        }
+        profiles.require(currentUserId)
     }
 
     private companion object {

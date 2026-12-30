@@ -6,12 +6,13 @@ import org.springframework.orm.jpa.JpaTransactionManager
 import org.springframework.orm.jpa.LocalContainerEntityManagerFactoryBean
 import org.springframework.orm.jpa.persistenceunit.PersistenceManagedTypes
 import org.springframework.orm.jpa.vendor.HibernateJpaVendorAdapter
+import org.springframework.transaction.IllegalTransactionStateException
 import org.springframework.transaction.TransactionDefinition
 import org.springframework.transaction.support.TransactionSynchronizationManager
 import javax.sql.DataSource
 
 /**
- * JDBC에서 옮겨 오는 모듈들이 함께 쓸 JPA 설정. 아직 앱에 등록하지 않았고, 첫 모듈을 옮길 때 빈으로 만든다.
+ * JDBC에서 옮겨 오는 모듈들이 함께 쓰는 JPA 설정. 빈은 `SharedJpaConfiguration`이 만든다.
  *
  * 옮긴 모듈은 모두 EntityManagerFactory 하나를 쓴다. 둘로 나누면 모듈을 넘는 한 트랜잭션 안에서 한쪽 엔티티가 그 트랜잭션에
  * 묶이지 않는다. 그래서 엔티티 이름은 앱 전체에서 겹치면 안 되고, 스키마는 엔티티마다 `@Table(schema = ...)`로 적는다.
@@ -58,16 +59,23 @@ object SharedJpaUnit {
 }
 
 /**
- * 트랜잭션이 끝나 갈 때 시작한 쿼리도 제한 시간에 끊기게 하는 트랜잭션 관리자.
+ * 트랜잭션이 끝나 갈 때 시작한 쿼리도 제한 시간에 끊기게 하고, JDBC 트랜잭션 안에서는 열리지 않는 트랜잭션 관리자.
  *
  * Spring은 남은 시간을 밀리초로 넘기고 Hibernate는 이를 초로 반올림한다. 0.5초보다 적게 남으면 0이 되는데, JDBC에서 0은
  * 제한 없음이라 잠긴 행을 끝없이 기다린다. 넘기는 시간에 0.5초를 더하면 올림이 되어 적어도 1초가 된다. 제한 시간이 지난
  * 뒤의 쿼리는 Hibernate가 따로 재는 시간으로 거부하므로, 더한 0.5초 때문에 새 쿼리가 시작되지는 않는다.
  * 다만 제한 시간이 지난 직후 0.5초 동안은 예외가 Spring의 `TransactionTimedOutException`이 아니라 Hibernate의
  * `TransactionException`이다. 앞의 예외를 잡는 코드를 옮길 때 확인한다.
+ *
+ * JDBC 트랜잭션 안에서 열면 Spring은 DB에 연결하지 못했을 때와 같은 `CannotCreateTransactionException`을 낸다. DB 장애를
+ * 기본값으로 넘기는 코드가 잘못된 호출까지 숨기지 않도록 먼저 구분해 거부한다.
  */
 private class DeadlineKeepingTransactionManager(factory: EntityManagerFactory) : JpaTransactionManager(factory) {
     override fun doBegin(transaction: Any, definition: TransactionDefinition) {
+        val source = dataSource
+        if (source != null && TransactionSynchronizationManager.hasResource(source)) {
+            throw IllegalTransactionStateException("JDBC 트랜잭션 안에서는 공용 JPA 트랜잭션을 열 수 없습니다. 바깥 트랜잭션부터 옮기세요.")
+        }
         super.doBegin(transaction, definition)
         val seconds = determineTimeout(definition)
         if (seconds != TransactionDefinition.TIMEOUT_DEFAULT) {

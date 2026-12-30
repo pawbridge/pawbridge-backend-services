@@ -154,7 +154,7 @@ class ShelterObservationConfigurationTest {
                 assertThat(context.getBeansOfType(DataSource::class.java)).containsOnlyKeys("dataSource")
                 assertThat(context.getBeansOfType(JdbcTransactionManager::class.java))
                     .containsOnlyKeys("transactionManager", "writeTransactionManager")
-                assertThat(context.getBeansOfType(EntityManagerFactory::class.java)).isEmpty()
+                assertThat(context.getBeansOfType(EntityManagerFactory::class.java)).containsOnlyKeys("sharedEntityManagerFactory")
                 poolsRef.set(context.getBeansOfType(HikariDataSource::class.java).values.toList())
                 poolsRef.get().forEach { pool ->
                     assertThat(pool.hikariPoolMXBean.totalConnections).isZero()

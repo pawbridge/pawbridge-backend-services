@@ -50,6 +50,7 @@ import com.pawbridge.backend.boot.configuration.PostWriteConfiguration
 import com.pawbridge.backend.boot.configuration.PrivateNoteListConfiguration
 import com.pawbridge.backend.boot.configuration.PrivateNoteReadConfiguration
 import com.pawbridge.backend.boot.configuration.ReadConfiguration
+import com.pawbridge.backend.boot.configuration.SharedJpaConfiguration
 import com.pawbridge.backend.boot.configuration.ShelterCommandConfiguration
 import com.pawbridge.backend.boot.configuration.ShelterDirectoryConfiguration
 import com.pawbridge.backend.boot.configuration.ShelterMembershipConfiguration
@@ -157,6 +158,7 @@ import org.springframework.context.annotation.Import
     SocialOAuthConfiguration::class,
     MemberChatConfiguration::class,
     ReadConfiguration::class,
+    SharedJpaConfiguration::class,
     AdminPostReadConfiguration::class,
     AdminPostStatisticsConfiguration::class,
     PostWriteConfiguration::class,
