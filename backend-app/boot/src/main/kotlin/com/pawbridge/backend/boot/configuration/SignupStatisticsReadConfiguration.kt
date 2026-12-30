@@ -1,9 +1,9 @@
 package com.pawbridge.backend.boot.configuration
 
-import com.pawbridge.backend.user.internal.infrastructure.jpa.UserRepository
 import com.pawbridge.backend.user.internal.statistics.application.SignupStatisticsQuery
 import com.pawbridge.backend.user.internal.statistics.infrastructure.JpaSignupStatisticsQuery
 import com.pawbridge.backend.user.internal.statistics.web.SignupStatisticsController
+import jakarta.persistence.EntityManager
 import java.time.Clock
 import org.springframework.beans.factory.annotation.Qualifier
 import org.springframework.context.annotation.Bean
@@ -16,11 +16,11 @@ import org.springframework.transaction.support.TransactionTemplate
 class SignupStatisticsReadConfiguration {
     @Bean
     fun signupStatisticsQuery(
-        users: UserRepository,
+        @Qualifier("sharedEntityManager") entities: EntityManager,
         @Qualifier("sharedReadOnlyTransaction") transaction: TransactionTemplate,
         @Qualifier("serviceClock") clock: Clock,
     ): SignupStatisticsQuery {
-        return JpaSignupStatisticsQuery(users, transaction, clock)
+        return JpaSignupStatisticsQuery(entities, transaction, clock)
     }
 
     @Bean

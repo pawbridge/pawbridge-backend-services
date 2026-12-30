@@ -11,13 +11,13 @@ import com.pawbridge.backend.user.internal.directory.application.UserDirectoryQu
 import com.pawbridge.backend.user.internal.directory.application.UserDirectoryQuery.Order
 import com.pawbridge.backend.user.internal.directory.application.UserDirectoryQuery.Request
 import com.pawbridge.backend.user.internal.favorite.application.FavoriteStatusQuery
-import com.pawbridge.backend.user.internal.infrastructure.jpa.UserRepository
 import com.pawbridge.backend.user.internal.nickname.infrastructure.JdbcUserNicknameStore
 import com.pawbridge.backend.user.internal.profile.application.UserNotFoundException
 import com.pawbridge.backend.user.internal.profile.application.UserProfileQuery
 import com.pawbridge.backend.user.internal.statistics.application.SignupStatisticsQuery.DailySignupStats
 import com.pawbridge.backend.user.internal.statistics.application.TotalUserCountQuery
 import com.pawbridge.backend.user.internal.statistics.infrastructure.JpaSignupStatisticsQuery
+import jakarta.persistence.EntityManager
 import java.time.LocalDate
 import java.time.LocalDateTime
 import org.assertj.core.api.Assertions.assertThat
@@ -27,7 +27,6 @@ import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.beans.factory.annotation.Qualifier
 import org.springframework.dao.InvalidDataAccessApiUsageException
-import org.springframework.transaction.IllegalTransactionStateException
 import org.springframework.transaction.support.TransactionTemplate
 
 /**
@@ -56,7 +55,8 @@ class UserQueryRepositoryContractTest : UserRepositoryContractBase() {
     private lateinit var directory: UserDirectoryQuery
 
     @Autowired
-    private lateinit var users: UserRepository
+    @Qualifier("sharedEntityManager")
+    private lateinit var entities: EntityManager
 
     @Autowired
     @Qualifier("sharedReadOnlyTransaction")
@@ -102,7 +102,7 @@ class UserQueryRepositoryContractTest : UserRepositoryContractBase() {
     }
 
     @Test
-    fun `닉네임 열을 읽을 수 없을 때__닉네임 질의로 조회하면__조회 불가 예외이고 복구되면 값을 준다`() {
+    fun `닉네임 열을 읽을 수 없을 때__닉네임 질의로 조회하면__로그 없이 조회 불가 예외이고 복구되면 값을 준다`() {
         // given
         insertUser(9_941_004, nickname = "QueryName")
 
@@ -110,9 +110,12 @@ class UserQueryRepositoryContractTest : UserRepositoryContractBase() {
         // then
         assertThat(nicknames.findNickname(9_941_004).get()).isEqualTo("QueryName")
         assertThat(nicknames.findNickname(9_941_999)).isEmpty()
-        ContractPostgres.withRevoked("SELECT (nickname)", "pawbridge_user.users") {
-            assertThatThrownBy { nicknames.findNickname(9_941_004) }.isInstanceOf(UserNicknameUnavailableException::class.java)
+        val (_, logs) = capturingLogs {
+            ContractPostgres.withRevoked("SELECT (nickname)", "pawbridge_user.users") {
+                assertThatThrownBy { nicknames.findNickname(9_941_004) }.isInstanceOf(UserNicknameUnavailableException::class.java)
+            }
         }
+        assertThat(logs).`as`("호출한 쪽이 기본 이름으로 넘기는 실패라, ERROR 로그가 남으면 운영 경고가 잘못 울린다").isEmpty()
         assertThat(nicknames.findNickname(9_941_004).get()).isEqualTo("QueryName")
     }
 
@@ -125,7 +128,7 @@ class UserQueryRepositoryContractTest : UserRepositoryContractBase() {
         // then
         // 조회 불가로 바꾸면 글 목록이 닉네임 대신 기본 이름을 보여 주어, 잘못 부른 것을 알 수 없다.
         assertThatThrownBy { writeTransaction().execute { nicknames.findNickname(9_941_005) } }
-            .isInstanceOf(IllegalTransactionStateException::class.java)
+            .isInstanceOf(IllegalStateException::class.java).hasMessageContaining("JDBC 트랜잭션 안에서는")
     }
 
     // ---- Profile ----------------------------------------------------------------------------------------------
@@ -362,7 +365,7 @@ class UserQueryRepositoryContractTest : UserRepositoryContractBase() {
     fun `서울 날짜 경계의 가입 시각일 때__일별로 조회하면__서울 날짜로 묶은 행만 날짜순으로 주고 0을 채우지 않는다`() {
         // given
         seedSignups()
-        val statistics = JpaSignupStatisticsQuery(users, readOnly, koreanClock(modified))
+        val statistics = JpaSignupStatisticsQuery(entities, readOnly, koreanClock(modified))
 
         // when
         val daily = statistics.daily(LocalDate.of(2026, 3, 1), LocalDate.of(2026, 3, 3))
@@ -381,7 +384,7 @@ class UserQueryRepositoryContractTest : UserRepositoryContractBase() {
         // given
         seedSignups()
         // 00:30 in Korea is still the day before in UTC.
-        val statistics = JpaSignupStatisticsQuery(users, readOnly, koreanClock(LocalDateTime.of(2026, 3, 4, 0, 30)))
+        val statistics = JpaSignupStatisticsQuery(entities, readOnly, koreanClock(LocalDateTime.of(2026, 3, 4, 0, 30)))
 
         // when
         val periods = statistics.periods()
