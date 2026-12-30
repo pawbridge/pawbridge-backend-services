@@ -6,6 +6,7 @@ import ch.qos.logback.core.read.ListAppender
 import com.ninjasquad.springmockk.MockkBean
 import com.pawbridge.backend.boot.configuration.ReadSecurityConfiguration
 import com.pawbridge.backend.boot.web.CommonExceptionHandler
+import com.pawbridge.backend.community.internal.application.WriteRateLimit
 import com.pawbridge.backend.community.internal.post.application.DeletePost
 import com.pawbridge.backend.community.internal.post.application.PostDeletion
 import com.pawbridge.backend.community.internal.post.application.PostMediaRemover
@@ -46,6 +47,7 @@ import org.springframework.test.web.servlet.result.MockMvcResultMatchers.content
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.header
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
+import java.time.Clock
 import java.time.LocalDateTime
 import java.util.Optional
 
@@ -98,7 +100,7 @@ class AdminPostMutationHttpTest {
             users: UserNicknameQuery,
             writer: PostModification,
         ): UpdatePost {
-            return UpdatePost(reader, remover, uploader, users, writer)
+            return UpdatePost(reader, remover, uploader, users, writer, WriteRateLimit(Clock.systemUTC()))
         }
 
         @Bean

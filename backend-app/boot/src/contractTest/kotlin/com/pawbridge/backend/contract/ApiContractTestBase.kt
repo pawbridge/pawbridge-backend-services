@@ -7,6 +7,7 @@ import ch.qos.logback.core.read.ListAppender
 import com.fasterxml.jackson.databind.JsonNode
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.pawbridge.backend.boot.configuration.PostWriteSettings
+import com.pawbridge.backend.community.internal.application.WriteRateLimit
 import io.jsonwebtoken.Jwts
 import io.jsonwebtoken.security.Keys
 import java.net.http.HttpHeaders
@@ -21,6 +22,7 @@ import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.test.util.ReflectionTestUtils
 
 /**
  * Base of the HTTP contracts that exercise the public API of the running application.
@@ -38,7 +40,16 @@ abstract class ApiContractTestBase : ContractTestBase() {
     @Autowired
     protected lateinit var settings: PostWriteSettings
 
+    @Autowired
+    private lateinit var writeRateLimit: WriteRateLimit
+
     private lateinit var baseline: Map<String, String>
+
+    /** 작성 횟수는 서버 메모리에 있어 표를 되돌려도 남는다. 비우지 않으면 앞 시험의 글이 다음 시험의 한도를 쓴다. */
+    @BeforeEach
+    fun forgetEarlierWrites() {
+        (ReflectionTestUtils.getField(writeRateLimit, "recentWrites") as MutableMap<*, *>).clear()
+    }
 
     @BeforeEach
     fun recordBaselineAndResetStorage() {

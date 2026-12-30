@@ -1,5 +1,6 @@
 package com.pawbridge.backend.community.internal.comment.application
 
+import com.pawbridge.backend.community.internal.application.TextLimits
 import com.pawbridge.backend.community.internal.comment.domain.CommentOwnership
 import com.pawbridge.backend.user.api.UserNicknameQuery
 import com.pawbridge.backend.user.api.UserNicknameUnavailableException
@@ -11,6 +12,7 @@ class UpdateComment(
 ) {
 
     fun update(commentId: Long, authorId: Long, content: String?): CommentDetails {
+        TextLimits.requireComment(content)
         val comment = comments.findById(commentId).orElseThrow { CommentNotFoundException() }
         CommentOwnership.requireAuthor(comment.authorId, authorId)
         // The active snapshot read has returned its connection before nickname lookup.

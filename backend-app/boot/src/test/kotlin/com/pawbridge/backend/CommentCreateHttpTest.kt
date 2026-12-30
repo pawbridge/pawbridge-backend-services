@@ -121,7 +121,7 @@ class CommentCreateHttpTest {
 
     @ParameterizedTest
     @MethodSource("acceptedContents")
-    fun `비공백 내용일 때__댓글을 만들면__공백과 원문을 보존하고 최대 길이를 두지 않는다`(
+    fun `비공백 내용일 때__댓글을 만들면__공백과 원문을 보존한다`(
         content: String,
     ) {
         // given
@@ -247,7 +247,7 @@ class CommentCreateHttpTest {
     companion object {
         @JvmStatic
         fun acceptedContents(): Stream<String> {
-            return Stream.of(" ", "　", " \t본문\n ", "긴".repeat(100_000))
+            return Stream.of(" ", "　", " \t본문\n ", "긴".repeat(1_000))
         }
 
         @JvmStatic

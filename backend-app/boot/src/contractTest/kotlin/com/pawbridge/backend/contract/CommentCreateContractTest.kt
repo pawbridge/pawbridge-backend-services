@@ -109,12 +109,28 @@ class CommentCreateContractTest : CommentContractTestBase() {
         for (index in roles.indices) {
             created(POST + index, contents[index], accessToken(AUTHOR, roles[index]))
         }
-        for (content in listOf(" ", "　", "F9 긴 내용 " + "가".repeat(12000))) {
+        for (content in listOf(" ", "　", "F9 긴 내용 ".padEnd(1_000, '가'))) {
             created(POST, content, accessToken(AUTHOR))
         }
         val duplicate = created(POST, "F9 같은 입력도 새 댓글", accessToken(AUTHOR))
         assertThat(created(POST, "F9 같은 입력도 새 댓글", accessToken(AUTHOR)).get("commentId"))
             .`as`("Separate POSTs are not idempotent").isNotEqualTo(duplicate.get("commentId"))
+    }
+
+    @Test
+    fun `1분에 댓글을 열 번 썼을 때__또 작성하면__429이고 아무것도 바뀌지 않는다`() {
+        // given
+        val token = accessToken(AUTHOR)
+        repeat(10) { assertThat(createComment(POST, "한도 안의 댓글 $it", token).status).isEqualTo(200) }
+
+        // when
+        // then
+        assertNoSideEffects {
+            val refused = createComment(POST, "한도를 넘은 댓글", token)
+            assertThat(refused.status).isEqualTo(429)
+            assertThat(refused.message)
+                .isEqualTo("댓글 작성은 1분에 10번, 하루에 100번까지 할 수 있습니다. 잠시 후 다시 시도해 주세요.")
+        }
     }
 
     @Test

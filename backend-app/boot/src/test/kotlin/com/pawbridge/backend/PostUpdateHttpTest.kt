@@ -3,6 +3,7 @@ package com.pawbridge.backend
 import com.ninjasquad.springmockk.MockkBean
 import com.pawbridge.backend.boot.configuration.ReadSecurityConfiguration
 import com.pawbridge.backend.boot.web.CommonExceptionHandler
+import com.pawbridge.backend.community.internal.application.WriteRateLimit
 import com.pawbridge.backend.community.internal.post.application.PostMediaRemover
 import com.pawbridge.backend.community.internal.post.application.PostMediaUploader
 import com.pawbridge.backend.community.internal.post.application.PostModification
@@ -36,6 +37,7 @@ import org.springframework.test.web.servlet.result.MockMvcResultMatchers.content
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.header
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
+import java.time.Clock
 import java.time.LocalDateTime
 import java.util.Optional
 
@@ -83,7 +85,7 @@ class PostUpdateHttpTest {
             users: UserNicknameQuery,
             writer: PostModification,
         ): UpdatePost {
-            return UpdatePost(reader, remover, uploader, users, writer)
+            return UpdatePost(reader, remover, uploader, users, writer, WriteRateLimit(Clock.systemUTC()))
         }
     }
 
@@ -189,27 +191,25 @@ class PostUpdateHttpTest {
     }
 
     @Test
-    fun `웹 검증 없는 긴 제목이 주어졌을 때__PUT하면__400을 더하지 않고 작성기에 전달한다`() {
+    fun `200자를 넘는 제목이 주어졌을 때__PUT하면__미디어와 닉네임과 작성기 전에 400이다`() {
         // given
-        val title = "x".repeat(201)
-        val existing = snapshot(7, "COMMUNICATION")
-
-        every { reader.findById(any()) } returns Optional.of(existing)
+        every { reader.findById(any()) } returns Optional.of(snapshot(7, "COMMUNICATION"))
         every { users.findNickname(any()) } returns Optional.of("작성자")
-        every { writer.update(any(), any(), any(), any(), any()) } answers {
-            modified(existing, arg(2), arg(3), arg(4))
-        }
+        every { writer.update(any(), any(), any(), any(), any()) } returns snapshot(7, "COMMUNICATION")
 
         // when
         val result = mvc.perform(
             multipart(HttpMethod.PUT, "/api/v1/posts/42")
-                .param("title", title)
+                .param("title", "x".repeat(201))
                 .header("Authorization", "Bearer " + F3TestInputs.token(7, "ROLE_USER")),
         )
 
         // then
-        result.andExpect(status().isOk())
-        verify(exactly = 1) { writer.update(42, 7, title, null, null) }
+        result
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.errorCode").value("INVALID_REQUEST"))
+            .andExpect(jsonPath("$.message").value("제목은 200자까지 쓸 수 있습니다."))
+        confirmVerified(remover, uploader, users, writer)
     }
 
     @Test

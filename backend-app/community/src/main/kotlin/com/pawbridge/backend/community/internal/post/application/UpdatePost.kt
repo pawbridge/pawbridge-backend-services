@@ -1,5 +1,8 @@
 package com.pawbridge.backend.community.internal.post.application
 
+import com.pawbridge.backend.community.internal.application.TextLimits
+import com.pawbridge.backend.community.internal.application.WriteKind
+import com.pawbridge.backend.community.internal.application.WriteRateLimit
 import com.pawbridge.backend.community.internal.post.domain.PostOwnership
 import com.pawbridge.backend.user.api.UserNicknameQuery
 import com.pawbridge.backend.user.api.UserNicknameUnavailableException
@@ -10,6 +13,7 @@ class UpdatePost(
     private val uploader: PostMediaUploader,
     private val users: UserNicknameQuery,
     private val modification: PostModification,
+    private val writeRateLimit: WriteRateLimit,
 ) {
 
     fun update(
@@ -21,20 +25,31 @@ class UpdatePost(
     ): PostDetails {
         val previous = reader.findById(postId).orElseThrow { PostNotFoundException() }
         PostOwnership.requireAuthor(previous.authorId(), authorId)
-        return update(previous, title, content, files)
+        return update(previous, title, content, files, byAuthor = true)
     }
 
-    /** The separately authorized admin route changes the post without an author ownership check. */
+    /** The separately authorized admin route changes the post without an author ownership check or a write limit. */
     fun updateAsAdmin(postId: Long, title: String?, content: String?, files: List<PostUpload>): PostDetails {
         val previous = reader.findById(postId).orElseThrow { PostNotFoundException() }
-        return update(previous, title, content, files)
+        return update(previous, title, content, files, byAuthor = false)
     }
 
-    private fun update(previous: PostSnapshot, title: String?, content: String?, files: List<PostUpload>): PostDetails {
+    private fun update(
+        previous: PostSnapshot,
+        title: String?,
+        content: String?,
+        files: List<PostUpload>,
+        byAuthor: Boolean,
+    ): PostDetails {
+        TextLimits.requirePost(title, content)
         var imageUrls: List<String>? = null
         // One empty multipart file still requests replacement; the uploader then returns an empty list.
         if (!files.isEmpty()) {
-            imageUrls = uploader.upload(PostPhotos.requireAcceptable(files))
+            val photos = PostPhotos.requireAcceptable(files)
+            if (byAuthor) {
+                writeRateLimit.count(WriteKind.POST, previous.authorId())
+            }
+            imageUrls = uploader.upload(photos)
         }
         val nickname = nickname(previous.authorId())
         // Reader, media and nickname I/O have finished before the short locking writer transaction.

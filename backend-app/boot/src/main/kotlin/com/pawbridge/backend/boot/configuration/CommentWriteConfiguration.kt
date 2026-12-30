@@ -1,5 +1,6 @@
 package com.pawbridge.backend.boot.configuration
 
+import com.pawbridge.backend.community.internal.application.WriteRateLimit
 import com.pawbridge.backend.community.internal.comment.application.CommentDeletion
 import com.pawbridge.backend.community.internal.comment.application.CommentModification
 import com.pawbridge.backend.community.internal.comment.application.CommentReader
@@ -34,8 +35,13 @@ class CommentWriteConfiguration {
     }
 
     @Bean
-    fun createComment(posts: PostReader, users: UserNicknameQuery, comments: CommentWriter): CreateComment {
-        return CreateComment(posts, users, comments)
+    fun createComment(
+        posts: PostReader,
+        users: UserNicknameQuery,
+        comments: CommentWriter,
+        writeRateLimit: WriteRateLimit,
+    ): CreateComment {
+        return CreateComment(posts, users, comments, writeRateLimit)
     }
 
     @Bean
