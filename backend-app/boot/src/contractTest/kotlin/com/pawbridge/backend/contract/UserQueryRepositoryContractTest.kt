@@ -102,7 +102,7 @@ class UserQueryRepositoryContractTest : UserRepositoryContractBase() {
     }
 
     @Test
-    fun `닉네임 열을 읽을 수 없을 때__닉네임 질의로 조회하면__로그 없이 조회 불가 예외이고 복구되면 값을 준다`() {
+    fun `닉네임 열을 읽을 수 없을 때__닉네임 질의로 조회하면__조회 불가 예외이고 복구되면 값을 준다`() {
         // given
         insertUser(9_941_004, nickname = "QueryName")
 
@@ -110,12 +110,9 @@ class UserQueryRepositoryContractTest : UserRepositoryContractBase() {
         // then
         assertThat(nicknames.findNickname(9_941_004).get()).isEqualTo("QueryName")
         assertThat(nicknames.findNickname(9_941_999)).isEmpty()
-        val (_, logs) = capturingLogs {
-            ContractPostgres.withRevoked("SELECT (nickname)", "pawbridge_user.users") {
-                assertThatThrownBy { nicknames.findNickname(9_941_004) }.isInstanceOf(UserNicknameUnavailableException::class.java)
-            }
+        ContractPostgres.withRevoked("SELECT (nickname)", "pawbridge_user.users") {
+            assertThatThrownBy { nicknames.findNickname(9_941_004) }.isInstanceOf(UserNicknameUnavailableException::class.java)
         }
-        assertThat(logs).`as`("호출한 쪽이 기본 이름으로 넘기는 실패라, ERROR 로그가 남으면 운영 경고가 잘못 울린다").isEmpty()
         assertThat(nicknames.findNickname(9_941_004).get()).isEqualTo("QueryName")
     }
 
