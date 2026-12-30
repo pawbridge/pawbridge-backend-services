@@ -150,7 +150,7 @@ DB의 `TIMESTAMP(6)`에 저장된 한국 시각을 그대로 읽는다. 문자�
 
 `POST /api/v1/posts`는 기존 `title`, `content`, `boardType`, 선택 `files` multipart 계약과 HTTP 200 envelope·응답 9필드를 유지한다. 검증된 Bearer JWT의 양수 `userId`만 사용하며 클라이언트의 작성자 헤더·파라미터를 신뢰하지 않는다. 기존 발급기의 access token·역할을 수용하고 refresh·위조·만료·잘못된 identity는 업로드·DB 작업 전에 401로 거부한다. 신규 로그인·토큰 발급·갱신은 구현하지 않는다.
 
-일반 게시판 3종만 작성하고 MISSING/REPORT는 업로드 전에 전용 등록 안내로 거부한다. 기존에 적용되지 않던 NotBlank 등 새 입력 규칙은 추가하지 않는다. 작성 순서는 게시판 검증 → 파일 형식 확인(지원하지 않으면400) → S3 업로드 → 독립된 짧은 User 닉네임 조회 → writer 트랜잭션 → 응답이다. 예상 밖 닉네임 오류가 DB commit 뒤에 발생하지 않도록 기존 HTTP 호출 순서를 조정했다. User 부재·명시적 unavailable fallback은 F2와 같으며, 닉네임과 게시글의 동일 시점 snapshot을 보장하지 않는다.
+일반 게시판 3종만 작성하고 MISSING/REPORT는 업로드 전에 전용 등록 안내로 거부한다. 제목은 200자, 본문은 10,000자까지 받으며(400 `INVALID_REQUEST`, 이모지도 한 글자), 기존에 적용되지 않던 NotBlank는 추가하지 않는다. 작성 순서는 게시판 검증 → 제목·본문 길이 확인 → 사진 확인(개수·크기·형식) → 작성 횟수 확인 → S3 업로드 → 독립된 짧은 User 닉네임 조회 → writer 트랜잭션 → 응답이다. 예상 밖 닉네임 오류가 DB commit 뒤에 발생하지 않도록 기존 HTTP 호출 순서를 조정했다. User 부재·명시적 unavailable fallback은 F2와 같으며, 닉네임과 게시글의 동일 시점 snapshot을 보장하지 않는다.
 
 쓰기 JDBC·TM은 위 단일 풀(`writeDataSource` 별칭)을 쓰며 qualifier로 조립한다. F3 게시글 작성 조합에는 application 외곽 트랜잭션·REQUIRES_NEW·XA를 추가하지 않는다. `posts`, `post_search_documents`의 2개 쓰기는 writer의 단일 트랜잭션에 참여한다. 구 시스템의 POST_CREATED `outbox_events` 쓰기는 의도적으로 제거했다(Debezium·Kafka·outbox를 모놀리스에서 제거하기로 결정했고 유일한 소비자였던 community-service ES 색인은 운영에서 쓰지 않았다. 이벤트 큐는 필요할 때 다시 도입한다). 후보 writer 역할에는 `outbox_events` 권한이 필요 없다. Nori 9.12.3·검색 가중치·UTC JDBC 바인딩 의미는 보존한다. F3 범위에는 검색 조회나 이벤트 소비자를 추가하지 않으며 검색 조회는 아래 F7 계약으로 구분한다.
 
@@ -162,7 +162,11 @@ DB의 `TIMESTAMP(6)`에 저장된 한국 시각을 그대로 읽는다. 문자�
 | PAWBRIDGE_STORAGE_OBJECT_PREFIX | 게시글·신고 미디어 객체 key 앞에 붙는 prefix(예: `posts/`). 미설정 또는 빈 값이면 bucket 루트이며 기존 MSA `R2_OBJECT_PREFIX` 빈 값과 같은 key·URL(`posts/images/<uuid>.<확장자>`, `reports/images/<uuid>.<확장자>`)을 만든다. 값이 있으면 영문·숫자·`-`·`_`와 `/` 구분자만 허용하며 공백만 있는 값은 거부한다. 동물·상품 이미지는 이 값과 관계없이 bucket 루트를 쓴다 |
 | PAWBRIDGE_STORAGE_ACCESS_KEY_ID / PAWBRIDGE_STORAGE_SECRET_ACCESS_KEY | 해당 저장소에 한정한 실행 시 인증값 |
 
-설정은 Spring/listener/외부 client 기동 전에 검사한다. multipart 한도는 파일 100MB·요청 200MB다. 실제 application.properties를 로드한 boot 시험에서 두 한도의 Servlet 바인딩을 보호한다. 선택 파일의 순서·MIME·확장자·URL 의미를 유지하고 stream을 닫는다. 업로드 일부 실패 또는 뒤이은 DB 실패 시 이미 업로드한 객체가 남는 기존 정책을 유지한다. 자동 POST 재시도·객체 삭제·idempotency·보상 큐를 추가하지 않는다. commit 결과가 불명확한 경우에도 업로드 객체를 임의 삭제하지 않는다. 이 후보의 시험 성공은 실제 R2 연결·운영 전환 증거가 아니다.
+게시글 사진은 한 건에 10장(400 `TOO_MANY_FILES`), 한 장에 10MB(413 `FILE_TOO_LARGE`)까지 받고, 형식은 JPG·PNG·GIF·WebP만 받는다(400 `UNSUPPORTED_FILE_TYPE`). 빈 파일은 세지 않는다. 형식은 보낸 쪽이 적은 Content-Type이 아니라 파일 앞부분의 고정 표시로 알아내며, 저장하는 Content-Type과 확장자도 알아낸 형식으로 정한다. 파일 전체가 온전한 사진인지는 확인하지 않는다. 영상은 화면에 보여 주는 곳이 없어 받지 않는다. 제보 사진은 이 규칙을 쓰지 않는다.
+
+회원 한 명이 쓸 수 있는 횟수는 글이 1분에 5번·24시간에 20번(429 `POST_RATE_LIMITED`), 댓글이 1분에 10번·24시간에 100번(429 `COMMENT_RATE_LIMITED`), 제보가 1분에 5번·24시간에 20번(429 `REPORT_RATE_LIMITED`)이다. 첨부를 바꾸는 본인 글 수정은 저장소에 새 사진을 올리므로 글 작성과 함께 세고, 글만 고치는 수정과 관리자 수정, 댓글 수정, 제보 수정은 세지 않는다. 입력 오류로 거절된 요청은 세지 않지만, 센 뒤에 업로드나 저장이 실패한 요청은 되돌리지 않는다. 횟수는 서버 메모리에 있어(`WriteRateLimit`) 다시 시작하면 처음부터 센다. 서버를 여러 대로 늘리면 서버마다 따로 세므로 저장 위치를 옮겨야 한다.
+
+설정은 Spring/listener/외부 client 기동 전에 검사한다. multipart 한도는 파일 100MB·요청 200MB다. 실제 application.properties를 로드한 boot 시험에서 두 한도의 Servlet 바인딩을 보호한다. 선택 파일의 순서를 유지하고 stream을 닫는다. 여러 장 중 하나의 업로드가 실패하면 먼저 올린 사진을 지운다(최선 노력). 뒤이은 DB 실패 때는 이미 올린 객체를 지우지 않는다. commit 결과를 알 수 없는 실패에서 지우면 저장된 글의 사진이 사라질 수 있기 때문이다. 자동 POST 재시도·idempotency·보상 큐를 추가하지 않는다. 이 후보의 시험 성공은 실제 R2 연결·운영 전환 증거가 아니다.
 
 예상 밖 작성 오류는 기존 500 응답을 유지하며, 서버 로그에는 예외 종류와 제한된 코드 위치만 남긴다. 예외 메시지·cause/suppressed 메시지·원본 Throwable·요청값·인증값·업로드 파일명·서명 URL은 로그 인자로 전달하지 않는다. 원인은 최대4개, 원인별 코드 위치는 최대6개, 진단 문자열은 최대4096자로 제한한다. 상세 SQL/SDK 메시지를 보존하는 로그가 아니므로 이 메타데이터만으로 장애 원인을 확정할 수는 없다.
 
@@ -170,9 +174,9 @@ DB의 `TIMESTAMP(6)`에 저장된 한국 시각을 그대로 읽는다. 문자�
 
 `DELETE /api/v1/posts/{postId}`는 기존 JWT의 작성자 본인만 허용한다. ADMIN도 일반 경로에서 다른 작성자의 글을 삭제할 수 없다. 성공은 HTTP/code200·`게시글이 삭제되었습니다.`·data:null이며, 부재/재삭제는404, 타인은403이다. 이 경로의 잘못된 숫자 타입은 기존500을 보존한다. legacy advice의 TypeMismatch import는 Hibernate 타입이므로 Spring 경로 변환 실패를 처리하는400 경로가 아니다. POST 작성 제한과 달리 기존5개 게시판 모두 삭제 대상이며 관리자 전용 삭제·별도 제보 삭제는 추가하지 않는다.
 
-짧은 reader 조회와 소유권 확인이 끝난 뒤 연결을 반환하고, 저장된 URL의 미디어 삭제를 시도한다. writer는 `FOR UPDATE`로 미삭제 상태·소유자를 다시 확인하고 조건부 soft delete·updatedAt·검색 문서 삭제를 한 트랜잭션으로 처리한다(구 시스템의 POST_DELETED Outbox 쓰기는 제거). soft delete는 본문·작성자·생성일·미디어 URL·댓글/쪽지를 물리 삭제하지 않는다. 같은 글의 경쟁 요청은 하나만 DB 삭제를 커밋하고 나머지는404가 된다. 외부 미디어 시도는 경쟁 요청 양쪽에서 먼저 발생할 수 있다.
+짧은 reader 조회·소유권 확인 → 짧은 writer tx → 저장된 URL의 미디어 삭제 시도 순서다. 글 삭제가 실패하면 미디어를 지우지 않으며, 외부 미디어 I/O 중 DB 연결을 점유하지 않는다. writer는 `FOR UPDATE`로 미삭제 상태·소유자를 다시 확인하고 조건부 soft delete·updatedAt·검색 문서 삭제를 한 트랜잭션으로 처리한다(구 시스템의 POST_DELETED Outbox 쓰기는 제거). soft delete는 본문·작성자·생성일·미디어 URL·댓글/쪽지를 물리 삭제하지 않는다. 같은 글의 경쟁 요청은 하나만 DB 삭제를 커밋하고 나머지는404가 된다. 미디어 삭제는 커밋한 요청만 시도한다.
 
-미디어는 명시 public-base·bucket·object-prefix 안의 DB 저장 URL만 처리한다. object-prefix가 비어 있으면 prefix 소유 범위 검사는 없고 public-base URL 안의 key만 대상이며, 경로·인코딩 우회 방지 가드는 그대로 적용한다. 업로더가 생성하는 `posts/images|videos/UUIDv4`와 마지막 점부터의 suffix는 원문 객체 key로 인식해 SDK에 그대로 전달한다. 이 경우 `%`, `?`, `#`, 구분자·제어문자를 URL로 재해석하거나 디코딩하지 않으며, 일반 key에는 기존 경로·인코딩 우회 방지 가드를 유지한다. URL별 검증/SDK 실패 후에도 다음 URL과 DB 처리를 계속하며 null·중복·순서를 임의 정규화하지 않는다. 파일 삭제 성공 후 DB rollback이 확정되면 파일은 복원되지 않고, 저장소 실패 후 DB 삭제가 성공하면 파일이 남을 수 있다. commit 결과 불명은 원래 오류로 전달하며 새 자동 재시도·객체 복원·보상 큐를 추가하지 않는다. SDK의 기존 같은 key 재시도와 새 애플리케이션 재처리는 구분한다. 오류 로그에는 URL·키·예외 메시지·원본 Throwable을 전달하지 않는다.
+미디어는 명시 public-base·bucket·object-prefix 안의 DB 저장 URL만 처리한다. object-prefix가 비어 있으면 prefix 소유 범위 검사는 없고 public-base URL 안의 key만 대상이며, 경로·인코딩 우회 방지 가드는 그대로 적용한다. 예전 업로더가 파일 이름에서 확장자를 가져와 만든 `posts/images|videos/UUIDv4`와 마지막 점부터의 suffix는 원문 객체 key로 인식해 SDK에 그대로 전달한다. 이 경우 `%`, `?`, `#`, 구분자·제어문자를 URL로 재해석하거나 디코딩하지 않으며, 일반 key에는 기존 경로·인코딩 우회 방지 가드를 유지한다. URL별 검증/SDK 실패 후에도 다음 URL을 계속 처리하고 응답은 성공이며 null·중복·순서를 임의 정규화하지 않는다. 저장소 삭제가 실패하거나, commit 직후 서버가 멈추거나, commit 결과가 불명이면 글은 삭제되고 파일이 남을 수 있다. 이때도 DB 행에는 URL이 남는다. 삭제 요청이 글을 읽은 뒤 다른 요청이 첨부를 바꾸면 새 첨부 파일도 남는다. commit 결과 불명은 원래 오류로 전달하며 새 자동 재시도·보상 큐를 추가하지 않는다. SDK의 기존 같은 key 재시도와 새 애플리케이션 재처리는 구분한다. 오류 로그에는 URL·키·예외 메시지·원본 Throwable을 전달하지 않는다.
 
 기존 reader max2/writer max1과 F3 설정을 재사용한다. 실제 운영 역할/ACL·라우팅·R2 권한은 이 후보가 변경하지 않는다.
 
@@ -180,7 +184,7 @@ DB의 `TIMESTAMP(6)`에 저장된 한국 시각을 그대로 읽는다. 문자�
 
 `PUT /api/v1/posts/{postId}`는 선택 `title`, `content`, `files` multipart와 기존200 envelope·응답9필드를 유지한다. 검증된 작성자 본인만 허용하고 ADMIN도 타인의 글을 수정할 수 없다. F3 작성 제한을 가져오지 않으므로 기존5개 게시판 모두 수정 대상이다. title/content 생략은 현재 값을 유지하고 명시 빈 문자열은 그대로 전달한다. files 미전달은 유지, 빈 파일 한 개는 기존 첨부를 삭제하고 빈 목록으로 교체하는 요청이다. 제목과 본문에는 새 웹 입력 제약을 추가하지 않으며 DB 길이 위반은 기존500, 명시된 문자 rollback 제약만400으로 매핑한다.
 
-reader 조회·소유권 확인 → 새 파일의 형식 확인(지원하지 않으면400) → 새 업로드 → 닉네임 조회 → 짧은 writer tx → 첨부를 바꿨으면 기존 파일 삭제 시도 순서다. 업로드나 저장이 실패하면 기존 파일을 지우지 않는다. 외부 미디어·닉네임 I/O 중 두 DB 연결을 점유하지 않는다. writer는 `FOR UPDATE`로 미삭제 상태·소유자를 다시 확인하고 누락 필드는 잠근 현재 행에서 가져온다. 이로써 경쟁 수정의 다른 필드가 사라지거나 삭제된 글이 되살아나지 않는다. 외부 업로드 뒤의 재확인에서404/403이 발생할 수 있으며, 저장에 실패하면 새로 올린 객체가 남고 삭제에 실패하면 기존 객체가 남는다. 새 자동 보상·애플리케이션 재시도는 넣지 않는다.
+reader 조회·소유권 확인 → 제목·본문 길이 확인 → 새 사진 확인(작성과 같은 규칙) → 사진을 바꾸면 작성 횟수 확인(관리자 제외) → 새 업로드 → 닉네임 조회 → 짧은 writer tx → 첨부를 바꿨으면 기존 파일 삭제 시도 순서다. 업로드나 저장이 실패하면 기존 파일을 지우지 않는다. 외부 미디어·닉네임 I/O 중 두 DB 연결을 점유하지 않는다. writer는 `FOR UPDATE`로 미삭제 상태·소유자를 다시 확인하고 누락 필드는 잠근 현재 행에서 가져온다. 이로써 경쟁 수정의 다른 필드가 사라지거나 삭제된 글이 되살아나지 않는다. 외부 업로드 뒤의 재확인에서404/403이 발생할 수 있으며, 저장에 실패하면 새로 올린 객체가 남고 삭제에 실패하면 기존 객체가 남는다. 새 자동 보상·애플리케이션 재시도는 넣지 않는다.
 
 실제 legacy JPA dirty checking·auditing·응답 생성 순서를 PostgreSQL에서 비교한다. 무변경/동일값 PUT은 행과 updatedAt을 바꾸지 않아도 검색 투영을 갱신한다(구 시스템의 `POST_UPDATED` outbox 행은 쓰지 않는다). 값이 바뀐 PUT의 응답 updatedAt은 commit 전의 이전 값이며, 후속 GET은 감사 처리한 새 시각을 반환하는 기존 차이를 보존한다. SQL NULL 이미지는 빈 목록으로 읽는다. 구 시스템에서 JSON literal null 이미지의 text-only 수정이 500으로 rollback한 것은 POST_UPDATED outbox payload 생성(`Map.of`) 때문이었으므로, outbox를 쓰지 않는 후보는 이 경우를 오류 없이 처리하는 의도적 차이가 있다(후보는 outbox를 쓰지 않으므로 이 저장 형태를 만들지 않는다). 첨부 교체가 성공하면 빈 목록 또는 새 URL 목록으로 바꿀 수 있다.
 
@@ -226,9 +230,9 @@ exact 목록 GET만 보안 허용 목록에 추가한다. 공개 목록은 불�
 
 `POST /api/v1/comments/posts/{postId}`는 JSON `content`를 받아 검증된 기존 Bearer JWT의 양수 `userId`로 댓글 한 행을 생성한다. USER·ADMIN·SHELTER를 수용하며 위조 작성자 헤더를 신뢰하지 않는다. 성공은 HTTP/code200·`댓글이 생성되었습니다.`·F8과 같은 정확히 7필드다. identity ID를 사용하며201·연속 ID·중복 방지를 추가하지 않는다. F9 단계의 쓰기는 작성 한 계약이며 삭제는 아래 F10 계약으로 추가한다. F8에서 거부하던 이 POST의 익명 요청은 인증 필요401로 바뀌고 공개 GET은 유지한다.
 
-실제 기존 요청 DTO의 `@NotBlank`만 적용한다. 누락/null/빈 문자열/기존 ASCII blank는400·`content: 내용은 필수입니다`이며 잘못된 JSON·누락 본문은400·`요청 본문 형식이 올바르지 않습니다.`다. 검증 provider의 기존 trim 기반 의미를 유지하여 U+2003·전각 공백·앞뒤 공백·줄바꿈을 임의로 제거하거나 새 길이 제한을 두지 않는다. malformed/long 초과 경로는 기존 안전한500이며0·음수는 부모 조회 결과를 따른다. 버전 관리된 V3 `ck_rollback_charset_comments` 위반만400·`일부 이모지 등 지원하지 않는 문자를 제외해 주세요.`로 구분하고, 다른 SQL 실패는 안전한500이다. NUL은 모든 API 공통으로 DB에 가기 전에400이다(`NulInputConfiguration`).
+실제 기존 요청 DTO의 `@NotBlank`만 적용한다. 누락/null/빈 문자열/기존 ASCII blank는400·`content: 내용은 필수입니다`이며 잘못된 JSON·누락 본문은400·`요청 본문 형식이 올바르지 않습니다.`다. 검증 provider의 기존 trim 기반 의미를 유지하여 U+2003·전각 공백·앞뒤 공백·줄바꿈을 임의로 제거하지 않는다. 댓글은 1,000자까지 받는다(400 `INVALID_REQUEST`). malformed/long 초과 경로는 기존 안전한500이며0·음수는 부모 조회 결과를 따른다. 버전 관리된 V3 `ck_rollback_charset_comments` 위반만400·`일부 이모지 등 지원하지 않는 문자를 제외해 주세요.`로 구분하고, 다른 SQL 실패는 안전한500이다. NUL은 모든 API 공통으로 DB에 가기 전에400이다(`NulInputConfiguration`).
 
-활성 부모를 기존 `PostReader`로 확인하고 연결을 반환 → 작성자 `UserNicknameQuery` 연결을 반환 → 기존 writer의 짧은 트랜잭션으로 comments INSERT/RETURNING/commit → 응답 순서다. 부모 부재·삭제는 User 조회보다 먼저404·`게시글을 찾을 수 없습니다.`이며 모든 게시판·타인 글에 댓글을 허용한다. 새 회원 상태·부모 소유자·게시판 정책은 없다. 단일 부모 확인 뒤 삭제가 경쟁하면 작성될 수 있는 기존 경계를 유지하며 새 FK·잠금·재조회는 넣지 않는다.
+댓글 길이 확인 → 활성 부모를 기존 `PostReader`로 확인하고 연결을 반환 → 작성 횟수 확인 → 작성자 `UserNicknameQuery` 연결을 반환 → 기존 writer의 짧은 트랜잭션으로 comments INSERT/RETURNING/commit → 응답 순서다. 부모 부재·삭제는 User 조회보다 먼저404·`게시글을 찾을 수 없습니다.`이며 모든 게시판·타인 글에 댓글을 허용한다. 새 회원 상태·부모 소유자·게시판 정책은 없다. 단일 부모 확인 뒤 삭제가 경쟁하면 작성될 수 있는 기존 경계를 유지하며 새 FK·잠금·재조회는 넣지 않는다.
 
 작성자 부재·명시적 조회 불가는 `사용자{id}`, 빈 닉네임은null, 공백은 원문을 유지한다. 예상 밖 User 오류는 쓰기 전500으로 닫는다. legacy의 INSERT 뒤 Feign 호출·넓은 `catch(Exception)` 순서와 모든 장애를 동등하게 재현했다고 주장하지 않는다. 확정 SQL/commit rollback은 댓글 행을 남기지 않으며 sequence gap은 허용한다. commit 결과 불명·응답 전송 실패를 확정 rollback으로 표현하거나 서버가 POST를 자동 재시도하지 않는다. 즉시 응답 시각의 정밀도와 DB `TIMESTAMP(6)`를 재조회한 정밀도를 억지로 같게 만들지 않는다.
 
@@ -248,7 +252,7 @@ Outbox·검색 projection·S3는 호출하지 않는다. 기존 단일 pool·JDB
 
 ## F11 본인 댓글 수정
 
-정확한 `PUT /api/v1/comments/{commentId}`는 JSON `content`와 기존 JWT principal을 사용한다. USER·ADMIN·SHELTER의 본인만 허용하며 위조 작성자 헤더를 무시한다. 익명/잘못된 JWT는 경로·본문 바인딩보다 먼저401이다. 실제 기존 요청 DTO의 `@NotBlank`를 유지하여 누락/null/빈 문자열/ASCII blank는400·`content: 내용은 필수입니다`, 잘못되거나 누락된 JSON 본문은400·`요청 본문 형식이 올바르지 않습니다.`다. U+2003·전각 공백·원문·무상한을 보존한다. malformed/overflow ID는 안전한500,0·음수·부재·이미 삭제는404다. 본문 검증은 유스케이스의404/403보다 먼저 실행될 수 있다.
+정확한 `PUT /api/v1/comments/{commentId}`는 JSON `content`와 기존 JWT principal을 사용한다. USER·ADMIN·SHELTER의 본인만 허용하며 위조 작성자 헤더를 무시한다. 익명/잘못된 JWT는 경로·본문 바인딩보다 먼저401이다. 실제 기존 요청 DTO의 `@NotBlank`를 유지하여 누락/null/빈 문자열/ASCII blank는400·`content: 내용은 필수입니다`, 잘못되거나 누락된 JSON 본문은400·`요청 본문 형식이 올바르지 않습니다.`다. U+2003·전각 공백·원문을 보존하고 1,000자까지 받는다(400 `INVALID_REQUEST`). malformed/overflow ID는 안전한500,0·음수·부재·이미 삭제는404다. 본문 검증은 유스케이스의404/403보다 먼저 실행될 수 있다.
 
 활성 댓글 snapshot 조회와 소유권 확인 → reader 연결 반환 → User 닉네임과 연결 반환 → 최초 content와 요청 원문 비교 → 다를 때만 짧은 writer 트랜잭션 → commit → 응답 순서다. 부재는404·`댓글을 찾을 수 없습니다.`, 타인은 ADMIN도403·`댓글에 접근할 권한이 없습니다.`이며 User·쓰기보다 먼저다. 부모·회원 상태를 새로 확인하지 않는다. 같은 본문도 닉네임은 조회하고 missing/unavailable은 `사용자{id}`, 빈 닉네임은null, 공백은 원문을 유지한다. 예상 밖 User 오류는 쓰기 전500이다. 동일 본문은 modification 호출·쓰기 트랜잭션 자체가 없다.
 

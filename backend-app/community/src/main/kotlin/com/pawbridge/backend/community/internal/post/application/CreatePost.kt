@@ -1,5 +1,8 @@
 package com.pawbridge.backend.community.internal.post.application
 
+import com.pawbridge.backend.community.internal.application.TextLimits
+import com.pawbridge.backend.community.internal.application.WriteKind
+import com.pawbridge.backend.community.internal.application.WriteRateLimit
 import com.pawbridge.backend.community.internal.post.domain.PostBoardType
 import com.pawbridge.backend.community.internal.post.domain.PostToCreate
 import com.pawbridge.backend.user.api.UserNicknameQuery
@@ -9,6 +12,7 @@ class CreatePost(
     private val mediaUploader: PostMediaUploader,
     private val userNicknameQuery: UserNicknameQuery,
     private val writer: PostWriter,
+    private val writeRateLimit: WriteRateLimit,
 ) {
 
     fun create(
@@ -19,8 +23,11 @@ class CreatePost(
         files: List<PostUpload>?,
     ): PostDetails {
         boardType.requireGeneralPost()
-        PostMediaTypes.requireSupported(files)
-        val imageUrls = mediaUploader.upload(files)
+        TextLimits.requirePost(title, content)
+        val photos = PostPhotos.requireAcceptable(files)
+        // 고치면 받을 수 있는 요청은 세지 않도록 입력 확인 뒤, 저장소에 사진이 쌓이지 않도록 업로드 전에 센다.
+        writeRateLimit.count(WriteKind.POST, authorId)
+        val imageUrls = mediaUploader.upload(photos)
         val nickname = findAuthorNickname(authorId)
         // Each adapter owns its short transaction; uploads never hold a DB connection.
         val post = writer.create(PostToCreate(authorId, title, content, boardType, imageUrls))

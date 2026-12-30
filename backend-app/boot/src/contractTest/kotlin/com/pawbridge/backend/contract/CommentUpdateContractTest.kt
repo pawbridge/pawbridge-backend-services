@@ -126,7 +126,7 @@ class CommentUpdateContractTest : CommentContractTestBase() {
         for ((index, role) in listOf("ROLE_USER", "ROLE_ADMIN", "ROLE_SHELTER").withIndex()) {
             changed(comment, " F11 원문 앞뒤 공백\n보존 $index ", accessToken(AUTHOR, role))
         }
-        for (content in listOf(" ", "　", "F11 긴 내용 " + "가".repeat(12000))) {
+        for (content in listOf(" ", "　", "F11 긴 내용 ".padEnd(1_000, '가'))) {
             changed(comment, content, accessToken(AUTHOR))
         }
         val current = changed(comment, PRIVATE_BODY, accessToken(AUTHOR)).get("content").asText()

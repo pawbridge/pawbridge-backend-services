@@ -28,7 +28,7 @@ class PostSearchContractTest : PostContractTestBase() {
     fun `글을 작성했을 때__검색하면__바로 검색되고 단건 조회와 날짜 외에는 같다`() {
         // given
         val token = accessToken(AUTHOR)
-        val dog = createPost(token, "강아지", files = listOf(Upload("search.jpg", "image/jpeg", "F7-search-media".toByteArray())))
+        val dog = createPost(token, "강아지", files = listOf(Upload("search.jpg", "image/jpeg", jpeg("F7-search-media"))))
         createPost(token, "고양이")
 
         // when

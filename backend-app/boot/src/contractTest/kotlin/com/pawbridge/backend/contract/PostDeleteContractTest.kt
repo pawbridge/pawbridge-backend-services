@@ -16,7 +16,7 @@ class PostDeleteContractTest : PostContractTestBase() {
     @Test
     fun `거부되는 토큰일 때__글을 삭제하면__401이고 DB와 저장소는 그대로다`() {
         // given
-        val post = createPost(accessToken(OWNER), files = listOf(Upload("one.jpg", "image/jpeg", "F4-image".toByteArray())))
+        val post = createPost(accessToken(OWNER), files = listOf(Upload("one.jpg", "image/jpeg", jpeg("F4-image"))))
         val postId = post.get("postId").asLong()
 
         // when
@@ -35,7 +35,7 @@ class PostDeleteContractTest : PostContractTestBase() {
     @Test
     fun `다른 작성자의 글일 때__역할에 상관없이 삭제하면__403이고 DB와 저장소는 그대로다`() {
         // given
-        val foreign = createPost(accessToken(OTHER), files = listOf(Upload("one.jpg", "image/jpeg", "F4-foreign".toByteArray())))
+        val foreign = createPost(accessToken(OTHER), files = listOf(Upload("one.jpg", "image/jpeg", jpeg("F4-foreign"))))
         val postId = foreign.get("postId").asLong()
 
         // when
@@ -74,7 +74,7 @@ class PostDeleteContractTest : PostContractTestBase() {
         val token = accessToken(OWNER)
         val post = createPost(
             token,
-            files = listOf(Upload("one.jpg", "image/jpeg", "F4-image".toByteArray()), Upload("two.mp4", "video/mp4", "F4-video".toByteArray())),
+            files = listOf(Upload("one.jpg", "image/jpeg", jpeg("F4-image")), Upload("two.jpg", "image/jpeg", jpeg("F4-second"))),
         )
         val postId = post.get("postId").asLong()
         val first = post.get("imageUrls").get(0).asText()
@@ -121,7 +121,7 @@ class PostDeleteContractTest : PostContractTestBase() {
     fun `삭제된 글일 때__다시 삭제하면__404이고 DB와 저장소에 아무 일도 없다`() {
         // given
         val token = accessToken(OWNER)
-        val postId = createPost(token, files = listOf(Upload("one.jpg", "image/jpeg", "F4-image".toByteArray()))).get("postId").asLong()
+        val postId = createPost(token, files = listOf(Upload("one.jpg", "image/jpeg", jpeg("F4-image")))).get("postId").asLong()
         assertThat(deletePost(postId, token).status).isEqualTo(200)
 
         // when
@@ -159,7 +159,7 @@ class PostDeleteContractTest : PostContractTestBase() {
         val token = accessToken(OWNER)
         val post = createPost(
             token,
-            files = listOf(Upload("keep.jpg", "image/jpeg", "keep".toByteArray()), Upload("remove.jpg", "image/jpeg", "remove".toByteArray())),
+            files = listOf(Upload("keep.jpg", "image/jpeg", jpeg("keep")), Upload("remove.jpg", "image/jpeg", jpeg("remove"))),
         )
         val postId = post.get("postId").asLong()
         val keys = post.get("imageUrls").map { storageKey(it.asText()) }
@@ -180,13 +180,14 @@ class PostDeleteContractTest : PostContractTestBase() {
     }
 
     @Test
-    fun `검색 문서를 지울 권한이 없을 때__삭제하면__500이고 행은 롤백되며 이미 지운 객체는 되살리지 않고 복구 후 삭제된다`() {
+    fun `검색 문서를 지울 권한이 없을 때__삭제하면__500이고 글과 사진이 그대로 남으며 복구 후 둘 다 삭제된다`() {
         // given
         val token = accessToken(OWNER)
-        val post = createPost(token, files = listOf(Upload("rollback.jpg", "image/jpeg", "irreversible-object".toByteArray())))
+        val post = createPost(token, files = listOf(Upload("rollback.jpg", "image/jpeg", jpeg("kept-object"))))
         val postId = post.get("postId").asLong()
         val original = postRow(postId)
         val stable = postBusinessState(postId)
+        val objects = ContractFakeS3.objects().keys
 
         // when
         val failed = ContractPostgres.withRevoked("DELETE", "pawbridge_community.post_search_documents") { deletePost(postId, token) }
@@ -194,10 +195,11 @@ class PostDeleteContractTest : PostContractTestBase() {
         // then
         assertThat(failed.status).isEqualTo(500)
         assertThat(postBusinessState(postId)).`as`("The post row rolled back").isEqualTo(stable)
-        assertThat(ContractFakeS3.requestCount("DELETE")).`as`("One external deletion, never retried").isOne()
-        assertThat(ContractFakeS3.objects()).`as`("The deleted object is not restored").isEmpty()
+        assertThat(ContractFakeS3.requestCount("DELETE")).`as`("A failed deletion never reaches the storage").isZero()
+        assertThat(ContractFakeS3.objects().keys).`as`("The photo stays with the post").hasSize(1).isEqualTo(objects)
         assertThat(readPost(postId).status).isEqualTo(200)
         assertThat(deletePost(postId, token).status).isEqualTo(200)
+        assertThat(ContractFakeS3.objects()).`as`("The retried deletion removes the photo").isEmpty()
         assertSoftDeleted(postId, original)
         assertThat(deletePost(postId, null).status).`as`("An earlier principal does not leak").isEqualTo(401)
     }

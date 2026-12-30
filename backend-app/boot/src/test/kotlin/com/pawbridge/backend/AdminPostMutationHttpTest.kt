@@ -6,6 +6,7 @@ import ch.qos.logback.core.read.ListAppender
 import com.ninjasquad.springmockk.MockkBean
 import com.pawbridge.backend.boot.configuration.ReadSecurityConfiguration
 import com.pawbridge.backend.boot.web.CommonExceptionHandler
+import com.pawbridge.backend.community.internal.application.WriteRateLimit
 import com.pawbridge.backend.community.internal.post.application.DeletePost
 import com.pawbridge.backend.community.internal.post.application.PostDeletion
 import com.pawbridge.backend.community.internal.post.application.PostMediaRemover
@@ -46,6 +47,7 @@ import org.springframework.test.web.servlet.result.MockMvcResultMatchers.content
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.header
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
+import java.time.Clock
 import java.time.LocalDateTime
 import java.util.Optional
 
@@ -98,7 +100,7 @@ class AdminPostMutationHttpTest {
             users: UserNicknameQuery,
             writer: PostModification,
         ): UpdatePost {
-            return UpdatePost(reader, remover, uploader, users, writer)
+            return UpdatePost(reader, remover, uploader, users, writer, WriteRateLimit(Clock.systemUTC()))
         }
 
         @Bean
@@ -208,7 +210,7 @@ class AdminPostMutationHttpTest {
         // when
         val result = mvc.perform(
             multipart(HttpMethod.PUT, "$ROOT/42")
-                .file(MockMultipartFile("files", "a.png", "image/png", byteArrayOf(1)))
+                .file(MockMultipartFile("files", "a.gif", "image/gif", "GIF89a".toByteArray()))
                 .header("Authorization", admin()),
         )
 
@@ -240,8 +242,8 @@ class AdminPostMutationHttpTest {
             .andExpect(header().doesNotExist("Set-Cookie"))
         second.andExpect(status().isNotFound())
         verifyOrder {
-            remover.remove(existing.imageUrls())
             deletion.delete(42, 7)
+            remover.remove(existing.imageUrls())
         }
         confirmVerified(remover, deletion)
         confirmVerified(uploader, users, writer)
@@ -263,7 +265,6 @@ class AdminPostMutationHttpTest {
             every { writer.update(42, 7, null, null, null) } throws IllegalStateException(PRIVATE)
         } else {
             every { reader.findById(42) } returns Optional.of(existing)
-            justRun { remover.remove(any()) }
             every { deletion.delete(42, 7) } throws IllegalStateException(PRIVATE)
         }
         val logger = LoggerFactory.getLogger(CommonExceptionHandler::class.java) as Logger

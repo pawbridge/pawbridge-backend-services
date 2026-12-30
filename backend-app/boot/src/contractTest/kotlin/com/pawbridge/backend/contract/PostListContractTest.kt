@@ -28,7 +28,7 @@ class PostListContractTest : PostContractTestBase() {
     fun `글이 두 개일 때__목록을 조회하면__모두 최신순으로 나오고 단건 조회와 같다`() {
         // given
         val token = accessToken(AUTHOR)
-        val first = createPost(token, "F6 첫 글", files = listOf(Upload("list.jpg", "image/jpeg", "F6-list-media".toByteArray())))
+        val first = createPost(token, "F6 첫 글", files = listOf(Upload("list.jpg", "image/jpeg", jpeg("F6-list-media"))))
         val second = createPost(token, "F6 두번째 글")
 
         // when
