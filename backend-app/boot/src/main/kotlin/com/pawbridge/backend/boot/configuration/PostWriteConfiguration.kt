@@ -96,7 +96,7 @@ class PostWriteConfiguration {
         return JdbcPostWriter(jdbc, transaction, mapper, clock)
     }
 
-    /** 글 작성, 사진을 바꾸는 글 수정, 댓글 작성이 같은 횟수 기록을 쓴다. */
+    /** 글 작성, 사진을 바꾸는 글 수정, 댓글 작성, 제보 작성이 같은 횟수 기록을 쓴다. */
     @Bean
     fun writeRateLimit(@Qualifier("serviceClock") clock: Clock): WriteRateLimit {
         return WriteRateLimit(clock)
