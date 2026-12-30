@@ -1,5 +1,8 @@
 package com.pawbridge.backend.community.internal.post.application
 
+import com.pawbridge.backend.community.internal.application.CommunityInvalidRequestException
+import com.pawbridge.backend.community.internal.application.WriteRateLimit
+import com.pawbridge.backend.community.internal.application.WriteRateLimitExceededException
 import com.pawbridge.backend.community.internal.post.domain.PostBoardNotAllowedException
 import com.pawbridge.backend.community.internal.post.domain.PostBoardType
 import com.pawbridge.backend.community.internal.post.domain.PostToCreate
@@ -16,14 +19,17 @@ import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.Arguments
+import org.junit.jupiter.params.provider.CsvSource
 import org.junit.jupiter.params.provider.EnumSource
 import org.junit.jupiter.params.provider.MethodSource
+import java.time.Clock
 import java.time.LocalDateTime
 import java.util.Optional
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.stream.Stream
 
 class CreatePostTest {
+    private val writeRateLimit = WriteRateLimit(Clock.systemUTC())
 
     @ParameterizedTest
     @EnumSource(value = PostBoardType::class, names = ["PROTECTION", "ADOPTION", "COMMUNICATION"])
@@ -51,6 +57,7 @@ class CreatePostTest {
                 calls.add("writer-commit")
                 snapshot(post)
             },
+            writeRateLimit,
         )
 
         // when
@@ -69,6 +76,7 @@ class CreatePostTest {
             postMediaUploader { throw AssertionError("No media upload") },
             userNicknameQuery { throw AssertionError("No nickname read") },
             postWriter { throw AssertionError("No post write") },
+            writeRateLimit,
         )
 
         // when
@@ -154,6 +162,69 @@ class CreatePostTest {
     }
 
     @Test
+    fun `제목 200자와 본문 10,000자일 때__생성하면__이모지도 한 글자로 세어 저장한다`() {
+        // given
+        val title = "😀".repeat(200)
+        val content = "😀".repeat(10_000)
+
+        // when
+        val result = creating(ArrayList()).create(7L, title, content, PostBoardType.COMMUNICATION, listOf())
+
+        // then
+        assertEquals(title, result.title)
+        assertEquals(content, result.content)
+    }
+
+    @ParameterizedTest
+    @CsvSource("201, 1, 제목은 200자까지 쓸 수 있습니다.", "1, 10001, '본문은 10,000자까지 쓸 수 있습니다.'")
+    fun `제목이나 본문이 너무 길 때__생성하면__업로드 전에 거부한다`(
+        titleLength: Int,
+        contentLength: Int,
+        message: String,
+    ) {
+        // given
+        val title = "가".repeat(titleLength)
+        val content = "가".repeat(contentLength)
+
+        // when
+        val failure = assertThrows(CommunityInvalidRequestException::class.java) {
+            rejecting().create(7L, title, content, PostBoardType.COMMUNICATION, listOf(photo(1)))
+        }
+
+        // then
+        assertEquals(message, failure.message)
+    }
+
+    @Test
+    fun `글 작성 한도를 채웠을 때__사진과 함께 생성하면__업로드 전에 거부한다`() {
+        // given
+        repeat(5) { creating(ArrayList()).create(7L, "제목", "본문", PostBoardType.COMMUNICATION, listOf()) }
+
+        // when
+        // then
+        assertThrows(WriteRateLimitExceededException::class.java) {
+            rejecting().create(7L, "제목", "본문", PostBoardType.COMMUNICATION, listOf(photo(1)))
+        }
+    }
+
+    @Test
+    fun `받을 수 없는 사진으로 여러 번 거부됐을 때__고쳐서 생성하면__거부된 시도는 세지 않아 저장한다`() {
+        // given
+        val tooLarge = listOf(unopened(TEN_MEGABYTES + 1))
+        repeat(5) {
+            assertThrows(PostPhotoTooLargeException::class.java) {
+                rejecting().create(7L, "제목", "본문", PostBoardType.COMMUNICATION, tooLarge)
+            }
+        }
+
+        // when
+        val result = creating(ArrayList()).create(7L, "제목", "본문", PostBoardType.COMMUNICATION, listOf(photo(1)))
+
+        // then
+        assertEquals(42L, result.postId)
+    }
+
+    @Test
     fun `작성자가 없을 때__생성하면__작성자 번호 기반 대체 이름으로 저장을 계속한다`() {
         // given
         val nicknames = userNicknameQuery { Optional.empty() }
@@ -213,6 +284,7 @@ class CreatePostTest {
             postMediaUploader { URLS },
             userNicknameQuery { throw failure },
             postWriter { throw AssertionError("No write after unexpected nickname failure") },
+            writeRateLimit,
         )
 
         // when
@@ -232,6 +304,7 @@ class CreatePostTest {
             postMediaUploader { throw failure },
             userNicknameQuery { throw AssertionError("No nickname read") },
             postWriter { throw AssertionError("No post write") },
+            writeRateLimit,
         )
 
         // when
@@ -259,6 +332,7 @@ class CreatePostTest {
                 writes.incrementAndGet()
                 throw failure
             },
+            writeRateLimit,
         )
 
         // when
@@ -280,6 +354,7 @@ class CreatePostTest {
             },
             userNicknameQuery { Optional.of("반려친구") },
             postWriter { post -> snapshot(post) },
+            writeRateLimit,
         )
 
     private fun rejecting(): CreatePost =
@@ -287,6 +362,7 @@ class CreatePostTest {
             postMediaUploader { throw AssertionError("No media upload") },
             userNicknameQuery { throw AssertionError("No nickname read") },
             postWriter { throw AssertionError("No post write") },
+            writeRateLimit,
         )
 
     private fun photo(size: Long): PostUpload =
@@ -296,7 +372,7 @@ class CreatePostTest {
         PostUpload("pet.png", "image/png", size, PostUpload.Content { throw AssertionError("Must not be opened") })
 
     private fun createWithNickname(nicknames: UserNicknameQuery): PostDetails =
-        CreatePost(postMediaUploader { listOf() }, nicknames, postWriter { post -> snapshot(post) })
+        CreatePost(postMediaUploader { listOf() }, nicknames, postWriter { post -> snapshot(post) }, writeRateLimit)
             .create(7L, "", " ", PostBoardType.PROTECTION, listOf())
 
     private fun snapshot(post: PostToCreate): PostSnapshot =

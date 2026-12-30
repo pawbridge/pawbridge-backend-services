@@ -1,5 +1,9 @@
 package com.pawbridge.backend.community.internal.post.application
 
+import com.pawbridge.backend.community.internal.application.CommunityInvalidRequestException
+import com.pawbridge.backend.community.internal.application.WriteKind
+import com.pawbridge.backend.community.internal.application.WriteRateLimit
+import com.pawbridge.backend.community.internal.application.WriteRateLimitExceededException
 import com.pawbridge.backend.community.internal.post.domain.PostNotOwnedException
 import com.pawbridge.backend.community.support.PhotoBytes
 import com.pawbridge.backend.user.api.UserNicknameQuery
@@ -14,6 +18,7 @@ import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
 import java.io.ByteArrayInputStream
+import java.time.Clock
 import java.time.LocalDateTime
 import java.util.Optional
 
@@ -23,7 +28,8 @@ class UpdatePostTest {
     private val uploader = mockk<PostMediaUploader>()
     private val users = mockk<UserNicknameQuery>()
     private val writer = mockk<PostModification>()
-    private val update = UpdatePost(reader, remover, uploader, users, writer)
+    private val writeRateLimit = WriteRateLimit(Clock.systemUTC())
+    private val update = UpdatePost(reader, remover, uploader, users, writer, writeRateLimit)
     private val time = LocalDateTime.of(2026, 1, 1, 0, 0)
     private val previous = PostSnapshot(42, 7, "제목", "본문", "MISSING", listOf("https://fixture.invalid/old"), time, time)
 
@@ -160,6 +166,57 @@ class UpdatePostTest {
     }
 
     @Test
+    fun `제목이나 본문이 너무 길 때__작성자나 관리자가 수정하면__업로드와 저장 전에 거부한다`() {
+        // given
+        every { reader.findById(any()) } returns Optional.of(previous)
+
+        // when
+        // then
+        assertThatThrownBy { update.update(42, 7, "가".repeat(201), null, listOf(photo())) }
+            .isInstanceOf(CommunityInvalidRequestException::class.java)
+        assertThatThrownBy { update.updateAsAdmin(42, null, "가".repeat(10_001), listOf(photo())) }
+            .isInstanceOf(CommunityInvalidRequestException::class.java)
+        confirmVerified(remover, uploader, users, writer)
+    }
+
+    @Test
+    fun `글 작성 한도를 채웠을 때__작성자가 사진을 바꾸면__업로드 전에 거부하고 글만 고치는 것은 받는다`() {
+        // given
+        repeat(5) { writeRateLimit.count(WriteKind.POST, 7) }
+        every { reader.findById(any()) } returns Optional.of(previous)
+        every { users.findNickname(any()) } returns Optional.of("작성자")
+        every { writer.update(any(), any(), any(), any(), any()) } returns previous
+
+        // when
+        val refused = assertThatThrownBy { update.update(42, 7, null, null, listOf(photo())) }
+        update.update(42, 7, "글만 수정", null, listOf())
+
+        // then
+        refused.isInstanceOf(WriteRateLimitExceededException::class.java)
+        verify(exactly = 1) { writer.update(42, 7, "글만 수정", null, null) }
+        confirmVerified(remover, uploader)
+    }
+
+    @Test
+    fun `사진을 다섯 번 바꿨을 때__작성자가 또 바꾸면__거부하고 관리자는 작성자의 횟수와 관계없이 바꾼다`() {
+        // given
+        every { reader.findById(any()) } returns Optional.of(previous)
+        every { uploader.upload(any()) } returns listOf("https://fixture.invalid/new")
+        every { users.findNickname(any()) } returns Optional.of("작성자")
+        every { writer.update(any(), any(), any(), any(), any()) } returns previous
+        justRun { remover.remove(any()) }
+        repeat(5) { update.update(42, 7, null, null, listOf(photo())) }
+
+        // when
+        val refused = assertThatThrownBy { update.update(42, 7, null, null, listOf(photo())) }
+        update.updateAsAdmin(42, null, null, listOf(photo()))
+
+        // then
+        refused.isInstanceOf(WriteRateLimitExceededException::class.java)
+        verify(exactly = 6) { uploader.upload(any()) }
+    }
+
+    @Test
     fun `닉네임이 없을 때__수정하면__미디어 처리 뒤 저장 전에 기존 대체 이름을 쓴다`() {
         // given
         every { reader.findById(any()) } returns Optional.of(previous)
@@ -200,4 +257,7 @@ class UpdatePostTest {
         // then
         assertThat(result.authorNickname).isEqualTo("사용자7")
     }
+
+    private fun photo(): PostUpload =
+        PostUpload("a.png", "image/png", PhotoBytes.PNG.size.toLong(), PostUpload.Content { PhotoBytes.PNG.inputStream() })
 }

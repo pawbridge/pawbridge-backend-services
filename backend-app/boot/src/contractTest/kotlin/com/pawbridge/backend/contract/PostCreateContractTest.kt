@@ -84,6 +84,10 @@ class PostCreateContractTest : ApiContractTestBase() {
             assertThat(tooLarge.status).isEqualTo(413)
             assertThat(tooLarge.message).isEqualTo("사진은 한 장에 10MB까지 올릴 수 있습니다.")
 
+            val longTitle = create(token, title = "가".repeat(201))
+            assertThat(longTitle.status).isEqualTo(400)
+            assertThat(longTitle.message).isEqualTo("제목은 200자까지 쓸 수 있습니다.")
+
             val emoji = create(token, title = "unsupported 😀")
             assertThat(emoji.status).isEqualTo(400)
         }
@@ -128,6 +132,30 @@ class PostCreateContractTest : ApiContractTestBase() {
             ).`as`("The search projection of $postId").isOne()
         }
         assertThat(ContractFakeS3.requests()).isEmpty()
+    }
+
+    @Test
+    fun `1분에 글을 다섯 번 썼을 때__사진을 올리는 글이나 수정을 보내면__429이고 저장소와 DB가 그대로며 다른 회원은 쓴다`() {
+        // given
+        val token = accessToken(AUTHOR)
+        val photo = listOf(Upload("a.jpg", "image/jpeg", jpeg("over-limit")))
+        // 제목 200자는 posts.title 열이 받는 최대 길이다.
+        val posts = List(5) { create(token, title = "가".repeat(200)) }
+        assertThat(posts.map { it.status }).containsOnly(200)
+        val postId = posts.first().data.get("postId").asLong()
+
+        // when
+        // then
+        assertNoSideEffects {
+            val another = create(token, files = photo)
+            val replacement = multipart("PUT", "/api/v1/posts/$postId", emptyMap(), photo, token)
+            for (refused in listOf(another, replacement)) {
+                assertThat(refused.status).isEqualTo(429)
+                assertThat(refused.message)
+                    .isEqualTo("글 작성과 사진 교체는 1분에 5번, 하루에 20번까지 할 수 있습니다. 잠시 후 다시 시도해 주세요.")
+            }
+        }
+        assertThat(create(accessToken(OTHER_AUTHOR)).status).isEqualTo(200)
     }
 
     @Test
@@ -289,6 +317,7 @@ class PostCreateContractTest : ApiContractTestBase() {
 
     private companion object {
         const val AUTHOR = 9_903_042L
+        const val OTHER_AUTHOR = 9_903_043L
         const val NICKNAME = "합성작성자"
         val FORGED_HEADERS = mapOf("X-User-Id" to "999999", "X-User-Role" to "ROLE_FORGED")
         val RESPONSE_FIELDS = setOf(

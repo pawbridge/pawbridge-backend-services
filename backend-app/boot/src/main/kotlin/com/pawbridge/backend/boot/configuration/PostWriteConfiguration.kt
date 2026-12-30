@@ -2,6 +2,7 @@ package com.pawbridge.backend.boot.configuration
 
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.pawbridge.backend.boot.security.PostTokenAuthenticator
+import com.pawbridge.backend.community.internal.application.WriteRateLimit
 import com.pawbridge.backend.community.internal.post.application.CreatePost
 import com.pawbridge.backend.community.internal.post.application.DeletePost
 import com.pawbridge.backend.community.internal.post.application.PostDeletion
@@ -95,9 +96,20 @@ class PostWriteConfiguration {
         return JdbcPostWriter(jdbc, transaction, mapper, clock)
     }
 
+    /** 글 작성, 사진을 바꾸는 글 수정, 댓글 작성이 같은 횟수 기록을 쓴다. */
     @Bean
-    fun createPost(uploads: PostMediaUploader, users: UserNicknameQuery, writer: JdbcPostWriter): CreatePost {
-        return CreatePost(uploads, users, writer)
+    fun writeRateLimit(@Qualifier("serviceClock") clock: Clock): WriteRateLimit {
+        return WriteRateLimit(clock)
+    }
+
+    @Bean
+    fun createPost(
+        uploads: PostMediaUploader,
+        users: UserNicknameQuery,
+        writer: JdbcPostWriter,
+        writeRateLimit: WriteRateLimit,
+    ): CreatePost {
+        return CreatePost(uploads, users, writer, writeRateLimit)
     }
 
     @Bean
@@ -136,8 +148,9 @@ class PostWriteConfiguration {
         uploader: PostMediaUploader,
         users: UserNicknameQuery,
         writer: JdbcPostWriter,
+        writeRateLimit: WriteRateLimit,
     ): UpdatePost {
-        return UpdatePost(reader, media, uploader, users, writer)
+        return UpdatePost(reader, media, uploader, users, writer, writeRateLimit)
     }
 
     @Bean

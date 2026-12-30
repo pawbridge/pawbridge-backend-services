@@ -1,5 +1,6 @@
 package com.pawbridge.backend.community.internal.post.web
 
+import com.pawbridge.backend.community.internal.application.WriteRateLimit
 import com.pawbridge.backend.community.internal.post.application.CreatePost
 import com.pawbridge.backend.community.internal.post.application.PostSnapshot
 import com.pawbridge.backend.community.internal.post.domain.PostBoardNotAllowedException
@@ -16,6 +17,7 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Test
 import org.springframework.web.multipart.MultipartFile
+import java.time.Clock
 import java.time.LocalDateTime
 import java.util.Optional
 
@@ -53,6 +55,7 @@ class PostCreateControllerTest {
                     LocalDateTime.of(2026, 10, 18, 12, 0),
                 )
             },
+            WriteRateLimit(Clock.systemUTC()),
         )
 
         // when
@@ -83,6 +86,7 @@ class PostCreateControllerTest {
             postMediaUploader { throw AssertionError("No upload") },
             userNicknameQuery { throw AssertionError("No nickname read") },
             postWriter { throw AssertionError("No write") },
+            WriteRateLimit(Clock.systemUTC()),
         )
 
         // when
