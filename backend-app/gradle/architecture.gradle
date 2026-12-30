@@ -340,10 +340,12 @@ def verifyBusinessPackages = tasks.register('verifyBusinessPackages') {
         if (!unreadableMainNames.empty) {
             reject('BUSINESS_PACKAGE', "main class files were not imported: ${unreadableMainNames.sort()}")
         }
-        // 앱 전체가 EntityManagerFactory 하나를 쓰므로, 엔티티 이름이 겹치면 서버가 켜질 때 오류가 난다.
+        // JPA로 옮기는 모듈은 EntityManagerFactory 하나를 함께 쓰게 되므로, 엔티티 이름이 겹치면 서버가 켜지지 않는다.
+        // 이름을 정하지 않으면 Hibernate는 패키지만 뺀 클래스 이름을 쓴다(안쪽 클래스는 바깥$안쪽).
         classes.findAll { it.isAnnotatedWith('jakarta.persistence.Entity') }
             .groupBy { type ->
-                type.getAnnotationOfType('jakarta.persistence.Entity').get('name').orElse('') ?: type.simpleName
+                type.getAnnotationOfType('jakarta.persistence.Entity').get('name').orElse('') ?:
+                    type.name.substring(type.name.lastIndexOf('.') + 1)
             }
             .each { entityName, types ->
                 if (types.size() > 1) {

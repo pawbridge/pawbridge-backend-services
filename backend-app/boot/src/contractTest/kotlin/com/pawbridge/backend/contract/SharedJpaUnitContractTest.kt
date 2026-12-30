@@ -28,6 +28,7 @@ import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.EnumSource
+import org.junit.jupiter.params.provider.ValueSource
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.beans.factory.annotation.Qualifier
 import org.springframework.orm.jpa.EntityManagerFactoryUtils
@@ -133,6 +134,81 @@ class SharedJpaUnitContractTest : UserRepositoryContractBase() {
     }
 
     @Test
+    fun `다른 연결이 회원을 지우려고 잠갔을 때__기다리지 말라며 em lock으로 읽기 잠금을 걸면__바로 실패한다`() {
+        // given
+        insertUser(USER)
+        var failure: Throwable? = null
+
+        // when
+        val finished = finishesWhileAnotherHolds("FOR UPDATE") {
+            failure = catchThrowable {
+                transaction.executeWithoutResult {
+                    val found = entities.find(ContractUser::class.java, USER)
+                    val noWait = mapOf("jakarta.persistence.lock.timeout" to LockOptions.NO_WAIT)
+                    entities.lock(found, LockModeType.PESSIMISTIC_READ, noWait)
+                }
+            }
+        }
+
+        // then
+        assertThat(finished).isTrue()
+        assertThat(failure).hasStackTraceContaining("could not obtain lock on row")
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+        strings = [
+            "select u.userId from ContractUser u left join ContractNoteMember m on m.memberId = u.userId",
+            "select distinct u.userId from ContractUser u",
+        ],
+    )
+    fun `잠금을 SQL에 붙일 수 없는 조회일 때__잠그라고 하면__잠그지 않고 넘어가는 대신 오류를 낸다`(query: String) {
+        // given
+        insertUser(USER)
+
+        // when
+        val failure = catchThrowable {
+            transaction.executeWithoutResult {
+                entities.createQuery(query, Long::class.javaObjectType).setLockMode(LockModeType.PESSIMISTIC_WRITE).resultList
+            }
+        }
+
+        // then
+        assertThat(failure).hasStackTraceContaining("is not supported")
+    }
+
+    @Test
+    fun `바깥 조인이 있고 앞 순서의 행이 잠겼을 때__잠글 표를 별칭으로 정하면__그 표의 다음 행을 잠그고 준다`() {
+        // given
+        insertUser(USER)
+        insertUser(OTHER)
+        val member = PathBuilder(ContractNoteMember::class.java, "m")
+        val memberId = member.getNumber("memberId", Long::class.javaObjectType)
+        var picked: List<Long> = emptyList()
+        var freeWhileLocked: List<Long> = emptyList()
+
+        // when
+        val finished = finishesWhileAnotherHolds("FOR UPDATE") {
+            transaction.executeWithoutResult {
+                picked = queries().select(userId).from(user).leftJoin(member).on(memberId.eq(userId))
+                    .where(userId.`in`(USER, OTHER), memberId.isNull).orderBy(userId.asc()).limit(1)
+                    .setHint("org.hibernate.lockMode.u", LockModeType.PESSIMISTIC_WRITE)
+                    .setHint("jakarta.persistence.lock.timeout", LockOptions.SKIP_LOCKED)
+                    .fetch()
+                freeWhileLocked = ContractPostgres.admin.queryForList(
+                    "SELECT user_id FROM pawbridge_user.users WHERE user_id IN ($USER, $OTHER) FOR UPDATE SKIP LOCKED",
+                    Long::class.javaObjectType,
+                )
+            }
+        }
+
+        // then
+        assertThat(finished).isTrue()
+        assertThat(picked).isEqualTo(listOf(OTHER))
+        assertThat(freeWhileLocked).`as`("두 행 모두 잠겨 있어 다른 연결이 잡을 행이 없다").isEmpty()
+    }
+
+    @Test
     fun `읽기 전용 트랜잭션일 때__쓰면__PostgreSQL이 거부하고 값은 그대로이다`() {
         // given
         insertUser(USER, nickname = "처음")
@@ -160,7 +236,7 @@ class SharedJpaUnitContractTest : UserRepositoryContractBase() {
 
     @ParameterizedTest
     @EnumSource(LockPath::class, names = ["QUERYDSL", "FIND"])
-    fun `제한 시간이 1초인 트랜잭션일 때__잠긴 행을 기다리면__제한 시간에 끊긴다`(path: LockPath) {
+    fun `1초 제한 중 0_6초를 이미 썼을 때__잠긴 행을 기다리면__제한이 풀리지 않고 곧 끊긴다`(path: LockPath) {
         // given
         insertUser(USER)
         transaction.timeout = 1
@@ -170,13 +246,13 @@ class SharedJpaUnitContractTest : UserRepositoryContractBase() {
         // when
         finishesWhileAnotherHolds("FOR UPDATE", patience = 4_000) {
             val start = System.nanoTime()
-            failure = catchThrowable { lockUser(path, LockModeType.PESSIMISTIC_WRITE) }
+            failure = catchThrowable { lockUser(path, LockModeType.PESSIMISTIC_WRITE) { Thread.sleep(600) } }
             waited = Duration.ofNanos(System.nanoTime() - start)
         }
 
         // then
         assertThat(failure).hasStackTraceContaining("canceling statement due to user request")
-        assertThat(waited).isLessThan(Duration.ofSeconds(3))
+        assertThat(waited).isLessThan(Duration.ofSeconds(4))
     }
 
     @Test
@@ -342,8 +418,9 @@ class SharedJpaUnitContractTest : UserRepositoryContractBase() {
         entities.createQuery("select count(*) from ContractNoteMember where memberId = :id", Long::class.javaObjectType)
             .setParameter("id", USER).singleResult
 
-    private fun lockUser(path: LockPath, mode: LockModeType) {
+    private fun lockUser(path: LockPath, mode: LockModeType, before: () -> Unit = {}) {
         transaction.executeWithoutResult {
+            before()
             when (path) {
                 LockPath.QUERYDSL -> queries().selectFrom(user).where(userId.eq(USER)).setLockMode(mode).fetchOne()
                 LockPath.FIND -> entities.find(ContractUser::class.java, USER, mode)

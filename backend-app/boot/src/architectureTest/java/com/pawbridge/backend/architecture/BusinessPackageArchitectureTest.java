@@ -363,7 +363,7 @@ class BusinessPackageArchitectureTest extends BusinessBuildFixture {
     })
     void givenTwoModulesUseTheSameEntityName_whenCheck_thenRejectsEntityName(
             String annotation, String storeType, String entityName) throws IOException {
-        // 앱 전체가 EntityManagerFactory 하나를 쓰므로 이름이 겹치면 서버가 켜지지 않는다.
+        // 모듈들이 EntityManagerFactory 하나를 함께 쓰게 되므로, 이름이 겹치면 서버가 켜지지 않는다.
         entityAnnotationFor("user", "store");
         javaSource("user", "internal.infrastructure." + entityName,
                 "@jakarta.persistence.Entity public class " + entityName + " {}");
@@ -381,6 +381,11 @@ class BusinessPackageArchitectureTest extends BusinessBuildFixture {
     @Test
     void givenEntitiesShareAClassNameButNotTheEntityName_whenCheck_thenAllows() throws IOException {
         entityAnnotationFor("user", "store");
+        // 다른 클래스 안에 든 엔티티의 기본 이름은 UserRows$Item처럼 바깥 이름까지 들어간다.
+        javaSource("user", "internal.infrastructure.UserRows",
+                "public class UserRows { @jakarta.persistence.Entity public static class Item {} }");
+        javaSource("store", "internal.infrastructure.StoreRows",
+                "public class StoreRows { @jakarta.persistence.Entity public static class Item {} }");
         javaSource("user", "internal.infrastructure.Product",
                 "@jakarta.persistence.Entity(name = \"UserProduct\") public class Product {}");
         javaSource("store", "internal.infrastructure.Product", "@jakarta.persistence.Entity public class Product {}");
