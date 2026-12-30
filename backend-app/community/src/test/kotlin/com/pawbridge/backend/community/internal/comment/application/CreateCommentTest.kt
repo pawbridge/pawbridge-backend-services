@@ -1,5 +1,8 @@
 package com.pawbridge.backend.community.internal.comment.application
 
+import com.pawbridge.backend.community.internal.application.CommunityInvalidRequestException
+import com.pawbridge.backend.community.internal.application.WriteRateLimit
+import com.pawbridge.backend.community.internal.application.WriteRateLimitExceededException
 import com.pawbridge.backend.community.internal.post.application.PostNotFoundException
 import com.pawbridge.backend.community.internal.post.application.PostReader
 import com.pawbridge.backend.community.internal.post.application.PostSnapshot
@@ -18,6 +21,7 @@ import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.Arguments
 import org.junit.jupiter.params.provider.MethodSource
 import org.junit.jupiter.params.provider.ValueSource
+import java.time.Clock
 import java.time.LocalDateTime
 import java.util.Optional
 import java.util.stream.Stream
@@ -26,7 +30,8 @@ class CreateCommentTest {
     private val posts = mockk<PostReader>()
     private val nicknames = mockk<UserNicknameQuery>()
     private val writer = mockk<CommentWriter>()
-    private val create = CreateComment(posts, nicknames, writer)
+    private val writeRateLimit = WriteRateLimit(Clock.systemUTC())
+    private val create = CreateComment(posts, nicknames, writer, writeRateLimit)
 
     @ParameterizedTest
     @ValueSource(strings = ["PROTECTION", "ADOPTION", "COMMUNICATION", "MISSING", "REPORT"])
@@ -51,6 +56,53 @@ class CreateCommentTest {
             nicknames.findNickname(7L)
             writer.create(42L, 7L, CONTENT)
         }
+    }
+
+    @Test
+    fun `댓글이 1,000자를 넘을 때__작성하면__아무것도 읽거나 쓰지 않고 거부한다`() {
+        // given
+        val content = "가".repeat(1_001)
+
+        // when
+        val failure = assertThrows(CommunityInvalidRequestException::class.java) { create.create(42L, 7L, content) }
+
+        // then
+        assertEquals("댓글은 1,000자까지 쓸 수 있습니다.", failure.message)
+        confirmVerified(posts, nicknames, writer)
+    }
+
+    @Test
+    fun `댓글 작성 한도를 채웠을 때__1,000자 댓글을 또 작성하면__닉네임 조회와 쓰기 전에 거부한다`() {
+        // given
+        val content = "😀".repeat(1_000)
+
+        every { posts.findById(any()) } returns Optional.of(post("COMMUNICATION"))
+        every { nicknames.findNickname(any()) } returns Optional.of("작성자")
+        every { writer.create(any(), any(), any()) } returns saved()
+        repeat(10) { create.create(42L, 7L, content) }
+
+        // when
+        assertThrows(WriteRateLimitExceededException::class.java) { create.create(42L, 7L, content) }
+
+        // then
+        verify(exactly = 10) { nicknames.findNickname(7L) }
+        verify(exactly = 10) { writer.create(42L, 7L, content) }
+    }
+
+    @Test
+    fun `없는 글에 여러 번 거부됐을 때__있는 글에 작성하면__거부된 시도는 세지 않아 댓글을 쓴다`() {
+        // given
+        every { posts.findById(41L) } returns Optional.empty()
+        every { posts.findById(42L) } returns Optional.of(post("COMMUNICATION"))
+        every { nicknames.findNickname(any()) } returns Optional.of("작성자")
+        every { writer.create(any(), any(), any()) } returns saved()
+        repeat(10) { assertThrows(PostNotFoundException::class.java) { create.create(41L, 7L, CONTENT) } }
+
+        // when
+        create.create(42L, 7L, CONTENT)
+
+        // then
+        verify(exactly = 1) { writer.create(42L, 7L, CONTENT) }
     }
 
     @Test
@@ -96,7 +148,7 @@ class CreateCommentTest {
         every { writer.create(any(), any(), any()) } returns committed
 
         // when
-        val result = CreateComment(posts, nickname, writer).create(42L, 7L, CONTENT)
+        val result = CreateComment(posts, nickname, writer, writeRateLimit).create(42L, 7L, CONTENT)
 
         // then
         assertEquals(CommentDetails(13L, 42L, 7L, expected, CONTENT, NOW, NOW), result)

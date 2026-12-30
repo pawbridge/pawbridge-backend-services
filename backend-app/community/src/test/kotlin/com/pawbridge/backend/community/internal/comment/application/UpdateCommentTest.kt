@@ -1,5 +1,6 @@
 package com.pawbridge.backend.community.internal.comment.application
 
+import com.pawbridge.backend.community.internal.application.CommunityInvalidRequestException
 import com.pawbridge.backend.community.internal.comment.domain.CommentNotOwnedException
 import com.pawbridge.backend.user.api.UserNicknameQuery
 import com.pawbridge.backend.user.api.UserNicknameUnavailableException
@@ -48,6 +49,19 @@ class UpdateCommentTest {
             nicknames.findNickname(7L)
             modification.update(13L, CONTENT)
         }
+    }
+
+    @Test
+    fun `댓글이 1,000자를 넘을 때__수정하면__아무것도 읽거나 쓰지 않고 거부한다`() {
+        // given
+        val content = "가".repeat(1_001)
+
+        // when
+        val failure = assertThrows(CommunityInvalidRequestException::class.java) { update.update(13L, 7L, content) }
+
+        // then
+        assertEquals("댓글은 1,000자까지 쓸 수 있습니다.", failure.message)
+        confirmVerified(comments, nicknames, modification)
     }
 
     @ParameterizedTest
