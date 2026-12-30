@@ -119,6 +119,45 @@ class GradleArchitectureTest extends BusinessBuildFixture {
         assertGraphRejected(runner("check").buildAndFail(), "forbidden project dependency :user -> :community");
     }
 
+    @Test
+    void givenForbiddenKaptEdge_whenCheck_thenRejectsGraph() throws IOException {
+        // 시험용 빌드에는 Kotlin 플러그인이 없어, 플러그인이 만드는 것과 이름이 같은 구성을 직접 만든다.
+        appendModuleBuild("user", "configurations { kapt }\ndependencies { kapt project(':community') }");
+
+        assertGraphRejected(runner("check").buildAndFail(), "forbidden project dependency :user -> :community");
+    }
+
+    @Test
+    void givenKaptReferencesForbiddenOutputAsFiles_whenCheck_thenRejectsOwner() throws IOException {
+        appendModuleBuild("user", """
+                configurations { kapt }
+                dependencies { kapt files(project(':community').layout.buildDirectory.dir('classes/java/main')) }
+                """);
+
+        assertGraphRejected(runner("check").buildAndFail(),
+                "forbidden project dependency :user -> :community through files");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"implementation", "runtimeOnly", "annotationProcessor", "kapt"})
+    void givenUnmaintainedQuerydsl_whenCheck_thenRejectsGroup(String configuration) throws IOException {
+        // Spring Boot 버전표에 남아 있는 옛 QueryDSL이다. 내려받지 않도록 시험용 저장소에 빈 모듈을 둔다.
+        write("repository/com/querydsl/querydsl-core/5.1.0/querydsl-core-5.1.0.pom", """
+                <project>
+                  <modelVersion>4.0.0</modelVersion>
+                  <groupId>com.querydsl</groupId>
+                  <artifactId>querydsl-core</artifactId>
+                  <version>5.1.0</version>
+                </project>
+                """);
+        createEmptyJar("repository/com/querydsl/querydsl-core/5.1.0/querydsl-core-5.1.0.jar");
+        appendModuleBuild("user", "configurations { maybeCreate('kapt') }\ndependencies { " + configuration
+                + " 'com.querydsl:querydsl-core:5.1.0' }");
+
+        assertGraphRejected(runner("check").buildAndFail(),
+                "use io.github.openfeign.querydsl instead of com.querydsl: project :user");
+    }
+
     @ParameterizedTest
     @ValueSource(strings = {"common", "user", "community", "animal", "store", "payment"})
     void givenBusinessBootPlugin_whenCheck_thenRejectsExecutableBusinessModule(String module) throws IOException {

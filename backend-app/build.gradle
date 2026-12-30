@@ -5,6 +5,7 @@ plugins {
     id 'org.jetbrains.kotlin.jvm' version '1.9.25' apply false
     id 'org.jetbrains.kotlin.plugin.spring' version '1.9.25' apply false
     id 'org.jetbrains.kotlin.plugin.jpa' version '1.9.25' apply false
+    id 'org.jetbrains.kotlin.kapt' version '1.9.25' apply false
 }
 
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
@@ -19,6 +20,9 @@ allprojects {
     }
 }
 
+// QueryDSL 조회 클래스(Q클래스)를 만드는 모듈. DB 접근을 JPA로 옮기는 모듈을 하나씩 더한다.
+def querydslModules = [':store'] as Set
+
 subprojects {
     // Every module accepts Kotlin next to Java: Kotlin compiles first and Java sees its classes,
     // and a module without .kt files skips the Kotlin compiler (NO-SOURCE). The plugin is applied
@@ -29,6 +33,23 @@ subprojects {
     apply plugin: 'org.jetbrains.kotlin.plugin.spring'
     // no-arg constructors for @Entity/@Embeddable/@MappedSuperclass, as Hibernate requires.
     apply plugin: 'org.jetbrains.kotlin.plugin.jpa'
+
+    if (querydslModules.contains(project.path)) {
+        apply plugin: 'org.jetbrains.kotlin.kapt'
+        // kapt는 @JvmRecord 클래스를 javac가 거부하는 임시 Java 파일로 만든다(KT-44706). 임시 파일은 Q클래스를 만드는
+        // 데만 쓰고 결과물에 들어가지 않으므로 그 상속 표시만 지운다. Kotlin 2.5.0에서도 같은 오류가 난다.
+        // JetBrains는 2.5.20에서 고쳤다고 하니, 그 버전으로 올릴 때 이 보정을 지우고 빌드해 본다.
+        tasks.named { it ==~ /kaptGenerateStubs\w*Kotlin/ }.configureEach { stubs ->
+            doLast {
+                stubs.stubsDir.get().asFileTree.matching { include '**/*.java' }.each { file ->
+                    def text = file.getText('UTF-8')
+                    if (text.contains(' extends java.lang.Record')) {
+                        file.setText(text.replace(' extends java.lang.Record', ''), 'UTF-8')
+                    }
+                }
+            }
+        }
+    }
 
     // Coverage is reported only (no verification rules). The jacoco plugin ships with Gradle.
     apply plugin: 'jacoco'
@@ -92,6 +113,14 @@ subprojects {
                 ['tomcat-embed-core', 'tomcat-embed-el', 'tomcat-embed-websocket'].each { artifact ->
                     implementation("org.apache.tomcat.embed:${artifact}:10.1.63")
                 }
+            }
+            // Spring Boot가 관리하는 com.querydsl 5.1.0은 갱신이 멈췄고 CVE-2024-49203이 남아 있어 OpenFeign 판을 쓴다.
+            // 7.x는 Hibernate 7용이다. 모듈마다 보안 수정 버전이 달라(core 6.12.2, jpa 6.12.4) BOM으로 맞춘다.
+            if (querydslModules.contains(project.path)) {
+                implementation platform('io.github.openfeign.querydsl:querydsl-bom:6.12.4')
+                implementation 'io.github.openfeign.querydsl:querydsl-jpa'
+                kapt platform('io.github.openfeign.querydsl:querydsl-bom:6.12.4')
+                kapt 'io.github.openfeign.querydsl:querydsl-apt::jpa'
             }
             testImplementation platform('org.junit:junit-bom:5.11.4')
             testImplementation 'org.junit.jupiter:junit-jupiter'
