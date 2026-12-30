@@ -2,6 +2,8 @@ package com.pawbridge.backend.community.internal.report.infrastructure
 
 import com.fasterxml.jackson.core.type.TypeReference
 import com.fasterxml.jackson.databind.ObjectMapper
+import com.pawbridge.backend.community.internal.application.WriteKind
+import com.pawbridge.backend.community.internal.application.WriteRateLimit
 import com.pawbridge.backend.community.internal.post.application.PostMediaRemover
 import com.pawbridge.backend.community.internal.post.application.PostMediaUploader
 import com.pawbridge.backend.community.internal.post.application.PostUpload
@@ -37,6 +39,7 @@ class JdbcAnimalReports(
     private val media: PostMediaRemover,
     private val mapper: ObjectMapper,
     private val clock: Clock,
+    private val writeRateLimit: WriteRateLimit,
 ) : AnimalReports {
 
     override fun list(filter: Filter): Slice {
@@ -129,6 +132,8 @@ class JdbcAnimalReports(
                 if (authorId == null || authorId <= 0) {
                     throw ResponseStatusException(HttpStatus.UNAUTHORIZED)
                 }
+                // 입력을 고치면 받을 수 있는 요청은 세지 않고, 저장소에 사진이 쌓이지 않도록 업로드 전에 센다.
+                writeRateLimit.count(WriteKind.REPORT, authorId)
                 // validate() has already rejected null elements, so the unchecked cast is safe.
                 @Suppress("UNCHECKED_CAST")
                 val images = uploads.upload(photos as List<PostUpload>?)

@@ -27,6 +27,7 @@ class WriteRateLimitTest {
     @CsvSource(
         "POST, 5, POST_RATE_LIMITED, 글 작성과 사진 교체는 1분에 5번",
         "COMMENT, 10, COMMENT_RATE_LIMITED, 댓글 작성은 1분에 10번",
+        "REPORT, 5, REPORT_RATE_LIMITED, 제보 작성은 1분에 5번",
     )
     fun `1분 한도를 채웠을 때__또 쓰면__429로 거절하고 한도를 알려 준다`(
         kind: WriteKind,
@@ -61,7 +62,7 @@ class WriteRateLimitTest {
     }
 
     @ParameterizedTest
-    @CsvSource("POST, 20", "COMMENT, 100")
+    @CsvSource("POST, 20", "COMMENT, 100", "REPORT, 20")
     fun `1분 한도를 지키며 하루 한도를 채웠을 때__또 쓰면__처음 쓴 지 24시간이 될 때까지 거절한다`(
         kind: WriteKind,
         perDay: Int,
