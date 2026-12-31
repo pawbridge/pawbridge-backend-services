@@ -1975,6 +1975,26 @@
       "data" : null
     }
   },
+  "POST /api/v1/usage-records | 기본" : {
+    "request" : "POST /api/v1/usage-records",
+    "status" : 400,
+    "body" : {
+      "code" : 400,
+      "errorCode" : "BAD_REQUEST",
+      "message" : "요청 본문 형식이 올바르지 않습니다.",
+      "data" : null
+    }
+  },
+  "POST /api/v1/usage-records | 본문 깨짐" : {
+    "request" : "POST /api/v1/usage-records body={",
+    "status" : 400,
+    "body" : {
+      "code" : 400,
+      "errorCode" : "BAD_REQUEST",
+      "message" : "요청 본문 형식이 올바르지 않습니다.",
+      "data" : null
+    }
+  },
   "POST /api/v1/users/me/shelter-applications | 기본" : {
     "request" : "POST /api/v1/users/me/shelter-applications",
     "status" : 400,

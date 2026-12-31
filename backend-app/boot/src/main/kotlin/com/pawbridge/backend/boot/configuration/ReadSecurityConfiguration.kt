@@ -36,6 +36,7 @@ class ReadSecurityConfiguration {
         tokens: PostTokenAuthenticator,
         @Value("\${pawbridge.visits.enabled:false}") visitsEnabled: Boolean,
         @Value("\${pawbridge.visits.collection-enabled:false}") collectionEnabled: Boolean,
+        @Value("\${pawbridge.usage-records.enabled:false}") usageRecordsEnabled: Boolean,
         @Value("\${pawbridge.auth.sessions-enabled:false}") sessionsEnabled: Boolean,
         @Value("\${pawbridge.chat.enabled:\${MEMBER_CHAT_ENABLED:false}}") chatEnabledFlag: Boolean,
         @Value("\${pawbridge.shelter-membership.enabled:false}") shelterMembershipEnabled: Boolean,
@@ -256,6 +257,15 @@ class ReadSecurityConfiguration {
                 AntPathRequestMatcher("/api/v1/visits/identity", "POST"))
         val visitCount = AndRequestMatcher(visitCollectionEnabled,
                 AntPathRequestMatcher("/api/v1/visits/today", "POST"))
+        val usageRecords = AndRequestMatcher(
+            visitCollectionEnabled,
+            RequestMatcher { usageRecordsEnabled },
+            OrRequestMatcher(
+                AntPathRequestMatcher("/api/v1/usage-records", "POST"),
+                AntPathRequestMatcher("/api/v1/usage-records/opt-out", "POST"),
+                AntPathRequestMatcher("/api/v1/usage-records/opt-in", "POST"),
+            ),
+        )
         val visitPeriod = AndRequestMatcher(visitCollectionEnabled,
                 AntPathRequestMatcher("/api/v1/admin/visits/stats/period", "GET"))
         val chatEnabled = RequestMatcher { chatEnabledFlag }
@@ -421,7 +431,7 @@ class ReadSecurityConfiguration {
                     .requestMatchers(HttpMethod.GET, "/api/v1/home/videos").permitAll()
                     .requestMatchers(HttpMethod.GET, "/api/v1/visits/today").permitAll()
                     .requestMatchers(HttpMethod.GET, "/api/v1/comments/posts/read/{postId}").permitAll()
-                    .requestMatchers(visitIdentity, visitCount).permitAll()
+                    .requestMatchers(visitIdentity, visitCount, usageRecords).permitAll()
                     // Cookie-only: the controller requires an allowed Origin and a JSON body type instead of a bearer token.
                     .requestMatchers(sessionRefresh, sessionLogout).permitAll()
                     .requestMatchers(chatSocket).permitAll()

@@ -37,8 +37,12 @@ class VisitCollectionConfiguration(
     }
 
     @Bean
-    fun visitIdentity(@Value("\${pawbridge.visits.signing-key:}") signingKey: String): VisitIdentity {
-        return VisitIdentity(signingKey)
+    fun visitIdentity(
+        @Value("\${pawbridge.visits.signing-key:}") signingKey: String,
+        @Value("\${pawbridge.usage-records.enabled:false}") usageRecordsEnabled: Boolean,
+    ): VisitIdentity {
+        // 이용 기록은 다시 온 방문자를 알아봐야 하므로 같은 쿠키를 180일 쓴다. 꺼져 있으면 하루짜리 그대로다.
+        return VisitIdentity(signingKey, if (usageRecordsEnabled) 180 else 1)
     }
 
     @Bean

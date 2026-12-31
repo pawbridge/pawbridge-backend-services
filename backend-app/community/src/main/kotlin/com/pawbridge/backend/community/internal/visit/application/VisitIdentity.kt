@@ -8,13 +8,20 @@ import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import java.time.format.DateTimeParseException
 import java.util.Base64
 import java.util.HexFormat
 import javax.crypto.Mac
 import javax.crypto.spec.SecretKeySpec
 
-/** Day-scoped, host-only identity. No account, IP or device fingerprint. */
-class VisitIdentity(base64Key: String) {
+/**
+ * Host-only identity. No account, IP or device fingerprint.
+ *
+ * The cookie carries the day it was first issued and stays valid for [lifetimeDays] Korean days from then. It is never
+ * extended, so one identity cannot follow a browser forever. One day is enough to count daily visitors; usage records
+ * need a longer one to recognize a returning visitor.
+ */
+class VisitIdentity(base64Key: String, private val lifetimeDays: Int = 1) {
 
     private val key: ByteArray
     private val random = SecureRandom()
@@ -40,7 +47,7 @@ class VisitIdentity(base64Key: String) {
         val parts = value.split(".")
         if (parts.size != 4 ||
             parts[0] != "v1" ||
-            parts[1] != day.toString() ||
+            !issuedWithinLifetime(parts[1], day) ||
             !TOKEN.matches(parts[2]) ||
             !TOKEN.matches(parts[3])
         ) {
@@ -66,8 +73,8 @@ class VisitIdentity(base64Key: String) {
         random.nextBytes(bytes)
         val payload = "v1." + today + "." + ENCODER.encodeToString(bytes)
         val signed = payload + "." + ENCODER.encodeToString(mac("cookie:$payload"))
-        val midnight = today.plusDays(1).atStartOfDay(ZONE).toInstant()
-        // Floor instead of extending the identity past the next midnight.
+        val midnight = today.plusDays(lifetimeDays.toLong()).atStartOfDay(ZONE).toInstant()
+        // Floor instead of extending the identity past its last midnight.
         val seconds = maxOf(1L, Duration.between(now, midnight).seconds)
         return IssuedIdentity(signed, seconds)
     }
@@ -77,6 +84,19 @@ class VisitIdentity(base64Key: String) {
 
     fun hash(day: LocalDate, identity: String): String =
         HexFormat.of().formatHex(mac("dedup:$day:$identity"))
+
+    /** The same visitor on every day of the cookie. Kept apart from [hash], so the two stored values never match. */
+    fun visitorHash(identity: String): String =
+        HexFormat.of().formatHex(mac("usage:$identity"))
+
+    private fun issuedWithinLifetime(value: String, day: LocalDate): Boolean {
+        val issued = try {
+            LocalDate.parse(value)
+        } catch (failure: DateTimeParseException) {
+            return false
+        }
+        return !issued.isAfter(day) && day.isBefore(issued.plusDays(lifetimeDays.toLong()))
+    }
 
     private fun mac(value: String): ByteArray {
         try {

@@ -333,6 +333,9 @@ class ErrorResponseContractTest : AllRoutesContractTestBase() {
         type.rawClass.name.startsWith("com.pawbridge.") && !type.isEnumType ->
             sharedMapper.deserializationConfig.introspect(type).findProperties()
                 .flatMap { property -> nulJson(property.primaryType).map { "{\"${property.name}\":$it}" } }
+        // 이름만 정해진 칸(이용 기록의 detail): 값이 글자일 때와 목록 안의 글자일 때.
+        type.isMapLikeType && type.contentType.rawClass == Any::class.java ->
+            listOf("{\"a\":\"a\\u0000\"}", "{\"a\":[\"a\\u0000\"]}")
         // 칸을 미리 알 수 없는 본문이 생기면 조용히 건너뛰지 않고 여기서 멈춰, 시험에 경우를 더하게 한다.
         type.isMapLikeType || type.rawClass == Any::class.java || JsonNode::class.java.isAssignableFrom(type.rawClass) ->
             error("NUL 칸을 만들 수 없는 본문 형식: $type")
