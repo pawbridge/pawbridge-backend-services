@@ -1,9 +1,11 @@
 package com.pawbridge.backend.community.internal.comment.infrastructure
 
 import com.pawbridge.backend.community.internal.comment.application.CommentModification
+import com.pawbridge.backend.community.internal.comment.application.CommentNotFoundException
 import com.pawbridge.backend.community.internal.comment.application.CommentSnapshot
 import com.pawbridge.backend.community.internal.comment.application.CommentWriter
 import com.pawbridge.backend.community.internal.comment.application.UnsupportedCommentCharactersException
+import com.pawbridge.backend.community.internal.post.application.PostNotFoundException
 import com.pawbridge.backend.community.internal.post.infrastructure.PostgresqlRollbackCharsetViolation
 import java.sql.Connection
 import java.sql.PreparedStatement
@@ -40,14 +42,15 @@ class JdbcCommentWriter(
             transactions.execute(
                 TransactionCallback<Any?> {
                     val updatedAt = LocalDateTime.now(clock)
-                    // Ownership and dirty checking use the first snapshot; preserve any concurrent deletion.
+                    // 작성자와 바뀐 내용은 처음 읽은 댓글로 이미 확인했다.
                     val changed = jdbc.update(
                         PreparedStatementCreator { connection ->
                             prepareUpdate(connection, commentId, content, updatedAt)
                         },
                     )
+                    // 확인한 뒤 다른 요청이 댓글을 지운 경우다.
                     if (changed != 1) {
-                        throw IllegalStateException("Comment update affected an unexpected number of rows")
+                        throw CommentNotFoundException()
                     }
                     null
                 },
@@ -66,7 +69,7 @@ class JdbcCommentWriter(
             PreparedStatementCreator { connection -> prepare(connection, postId, authorId, content, now) },
             ResultSetExtractor { result ->
                 if (!result.next()) {
-                    throw IllegalStateException("Comment insert returned no identity")
+                    throw PostNotFoundException()
                 }
                 result.getLong("comment_id")
             },
@@ -108,11 +111,11 @@ class JdbcCommentWriter(
     ): PreparedStatement {
         val statement = connection.prepareStatement(INSERT_COMMENT)
         try {
-            statement.setLong(1, postId)
-            statement.setLong(2, authorId)
-            statement.setString(3, content)
+            statement.setLong(1, authorId)
+            statement.setString(2, content)
+            statement.setObject(3, now)
             statement.setObject(4, now)
-            statement.setObject(5, now)
+            statement.setLong(5, postId)
             return statement
         } catch (failure: Exception) {
             try {
@@ -125,10 +128,14 @@ class JdbcCommentWriter(
     }
 
     private companion object {
+        // 글을 잠그고 있는 것을 확인하며 저장한다. 글을 지우는 중이면 기다렸다가 저장하지 않아, 글 없는 댓글이 남지 않는다.
         private val INSERT_COMMENT = """
             INSERT INTO pawbridge_community.comments
                 (post_id, author_id, content, created_at, updated_at)
-            VALUES (?, ?, ?, ?, ?)
+            SELECT post_id, ?, ?, ?, ?
+            FROM pawbridge_community.posts
+            WHERE post_id = ? AND deleted_at IS NULL
+            FOR KEY SHARE
             RETURNING comment_id
         """.trimIndent() + "\n"
 

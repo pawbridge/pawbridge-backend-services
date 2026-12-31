@@ -28,14 +28,16 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.beans.factory.annotation.Qualifier
+import org.springframework.dao.DataAccessException
 import org.springframework.http.HttpStatus
 import org.springframework.jdbc.core.JdbcTemplate
+import org.springframework.transaction.support.TransactionSynchronizationManager
 import org.springframework.transaction.support.TransactionTemplate
 import org.springframework.web.server.ResponseStatusException
 
 /**
- * The animal report repository called directly: list filters and paging, detail, insert, update and soft delete on the
- * real table. The nickname lookup, the photo upload and the photo removal are mocks.
+ * 실종·목격 제보의 DB 코드를 직접 부르는 시험. 목록 조건과 쪽, 단건, 저장, 수정, 삭제를 실제 PostgreSQL에서 본다.
+ * 작성자 이름 조회와 사진 올리기, 지우기는 대역을 쓴다.
  */
 class AnimalReportRepositoryContractTest : ApiContractTestBase() {
     @Autowired
@@ -325,22 +327,82 @@ class AnimalReportRepositoryContractTest : ApiContractTestBase() {
     }
 
     @Test
-    fun `작성자가 아닌 사람이 삭제하면__403이고 작성자가 삭제하면__논리 삭제되며 다시 삭제하면 404이다`() {
+    fun `사진이 있는 제보일 때__작성자가 삭제하면__그 행만 지우고 커밋한 뒤에 사진을 지운다`() {
+        // given
+        val photo = PostUpload("a.png", "image/png", 12, PostUpload.Content { PNG.inputStream() })
+        val id = reports.create(draft(), listOf(photo), AUTHOR).reportId!!
+        val other = reports.create(draft(), null, OTHER).reportId!!
+        val transactionWhenRemoving = ArrayList<Boolean>()
+        every { remover.remove(any()) } answers { transactionWhenRemoving.add(TransactionSynchronizationManager.isActualTransactionActive()) }
+
+        // when
+        reports.delete(id, AUTHOR)
+
+        // then
+        assertThat(reportIds()).isEqualTo(listOf(other))
+        verify(exactly = 1) { remover.remove(listOf("https://fixture.invalid/p1.png")) }
+        assertThat(transactionWhenRemoving).containsExactly(false)
+    }
+
+    @Test
+    fun `남의 제보이거나 없는 제보일 때__삭제하면__403이나 404이고 행도 사진도 그대로다`() {
         // given
         seedReport(1)
 
         // when
-        assertThatThrownBy { reports.delete(REPORT_BASE + 1, OTHER) }.isStatus(HttpStatus.FORBIDDEN)
-        val untouched = scalar("SELECT deleted_at FROM pawbridge_community.animal_reports WHERE report_id = ?", REPORT_BASE + 1)
-        reports.delete(REPORT_BASE + 1, AUTHOR)
-        val stored = row("pawbridge_community.animal_reports", "report_id", REPORT_BASE + 1)
+        val foreign = assertNoSideEffects { catchThrowable { reports.delete(REPORT_BASE + 1, OTHER) } }
+        val missing = assertNoSideEffects { catchThrowable { reports.delete(MISSING_REPORT, AUTHOR) } }
 
         // then
-        assertThat(untouched).isNull()
-        assertThat(stored.get("deleted_at").asText()).isEqualTo("2026-03-05T10:02:03.456789")
-        assertThatThrownBy { reports.delete(REPORT_BASE + 1, AUTHOR) }.isStatus(HttpStatus.NOT_FOUND)
-        assertThat(reports.list(Filter(0, 12, null, null, null, null, null, null, null)).content).isEmpty()
+        assertThat(foreign).isStatus(HttpStatus.FORBIDDEN)
+        assertThat(missing).isStatus(HttpStatus.NOT_FOUND)
+        verify(exactly = 0) { remover.remove(any()) }
     }
+
+    @Test
+    fun `제보를 지우지 못할 때__삭제하면__사진도 지우지 않는다`() {
+        // given
+        seedReport(1)
+
+        // when
+        val failure = ContractPostgres.withRevoked("DELETE", "pawbridge_community.animal_reports") {
+            assertNoSideEffects { catchThrowable { reports.delete(REPORT_BASE + 1, AUTHOR) } }
+        }
+
+        // then
+        assertThat(failure).isInstanceOf(DataAccessException::class.java)
+        verify(exactly = 0) { remover.remove(any()) }
+    }
+
+    @Test
+    fun `다른 곳에서 같은 제보를 지우는 중일 때__삭제하면__끝나기를 기다렸다가 404이고 사진을 또 지우지 않는다`() {
+        // given
+        seedReport(1)
+
+        // when
+        val failure = whileUncommitted(DELETE_FIRST_REPORT) { catchThrowable { reports.delete(REPORT_BASE + 1, AUTHOR) } }
+
+        // then
+        assertThat(failure).isStatus(HttpStatus.NOT_FOUND)
+        verify(exactly = 0) { remover.remove(any()) }
+    }
+
+    @Test
+    fun `다른 곳에서 같은 제보를 지우는 중일 때__수정하면__끝나기를 기다렸다가 404이다`() {
+        // given
+        seedReport(1)
+
+        // when
+        val failure = whileUncommitted(DELETE_FIRST_REPORT) {
+            catchThrowable { reports.update(REPORT_BASE + 1, draft(description = "늦은 수정"), null, AUTHOR) }
+        }
+
+        // then
+        assertThat(failure).isStatus(HttpStatus.NOT_FOUND)
+    }
+
+    private fun reportIds(): List<Long> =
+        ContractPostgres.admin.queryForList("SELECT report_id FROM pawbridge_community.animal_reports ORDER BY report_id", Long::class.java)
 
     private fun org.assertj.core.api.AbstractThrowableAssert<*, *>.isStatus(status: HttpStatus) {
         this.isInstanceOfSatisfying(ResponseStatusException::class.java) { assertThat(it.statusCode).isEqualTo(status) }
@@ -394,6 +456,7 @@ class AnimalReportRepositoryContractTest : ApiContractTestBase() {
         const val OTHER = 9_923_002L
         const val REPORT_BASE = 9_923_100L
         const val MISSING_REPORT = REPORT_BASE + 99
+        const val DELETE_FIRST_REPORT = "DELETE FROM pawbridge_community.animal_reports WHERE report_id = $REPORT_BASE + 1"
 
         /** A PNG signature: the media check reads the first bytes only. */
         val PNG = byteArrayOf(0x89.toByte(), 'P'.code.toByte(), 'N'.code.toByte(), 'G'.code.toByte(), 13, 10, 0x1a, 10, 0, 0, 0, 0)

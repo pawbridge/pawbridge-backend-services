@@ -126,9 +126,9 @@ class PostWriteConfiguration {
     fun postDeletion(
         @Qualifier("writeJdbc") jdbc: JdbcTemplate,
         @Qualifier("writeTransaction") transaction: TransactionTemplate,
-        @Qualifier("serviceClock") clock: Clock,
+        mapper: ObjectMapper,
     ): PostDeletion {
-        return JdbcPostDeletion(jdbc, transaction, clock)
+        return JdbcPostDeletion(jdbc, transaction, mapper)
     }
 
     @Bean

@@ -1,18 +1,17 @@
 package com.pawbridge.backend.contract
 
-import com.fasterxml.jackson.databind.JsonNode
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.ValueSource
 
-/** Soft deleting a comment as its author (replaces the packaged F10 smoke). */
+/** 작성자가 댓글을 지우는 API(`DELETE /api/v1/comments/{id}`). 지운 댓글은 DB에 남지 않는다. */
 class CommentDeleteContractTest : CommentContractTestBase() {
     @BeforeEach
     fun seedParents() {
         seedUser(AUTHOR, NICKNAME)
         seedPost(POST, FOREIGN_AUTHOR)
-        seedPost(POST + 1, FOREIGN_AUTHOR)
-        seedPost(POST + 2, FOREIGN_AUTHOR)
         seedComment(FOREIGN_COMMENT, POST, FOREIGN_AUTHOR, "F10 다른 작성자 댓글")
     }
 
@@ -68,7 +67,7 @@ class CommentDeleteContractTest : CommentContractTestBase() {
     }
 
     @Test
-    fun `깨진 본문이 함께 올 때__작성자가 삭제하면__본문은 무시되고 두 날짜만 바뀌며 다시 삭제하면 404다`() {
+    fun `깨진 본문이 함께 올 때__작성자가 삭제하면__본문은 무시되고 그 댓글만 지워지며 다시 삭제하면 404다`() {
         // given
         val token = accessToken(AUTHOR)
         val comment = ownComment(POST)
@@ -81,42 +80,46 @@ class CommentDeleteContractTest : CommentContractTestBase() {
         // then
         assertThat(reply.status).isEqualTo(200)
         assertThat(reply.text).isEqualTo("""{"code":200,"message":"댓글이 삭제되었습니다.","data":null}""")
-        assertOnlyDeletionDatesChanged(comment, before, after)
+        assertOnlyRemoved(comment, before, after)
         assertThat(comments(POST).map { it.get("commentId").asLong() }).`as`("The deleted comment is hidden publicly")
             .doesNotContain(comment)
         assertThat(repeated.status).isEqualTo(404)
         assertThat(repeated.message).isEqualTo("댓글을 찾을 수 없습니다.")
     }
 
-    @Test
-    fun `관리자나 보호소 토큰과 이모지 NUL 본문일 때__작성자가 삭제하면__본문을 읽지 않고 삭제된다`() {
+    @ParameterizedTest
+    @ValueSource(strings = ["ROLE_ADMIN", "ROLE_SHELTER"])
+    fun `관리자나 보호소 토큰과 이모지 NUL 본문일 때__작성자가 삭제하면__본문을 읽지 않고 삭제된다`(role: String) {
         // given
+        val comment = ownComment(POST)
+        val token = accessToken(AUTHOR, role)
+
         // when
+        val (reply, before, after) = deletedOnce(comment, token, "{\"content\":\"😀\u0000\"}")
+
         // then
-        for (role in listOf("ROLE_ADMIN", "ROLE_SHELTER")) {
-            val comment = ownComment(POST)
-            val (reply, before, after) = deletedOnce(comment, accessToken(AUTHOR, role), "{\"content\":\"😀\u0000\"}")
-            assertThat(reply.status).`as`(role).isEqualTo(200)
-            assertOnlyDeletionDatesChanged(comment, before, after)
-        }
+        assertThat(reply.status).isEqualTo(200)
+        assertOnlyRemoved(comment, before, after)
     }
 
-    @Test
-    fun `부모 글이 삭제됐거나 없을 때__작성자가 삭제하면__부모를 읽지 않고 삭제된다`() {
+    @ParameterizedTest
+    @ValueSource(
+        strings = [
+            "UPDATE pawbridge_community.posts SET deleted_at = CURRENT_TIMESTAMP WHERE post_id = ?",
+            "DELETE FROM pawbridge_community.posts WHERE post_id = ?",
+        ],
+    )
+    fun `부모 글이 숨겨졌거나 없을 때__작성자가 삭제하면__부모를 읽지 않고 삭제된다`(removeParent: String) {
         // given
-        val token = accessToken(AUTHOR)
-        val ofDeletedParent = ownComment(POST + 1)
-        val ofAbsentParent = ownComment(POST + 2)
-        execute("UPDATE pawbridge_community.posts SET deleted_at = CURRENT_TIMESTAMP WHERE post_id = ?", POST + 1)
-        execute("DELETE FROM pawbridge_community.posts WHERE post_id = ?", POST + 2)
+        val comment = ownComment(POST)
+        execute(removeParent, POST)
 
         // when
+        val (reply, before, after) = deletedOnce(comment, accessToken(AUTHOR), null)
+
         // then
-        for (comment in listOf(ofDeletedParent, ofAbsentParent)) {
-            val (reply, before, after) = deletedOnce(comment, token, null)
-            assertThat(reply.status).isEqualTo(200)
-            assertOnlyDeletionDatesChanged(comment, before, after)
-        }
+        assertThat(reply.status).isEqualTo(200)
+        assertOnlyRemoved(comment, before, after)
     }
 
     @Test
@@ -136,33 +139,7 @@ class CommentDeleteContractTest : CommentContractTestBase() {
 
         // then
         assertThat(reply.status).isEqualTo(200)
-        assertOnlyDeletionDatesChanged(comment, before, after)
-    }
-
-    @Test
-    fun `삭제에 필요한 열 권한이 하나 없을 때__삭제하면__안전한 500이고 행은 그대로이며 복구되면 삭제된다`() {
-        // given
-        val token = accessToken(AUTHOR)
-
-        // when
-        // then
-        for ((privilege, target) in listOf(
-            "SELECT(author_id)" to "pawbridge_community.comments",
-            "SELECT(deleted_at)" to "pawbridge_community.comments",
-            "UPDATE(deleted_at)" to "pawbridge_community.comments",
-            "UPDATE(updated_at)" to "pawbridge_community.comments",
-        )) {
-            val comment = ownComment(POST)
-            val (denied, unauthenticated) = ContractPostgres.withRevoked(privilege, target) {
-                assertNoSideEffects { deleteComment(comment, token) } to assertNoSideEffects { deleteComment(comment, null) }
-            }
-            assertThat(denied.status).`as`(privilege).isEqualTo(500)
-            assertThat(denied.message).isEqualTo("서버 내부 오류가 발생했습니다.")
-            assertThat(unauthenticated.status).`as`("Authentication still comes first").isEqualTo(401)
-            val (recovered, before, after) = deletedOnce(comment, token, null)
-            assertThat(recovered.status).`as`("$privilege recovered").isEqualTo(200)
-            assertOnlyDeletionDatesChanged(comment, before, after)
-        }
+        assertOnlyRemoved(comment, before, after)
     }
 
     private fun ownComment(postId: Long): Long {
@@ -181,25 +158,11 @@ class CommentDeleteContractTest : CommentContractTestBase() {
         return Triple(reply, before, after)
     }
 
-    private fun assertOnlyDeletionDatesChanged(commentId: Long, before: Map<String, String>, after: Map<String, String>) {
-        val old = commentsOf(before)
-        val new = commentsOf(after)
-        assertThat(new.keys).`as`("No comment is physically removed").isEqualTo(old.keys)
-        for ((key, row) in old) {
-            if (key != commentId) {
-                assertThat(new.getValue(key)).`as`("Comment $key").isEqualTo(row)
-            }
-        }
-        val previous = old.getValue(commentId)
-        val current = new.getValue(commentId)
-        assertThat(previous.get("deleted_at").isNull).isTrue()
-        assertJustNowInKorea(current.get("deleted_at"))
-        assertThat(current.get("updated_at")).isNotEqualTo(previous.get("updated_at"))
-        assertThat(without(current)).isEqualTo(without(previous))
+    private fun assertOnlyRemoved(commentId: Long, before: Map<String, String>, after: Map<String, String>) {
+        assertThat(commentsOf(after)).isEqualTo(commentsOf(before) - commentId)
+        assertThat(commentsOf(before)).containsKey(commentId)
         assertOnlyCommentsDiffer(before, after)
     }
-
-    private fun without(row: JsonNode): JsonNode = omitting(row, "deleted_at", "updated_at")
 
     private var nextComment = COMMENT_BASE
 
