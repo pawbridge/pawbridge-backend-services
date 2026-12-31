@@ -2,13 +2,15 @@ package com.pawbridge.backend.community.internal.post.web
 
 import com.pawbridge.backend.community.internal.application.WriteRateLimit
 import com.pawbridge.backend.community.internal.post.application.CreatePost
+import com.pawbridge.backend.community.internal.post.application.PostMediaRemover
 import com.pawbridge.backend.community.internal.post.application.PostSnapshot
 import com.pawbridge.backend.community.internal.post.domain.PostBoardNotAllowedException
 import com.pawbridge.backend.community.internal.post.domain.PostBoardType
 import com.pawbridge.backend.community.support.PhotoBytes
 import com.pawbridge.backend.community.support.postMediaUploader
 import com.pawbridge.backend.community.support.postWriter
-import com.pawbridge.backend.community.support.userNicknameQuery
+import com.pawbridge.backend.community.support.contactMemberQuery
+import com.pawbridge.backend.user.api.ContactMember
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
@@ -21,6 +23,7 @@ import java.time.Clock
 import java.time.LocalDateTime
 
 class PostCreateControllerTest {
+    private val media = mockk<PostMediaRemover>()
     @Test
     fun `멀티파트 미디어가 있을 때__글을 작성하면__형식을 확인하느라 앞부분을 읽어도 업로더는 처음부터 전체를 읽는다`() {
         // given
@@ -40,7 +43,8 @@ class PostCreateControllerTest {
                 assertArrayEquals(PhotoBytes.PNG, files.first().content.open().readAllBytes())
                 listOf("https://example.test/photo.png")
             },
-            userNicknameQuery { mapOf(7L to "합성 회원") },
+            media,
+            contactMemberQuery { ContactMember(7L, "합성 회원", true, false) },
             postWriter { post ->
                 assertEquals(7L, post.authorId())
                 PostSnapshot(
@@ -83,7 +87,8 @@ class PostCreateControllerTest {
 
         val useCase = CreatePost(
             postMediaUploader { throw AssertionError("No upload") },
-            userNicknameQuery { throw AssertionError("No nickname read") },
+            media,
+            contactMemberQuery { throw AssertionError("No nickname read") },
             postWriter { throw AssertionError("No write") },
             WriteRateLimit(Clock.systemUTC()),
         )

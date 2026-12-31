@@ -1,5 +1,6 @@
 package com.pawbridge.backend.boot.configuration
 
+import com.fasterxml.jackson.databind.ObjectMapper
 import com.pawbridge.backend.animal.internal.chatbot.infrastructure.repository.JdbcChatbotMemberCleanup
 import com.pawbridge.backend.community.api.ContactMemberCleanup
 import com.pawbridge.backend.community.internal.chat.application.MemberChatHints
@@ -8,6 +9,7 @@ import com.pawbridge.backend.community.internal.note.application.CleanupContactM
 import com.pawbridge.backend.community.internal.note.application.ContactMemberCleanupStore
 import com.pawbridge.backend.community.internal.note.infrastructure.JdbcContactMemberCleanupStore
 import com.pawbridge.backend.community.internal.note.web.PrivateNoteStreamRegistry
+import com.pawbridge.backend.community.internal.post.application.PostMediaRemover
 import com.pawbridge.backend.user.api.ContactMemberQuery
 import com.pawbridge.backend.user.internal.deletion.application.UserDeletion
 import com.pawbridge.backend.user.internal.deletion.infrastructure.JdbcUserDeletion
@@ -32,6 +34,8 @@ class MemberCleanupConfiguration(
     fun contactMemberCleanupStore(
         @Qualifier("writeJdbc") jdbc: JdbcTemplate,
         @Qualifier("writeTransactionManager") manager: JdbcTransactionManager,
+        mapper: ObjectMapper,
+        media: PostMediaRemover,
         streams: PrivateNoteStreamRegistry,
         chatHints: ObjectProvider<MemberChatHints>,
     ): ContactMemberCleanupStore {
@@ -41,7 +45,7 @@ class MemberCleanupConfiguration(
         }
         val transaction = TransactionTemplate(manager)
         transaction.timeout = 15
-        return JdbcContactMemberCleanupStore(jdbc, transaction) { memberId ->
+        return JdbcContactMemberCleanupStore(jdbc, transaction, mapper, media) { memberId ->
             if (chat != null) {
                 try {
                     chat.publish(Signal(memberId, "WITHDRAWN", null, 0))
@@ -61,9 +65,8 @@ class MemberCleanupConfiguration(
     }
 
     /**
-     * Starting a deletion revokes the member's refresh sessions together with the pending marker. The retryable
-     * cleanup step then withdraws notes and chats and clears the member id from chatbot conversations (the
-     * conversations stay until their retention ends, no longer linked to the member).
+     * 삭제를 시작하면 대기 표식과 함께 로그인 세션을 폐기한다. 이어지는 정리는 다시 시도할 수 있으며, 쪽지와 채팅을 정리하고
+     * 회원이 쓴 글, 댓글, 실종 제보를 지우고 AI 입양 도우미 대화에서 회원 번호를 지운다. 대화는 보관 기간까지 남는다.
      */
     @Bean
     fun userDeletion(

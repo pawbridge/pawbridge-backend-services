@@ -2,6 +2,7 @@ package com.pawbridge.backend.community.internal.post.infrastructure
 
 import com.fasterxml.jackson.core.JsonProcessingException
 import com.fasterxml.jackson.databind.ObjectMapper
+import com.pawbridge.backend.community.internal.application.ActiveMemberLock
 import com.pawbridge.backend.community.internal.post.application.PostModification
 import com.pawbridge.backend.community.internal.post.application.PostNotFoundException
 import com.pawbridge.backend.community.internal.post.application.PostSnapshot
@@ -25,6 +26,7 @@ class JdbcPostWriter(
     private val transactions: TransactionOperations,
     private val objectMapper: ObjectMapper,
     private val clock: Clock,
+    private val activeMembers: ActiveMemberLock,
 ) : PostWriter, PostModification, AutoCloseable {
 
     private val terms = KoreanSearchTerms()
@@ -42,6 +44,7 @@ class JdbcPostWriter(
     }
 
     private fun write(post: PostToCreate): PostSnapshot {
+        activeMembers.require(post.authorId())
         val now = LocalDateTime.now(clock)
         val postId: Long? = jdbc.query(
             PreparedStatementCreator { connection ->

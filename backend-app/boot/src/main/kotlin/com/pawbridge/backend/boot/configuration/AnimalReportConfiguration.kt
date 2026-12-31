@@ -1,12 +1,14 @@
 package com.pawbridge.backend.boot.configuration
 
 import com.fasterxml.jackson.databind.ObjectMapper
+import com.pawbridge.backend.community.internal.application.ActiveMemberLock
 import com.pawbridge.backend.community.internal.application.WriteRateLimit
 import com.pawbridge.backend.community.internal.post.application.PostMediaRemover
 import com.pawbridge.backend.community.internal.report.application.AnimalReports
 import com.pawbridge.backend.community.internal.report.infrastructure.JdbcAnimalReports
 import com.pawbridge.backend.community.internal.report.infrastructure.S3AnimalReportMediaUploader
 import com.pawbridge.backend.community.internal.report.web.AnimalReportController
+import com.pawbridge.backend.user.api.ContactMemberQuery
 import com.pawbridge.backend.user.api.UserNicknameQuery
 import org.springframework.beans.factory.annotation.Qualifier
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty
@@ -29,6 +31,8 @@ class AnimalReportConfiguration {
         @Qualifier("readOnlyTransaction") read: TransactionTemplate,
         @Qualifier("writeTransaction") write: TransactionTemplate,
         users: UserNicknameQuery,
+        members: ContactMemberQuery,
+        activeMembers: ActiveMemberLock,
         @Qualifier("postS3Client") client: S3Client,
         settings: PostWriteSettings,
         remover: PostMediaRemover,
@@ -43,7 +47,20 @@ class AnimalReportConfiguration {
             settings.objectPrefix(),
             remover,
         )
-        return JdbcAnimalReports(reader, writer, read, write, users, uploader, remover, mapper, clock, writeRateLimit)
+        return JdbcAnimalReports(
+            reader,
+            writer,
+            read,
+            write,
+            users,
+            members,
+            activeMembers,
+            uploader,
+            remover,
+            mapper,
+            clock,
+            writeRateLimit,
+        )
     }
 
     @Bean

@@ -150,6 +150,20 @@ class CommentCreateContractTest : CommentContractTestBase() {
     }
 
     @Test
+    fun `탈퇴한 회원일 때__남은 토큰으로 댓글을 작성하면__403이고 댓글을 남기지 않는다`() {
+        // given
+        val token = accessToken(AUTHOR)
+        execute("DELETE FROM pawbridge_user.users WHERE user_id = ?", AUTHOR)
+
+        // when
+        val reply = assertNoSideEffects { createComment(POST, "탈퇴한 회원의 댓글", token) }
+
+        // then
+        assertThat(reply.status).isEqualTo(403)
+        assertThat(reply.message).isEqualTo("이용할 수 없는 회원입니다.")
+    }
+
+    @Test
     fun `삽입 열 권한이 없을 때__댓글을 작성하면__안전한 500이고 본문이 로그에 없으며 복구되면 작성된다`() {
         // given
         val token = accessToken(AUTHOR)
@@ -217,7 +231,9 @@ class CommentCreateContractTest : CommentContractTestBase() {
         assertThat(stored.get("content").asText()).isEqualTo(content)
         assertJustNowInKorea(stored.get("created_at"))
         assertThat(stored.get("deleted_at").isNull).isTrue()
-        assertOnlyCommentsDiffer(before, after)
+        assertOnlyCommentsDiffer(before, after, MEMBERS)
+        assertThat(MAPPER.readTree(after.getValue(MEMBERS)).map { it.get("member_id").asLong() })
+            .`as`("탈퇴 정리와 겹치지 않게 잠그는 작성자의 행").containsExactly(AUTHOR)
         assertThat(storageState()).isEqualTo(storage)
         assertNoTransactionOpen()
         val fetched = byId(comments(postId)).getValue(id)
@@ -239,6 +255,7 @@ class CommentCreateContractTest : CommentContractTestBase() {
     }
 
     private companion object {
+        const val MEMBERS = "pawbridge_community.private_note_members"
         const val AUTHOR = 9_909_042L
         const val PARENT_AUTHOR = 9_909_043L
         const val POST = 9_909_001L

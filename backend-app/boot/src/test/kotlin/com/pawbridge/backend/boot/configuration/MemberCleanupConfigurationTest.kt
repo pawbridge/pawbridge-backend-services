@@ -1,9 +1,11 @@
 package com.pawbridge.backend.boot.configuration
 
+import com.fasterxml.jackson.databind.ObjectMapper
 import com.pawbridge.backend.community.api.ContactMemberCleanup
 import com.pawbridge.backend.community.internal.chat.application.MemberChatHints
 import com.pawbridge.backend.community.internal.chat.application.MemberChatModels.Signal
 import com.pawbridge.backend.community.internal.note.web.PrivateNoteStreamRegistry
+import com.pawbridge.backend.community.internal.post.application.PostMediaRemover
 import com.pawbridge.backend.user.api.ContactMember
 import com.pawbridge.backend.user.api.ContactMemberQuery
 import io.mockk.clearMocks
@@ -30,6 +32,7 @@ class MemberCleanupConfigurationTest {
     private val jdbc = mockk<JdbcTemplate>()
     private val members = mockk<ContactMemberQuery>()
     private val streams = mockk<PrivateNoteStreamRegistry>()
+    private val media = mockk<PostMediaRemover>(relaxed = true)
     private val manager = CommitOnlyTransactionManager(mockk<DataSource>())
 
     init {
@@ -59,6 +62,8 @@ class MemberCleanupConfigurationTest {
             .withBean("writeTransactionManager", JdbcTransactionManager::class.java, Supplier { manager })
             .withBean(ContactMemberQuery::class.java, Supplier { members })
             .withBean(PrivateNoteStreamRegistry::class.java, Supplier { streams })
+            .withBean(ObjectMapper::class.java, Supplier { ObjectMapper() })
+            .withBean(PostMediaRemover::class.java, Supplier { media })
     }
 
     @ParameterizedTest

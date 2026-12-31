@@ -1,6 +1,7 @@
 package com.pawbridge.backend.contract
 
 import com.fasterxml.jackson.databind.ObjectMapper
+import com.pawbridge.backend.community.internal.application.ActiveMemberLock
 import com.pawbridge.backend.community.internal.application.CommunityInvalidRequestException
 import com.pawbridge.backend.community.internal.post.application.AdminPostStatisticsQuery
 import com.pawbridge.backend.community.internal.post.application.PostNotFoundException
@@ -55,6 +56,9 @@ class PostRepositoryContractTest : PostContractTestBase() {
     @Autowired
     private lateinit var mapper: ObjectMapper
 
+    @Autowired
+    private lateinit var activeMembers: ActiveMemberLock
+
     /** 10:02 in Korea, 01:02 in UTC: what is stored must be the Korean wall clock in every JVM zone. */
     private val clock: Clock = Clock.fixed(Instant.parse("2026-03-05T01:02:03.456789Z"), SEOUL)
     private lateinit var writer: JdbcPostWriter
@@ -64,7 +68,7 @@ class PostRepositoryContractTest : PostContractTestBase() {
     fun build() {
         seedUser(AUTHOR, "저장소 작성자")
         seedUser(OTHER, "저장소 타인")
-        writer = JdbcPostWriter(write, writeTx, mapper, clock)
+        writer = JdbcPostWriter(write, writeTx, mapper, clock, activeMembers)
         reader = JdbcPostReader(read, readTx, mapper)
     }
 

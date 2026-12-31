@@ -2,8 +2,10 @@ package com.pawbridge.backend.community.internal.report.infrastructure
 
 import com.fasterxml.jackson.core.type.TypeReference
 import com.fasterxml.jackson.databind.ObjectMapper
+import com.pawbridge.backend.community.internal.application.ActiveMemberLock
 import com.pawbridge.backend.community.internal.application.WriteKind
 import com.pawbridge.backend.community.internal.application.WriteRateLimit
+import com.pawbridge.backend.community.internal.application.activeAuthorName
 import com.pawbridge.backend.community.internal.application.authorName
 import com.pawbridge.backend.community.internal.application.authorNames
 import com.pawbridge.backend.community.internal.post.application.PostMediaRemover
@@ -16,6 +18,7 @@ import com.pawbridge.backend.community.internal.report.application.AnimalReports
 import com.pawbridge.backend.community.internal.report.application.AnimalReports.Filter
 import com.pawbridge.backend.community.internal.report.application.AnimalReports.Kind
 import com.pawbridge.backend.community.internal.report.application.AnimalReports.Slice
+import com.pawbridge.backend.user.api.ContactMemberQuery
 import com.pawbridge.backend.user.api.UserNicknameQuery
 import java.io.IOException
 import java.sql.ResultSet
@@ -37,6 +40,8 @@ class JdbcAnimalReports(
     private val readTransaction: TransactionOperations,
     private val writeTransaction: TransactionOperations,
     private val users: UserNicknameQuery,
+    private val members: ContactMemberQuery,
+    private val activeMembers: ActiveMemberLock,
     private val uploads: PostMediaUploader,
     private val media: PostMediaRemover,
     private val mapper: ObjectMapper,
@@ -135,13 +140,14 @@ class JdbcAnimalReports(
         // 입력을 고치면 받을 수 있는 요청은 세지 않고, 저장소에 사진이 쌓이지 않도록 업로드 전에 센다.
         writeRateLimit.count(WriteKind.REPORT, authorId)
         // 저장한 뒤에 이름을 읽다가 실패하면, 저장됐는데도 실패로 보여 같은 제보를 또 올리게 된다.
-        // 회원 조회는 다른 트랜잭션이라 제보 트랜잭션 안에서는 열 수 없다.
-        val authorName = users.authorName(authorId)
+        // 탈퇴한 회원도 사진을 올리기 전에 여기서 거부한다.
+        val authorName = members.activeAuthorName(authorId)
         val saved = writeTransaction.execute {
             // validate()가 빈 사진을 이미 거부했으므로 null이 없는 목록으로 볼 수 있다.
             @Suppress("UNCHECKED_CAST")
             val images = uploads.upload(photos as List<PostUpload>?)
             try {
+                activeMembers.require(authorId)
                 val draft = request!!
                 val next = normalized(
                     draft,
