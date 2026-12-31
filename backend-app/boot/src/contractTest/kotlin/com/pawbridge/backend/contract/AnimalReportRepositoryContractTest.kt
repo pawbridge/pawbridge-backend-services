@@ -24,17 +24,19 @@ import java.time.ZoneId
 import java.util.Optional
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
+import org.assertj.core.api.Assertions.catchThrowable
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.beans.factory.annotation.Qualifier
+import org.springframework.dao.DataAccessException
 import org.springframework.http.HttpStatus
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.transaction.support.TransactionTemplate
 import org.springframework.web.server.ResponseStatusException
 
 /**
- * The animal report repository called directly: list filters and paging, detail, insert, update and soft delete on the
+ * The animal report repository called directly: list filters and paging, detail, insert, update and delete on the
  * real table. The nickname lookup, the photo upload and the photo removal are mocks.
  */
 class AnimalReportRepositoryContractTest : ApiContractTestBase() {
@@ -269,22 +271,53 @@ class AnimalReportRepositoryContractTest : ApiContractTestBase() {
     }
 
     @Test
-    fun `작성자가 아닌 사람이 삭제하면__403이고 작성자가 삭제하면__논리 삭제되며 다시 삭제하면 404이다`() {
+    fun `사진이 있는 제보일 때__작성자가 삭제하면__행을 지운 뒤 사진을 지우고 남이나 없는 제보는 거부한다`() {
+        // given
+        val photo = PostUpload("a.png", "image/png", 12, PostUpload.Content { PNG.inputStream() })
+        val id = reports.create(draft(), listOf(photo), AUTHOR).reportId!!
+        val other = reports.create(draft(), null, OTHER).reportId!!
+
+        // when
+        assertNoSideEffects {
+            assertThatThrownBy { reports.delete(id, OTHER) }.isStatus(HttpStatus.FORBIDDEN)
+        }
+        verify(exactly = 0) { remover.remove(any()) }
+        reports.delete(id, AUTHOR)
+
+        // then
+        assertThat(reportIds()).isEqualTo(listOf(other))
+        assertThatThrownBy { reports.delete(id, AUTHOR) }.isStatus(HttpStatus.NOT_FOUND)
+        verify(exactly = 1) { remover.remove(listOf("https://fixture.invalid/p1.png")) }
+    }
+
+    @Test
+    fun `제보를 지우지 못할 때__삭제하면__사진도 지우지 않는다`() {
         // given
         seedReport(1)
 
         // when
-        assertThatThrownBy { reports.delete(REPORT_BASE + 1, OTHER) }.isStatus(HttpStatus.FORBIDDEN)
-        val untouched = scalar("SELECT deleted_at FROM pawbridge_community.animal_reports WHERE report_id = ?", REPORT_BASE + 1)
-        reports.delete(REPORT_BASE + 1, AUTHOR)
-        val stored = row("pawbridge_community.animal_reports", "report_id", REPORT_BASE + 1)
-
         // then
-        assertThat(untouched).isNull()
-        assertThat(stored.get("deleted_at").asText()).isEqualTo("2026-03-05T10:02:03.456789")
-        assertThatThrownBy { reports.delete(REPORT_BASE + 1, AUTHOR) }.isStatus(HttpStatus.NOT_FOUND)
-        assertThat(reports.list(Filter(0, 12, null, null, null, null, null, null, null)).content).isEmpty()
+        ContractPostgres.withRevoked("DELETE", "pawbridge_community.animal_reports") {
+            assertNoSideEffects { assertThatThrownBy { reports.delete(REPORT_BASE + 1, AUTHOR) }.isInstanceOf(DataAccessException::class.java) }
+        }
+        verify(exactly = 0) { remover.remove(any()) }
     }
+
+    @Test
+    fun `다른 곳에서 같은 제보를 지우는 중일 때__삭제하거나 수정하면__끝나기를 기다렸다가 404이고 사진을 또 지우지 않는다`() {
+        // given
+        // when
+        // then
+        for (act in listOf<(Long) -> Unit>({ reports.delete(it, AUTHOR) }, { reports.update(it, draft(description = "늦은 수정"), null, AUTHOR) })) {
+            val id = reports.create(draft(), null, AUTHOR).reportId!!
+            val failure = whileUncommitted("DELETE FROM pawbridge_community.animal_reports WHERE report_id = $id") { catchThrowable { act(id) } }
+            assertThat(failure).isInstanceOfSatisfying(ResponseStatusException::class.java) { assertThat(it.statusCode).isEqualTo(HttpStatus.NOT_FOUND) }
+        }
+        verify(exactly = 0) { remover.remove(any()) }
+    }
+
+    private fun reportIds(): List<Long> =
+        ContractPostgres.admin.queryForList("SELECT report_id FROM pawbridge_community.animal_reports ORDER BY report_id", Long::class.java)
 
     private fun org.assertj.core.api.AbstractThrowableAssert<*, *>.isStatus(status: HttpStatus) {
         this.isInstanceOfSatisfying(ResponseStatusException::class.java) { assertThat(it.statusCode).isEqualTo(status) }

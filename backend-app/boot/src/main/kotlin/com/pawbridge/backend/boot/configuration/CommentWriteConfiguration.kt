@@ -53,9 +53,8 @@ class CommentWriteConfiguration {
     fun commentDeletion(
         @Qualifier("writeJdbc") jdbc: JdbcTemplate,
         @Qualifier("writeTransaction") transaction: TransactionTemplate,
-        @Qualifier("serviceClock") clock: Clock,
     ): CommentDeletion {
-        return JdbcCommentDeletion(jdbc, transaction, clock)
+        return JdbcCommentDeletion(jdbc, transaction)
     }
 
     @Bean

@@ -221,7 +221,7 @@ class CommentUpdateContractTest : CommentContractTestBase() {
     }
 
     @Test
-    fun `수정한 댓글을 삭제한 뒤__다시 수정하면__수정된 내용은 보존되고 404다`() {
+    fun `수정한 댓글을 삭제한 뒤__다시 수정하면__되살아나지 않고 404다`() {
         // given
         val token = accessToken(AUTHOR)
         val comment = ownComment()
@@ -233,7 +233,6 @@ class CommentUpdateContractTest : CommentContractTestBase() {
 
         // then
         assertThat(deleted.status).isEqualTo(200)
-        assertThat(commentRow(comment).get("content").asText()).`as`("Deleting keeps the edited content").isEqualTo("F11 수정된 본문")
         assertThat(comments(POST).map { it.get("commentId").asLong() }).doesNotContain(comment)
         assertThat(again.status).isEqualTo(404)
         assertThat(again.message).isEqualTo("댓글을 찾을 수 없습니다.")

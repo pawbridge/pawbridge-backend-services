@@ -33,7 +33,7 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
 
-/** The post repositories called directly: write, update, soft delete, read, page, search and the admin statistics. */
+/** The post repositories called directly: write, update, delete, read, page, search and the admin statistics. */
 class PostRepositoryContractTest : PostContractTestBase() {
     @Autowired
     @Qualifier("writeJdbc")
@@ -136,23 +136,28 @@ class PostRepositoryContractTest : PostContractTestBase() {
     }
 
     @Test
-    @Tag("timezone-sensitive")
-    fun `작성자의 활성 글일 때__삭제하면__논리 삭제하고 검색 문서를 지우며 남의 글과 이미 지운 글은 거부한다`() {
+    fun `작성자의 활성 글일 때__삭제하면__글과 댓글과 검색 문서를 지우고 사진 주소를 주며 남의 글과 없는 글은 거부한다`() {
         // given
-        val id = writer.create(PostToCreate(AUTHOR, "삭제 제목", "삭제 본문", PostBoardType.COMMUNICATION, emptyList())).postId()
-        val deletion = JdbcPostDeletion(write, writeTx, clock)
+        val id = writer.create(PostToCreate(AUTHOR, "삭제 제목", "삭제 본문", PostBoardType.COMMUNICATION, listOf("u1", "u2"))).postId()
+        val neighbor = writer.create(PostToCreate(AUTHOR, "이웃 제목", "이웃 본문", PostBoardType.COMMUNICATION, emptyList())).postId()
+        seedComment(POST_BASE + 1, id, OTHER)
+        seedComment(POST_BASE + 2, id, AUTHOR, deletedAt = "2025-02-01 00:00:00")
+        seedComment(POST_BASE + 3, neighbor, OTHER)
+        val deletion = JdbcPostDeletion(write, writeTx, mapper)
 
         // when
-        assertThatThrownBy { deletion.delete(id, OTHER) }.isInstanceOf(PostNotOwnedException::class.java)
-        val untouched = postRow(id).get("deleted_at").isNull to searchDocumentCount(id)
-        deletion.delete(id, AUTHOR)
-        val stored = postRow(id)
+        assertNoSideEffects {
+            assertThatThrownBy { deletion.delete(id, OTHER) }.isInstanceOf(PostNotOwnedException::class.java)
+        }
+        val images = deletion.delete(id, AUTHOR)
 
         // then
-        assertThat(untouched).isEqualTo(true to 1L)
-        assertThat(stored.get("deleted_at").asText()).isEqualTo("2026-03-05T10:02:03.456789")
-        assertThat(stored.get("updated_at").asText()).isEqualTo("2026-03-05T10:02:03.456789")
+        assertThat(images).isEqualTo(listOf("u1", "u2"))
+        assertThat(count("SELECT count(*) FROM pawbridge_community.posts WHERE post_id = ?", id)).isZero()
+        assertThat(count("SELECT count(*) FROM pawbridge_community.comments WHERE post_id = ?", id)).isZero()
         assertThat(searchDocumentCount(id)).isZero()
+        assertThat(postRow(neighbor).get("title").asText()).isEqualTo("이웃 제목")
+        assertThat(count("SELECT count(*) FROM pawbridge_community.comments WHERE post_id = ?", neighbor)).isOne()
         assertThatThrownBy { deletion.delete(id, AUTHOR) }.isInstanceOf(PostNotFoundException::class.java)
         assertThatThrownBy { deletion.delete(POST_BASE + 99, AUTHOR) }.isInstanceOf(PostNotFoundException::class.java)
     }
@@ -214,7 +219,7 @@ class PostRepositoryContractTest : PostContractTestBase() {
         val bodyHit = writer.create(PostToCreate(AUTHOR, "다른 제목", "강아지 이야기", PostBoardType.COMMUNICATION, emptyList())).postId()
         val gone = writer.create(PostToCreate(AUTHOR, "강아지 삭제", "본문", PostBoardType.COMMUNICATION, emptyList())).postId()
         writer.create(PostToCreate(AUTHOR, "고양이", "무관", PostBoardType.COMMUNICATION, emptyList()))
-        JdbcPostDeletion(write, writeTx, clock).delete(gone, AUTHOR)
+        JdbcPostDeletion(write, writeTx, mapper).delete(gone, AUTHOR)
         val search = JdbcPostSearchReader(read, readTx, mapper)
 
         for (index in 1..10) {

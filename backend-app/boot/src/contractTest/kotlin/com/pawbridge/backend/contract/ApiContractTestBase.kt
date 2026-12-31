@@ -17,7 +17,12 @@ import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneId
 import java.util.Date
+import java.util.concurrent.Callable
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
 import org.assertj.core.api.Assertions.assertThat
+import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.slf4j.LoggerFactory
@@ -248,6 +253,26 @@ abstract class ApiContractTestBase : ContractTestBase() {
                 "VALUES(?,?,?,?,?::timestamp,?::timestamp,?::timestamp)",
             commentId, postId, authorId, content, createdAt, updatedAt, deletedAt,
         )
+    }
+
+    /**
+     * 다른 연결이 [statements]를 실행하고 아직 커밋하지 않은 동안 [action]을 시작해, 커밋할 때까지 기다리는지 본다.
+     * 커밋한 뒤 [action]의 결과를 돌려준다.
+     */
+    protected fun <T> whileUncommitted(vararg statements: String, action: () -> T): T {
+        val executor = Executors.newSingleThreadExecutor()
+        try {
+            return ContractPostgres.adminConnection { connection ->
+                connection.autoCommit = false
+                connection.createStatement().use { statement -> statements.forEach { statement.execute(it) } }
+                val pending = executor.submit(Callable { action() })
+                assertThatThrownBy { pending.get(700, TimeUnit.MILLISECONDS) }.isInstanceOf(TimeoutException::class.java)
+                connection.commit()
+                pending.get(10, TimeUnit.SECONDS)
+            }
+        } finally {
+            executor.shutdownNow()
+        }
     }
 
     /** One row as JSON text, or null. */
