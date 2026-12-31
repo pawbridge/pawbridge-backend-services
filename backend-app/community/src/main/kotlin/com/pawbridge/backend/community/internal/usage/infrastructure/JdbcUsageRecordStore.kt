@@ -43,21 +43,6 @@ class JdbcUsageRecordStore(private val jdbc: JdbcOperations, private val json: O
             Timestamp.from(since),
         )!!
 
-    override fun deleteVisitor(visitorHash: String): Int =
-        jdbc.update("DELETE FROM pawbridge_community.usage_record WHERE visitor_hash=?", visitorHash)
-
-    override fun clearSearchTextBefore(before: Instant): Int =
-        jdbc.update(
-            "UPDATE pawbridge_community.usage_record SET search_text=NULL WHERE occurred_at<? AND search_text IS NOT NULL",
-            Timestamp.from(before),
-        )
-
-    override fun deleteMachinesBefore(before: Instant): Int =
-        jdbc.update(
-            "DELETE FROM pawbridge_community.usage_record WHERE occurred_at<? AND traffic<>'NORMAL'",
-            Timestamp.from(before),
-        )
-
     override fun deleteBefore(before: Instant): Int =
         jdbc.update("DELETE FROM pawbridge_community.usage_record WHERE occurred_at<?", Timestamp.from(before))
 }

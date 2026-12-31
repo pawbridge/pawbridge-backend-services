@@ -19,8 +19,8 @@ CREATE TABLE pawbridge_community.usage_record (
 CREATE INDEX usage_record_visitor_idx ON pawbridge_community.usage_record (visitor_hash, occurred_at);
 CREATE INDEX usage_record_occurred_idx ON pawbridge_community.usage_record (occurred_at);
 
-COMMENT ON TABLE pawbridge_community.usage_record IS '이용 기록. 로봇은 7일, 나머지는 365일 뒤 지운다. 이용 기록을 끈 방문자의 기록은 바로 지운다';
+COMMENT ON TABLE pawbridge_community.usage_record IS '이용 기록. 365일 뒤 지운다';
 COMMENT ON COLUMN pawbridge_community.usage_record.visitor_hash IS '방문자 쿠키 번호의 HMAC. 이름을 밝힌 로봇은 비운다';
 COMMENT ON COLUMN pawbridge_community.usage_record.page_id IS '화면 한 번 열 때마다 새로 만드는 번호. 같은 화면에서 일어난 일과 머문 시간을 묶는다';
 COMMENT ON COLUMN pawbridge_community.usage_record.page IS '화면 종류(예: /animals/:id). 번호와 쿼리는 넣지 않는다';
-COMMENT ON COLUMN pawbridge_community.usage_record.search_text IS '연락처를 가린 검색어. 30일 뒤 비운다';
+COMMENT ON COLUMN pawbridge_community.usage_record.search_text IS '연락처를 가린 검색어';

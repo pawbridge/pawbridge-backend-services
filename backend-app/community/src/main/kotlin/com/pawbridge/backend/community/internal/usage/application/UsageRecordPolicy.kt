@@ -8,7 +8,7 @@ import java.util.UUID
  * 브라우저가 보낸 한 줄에서 정해 둔 것만 골라낸다. 모으고 나서 가리는 대신, 정하지 않은 값은 처음부터 받지 않는다.
  *
  * 화면 글자, 입력 중인 글자, 회원 번호가 들어올 칸이 없다. 자유롭게 적은 글자는 검색어 하나뿐이고 연락처 모양만 가린다.
- * 이름이나 주소는 모양으로 가려낼 수 없어서 검색어 원문은 30일만 둔다([UsageRecorder.cleanup]).
+ * 이름이나 주소는 모양으로 가려내지 못한다.
  */
 object UsageRecordPolicy {
     private const val MAX_TEXT = 100

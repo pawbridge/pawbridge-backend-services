@@ -16,17 +16,14 @@ import io.mockk.every
 import io.mockk.justRun
 import io.mockk.verify
 import jakarta.servlet.http.Cookie
-import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.CsvSource
-import org.junit.jupiter.params.provider.ValueSource
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.autoconfigure.security.servlet.UserDetailsServiceAutoConfiguration
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest
 import org.springframework.boot.test.context.TestConfiguration
 import org.springframework.context.annotation.Bean
-import org.springframework.dao.DataAccessResourceFailureException
 import org.springframework.http.MediaType
 import org.springframework.test.context.ContextConfiguration
 import org.springframework.test.web.servlet.MockMvc
@@ -110,11 +107,10 @@ class UsageRecordHttpTest {
         verify(exactly = 1) { recorder.record(null, match { it.traffic == expected }, any()) }
     }
 
-    @ParameterizedTest
-    @ValueSource(strings = ["", "/opt-out", "/opt-in"])
-    fun `우리 사이트가 아닌 곳에서 보냈을 때__어느 주소든 부르면__403이고 아무것도 바꾸지 않는다`(path: String) {
+    @Test
+    fun `우리 사이트가 아닌 곳에서 보냈을 때__기록하면__403이고 저장하지 않는다`() {
         // given
-        val foreign = post("/api/v1/usage-records$path").header("Origin", "https://outside.invalid")
+        val foreign = post("/api/v1/usage-records").header("Origin", "https://outside.invalid")
             .contentType(MediaType.APPLICATION_JSON).content("{}").cookie(Cookie(VisitIdentity.NAME, "visitor"))
 
         // when
@@ -122,19 +118,6 @@ class UsageRecordHttpTest {
 
         // then
         result.andExpect(status().isForbidden()).andExpect(header().doesNotExist("Set-Cookie"))
-        confirmVerified(recorder)
-    }
-
-    @Test
-    fun `이용 기록을 끈 브라우저일 때__기록하면__받지 않는다`() {
-        // given
-        val off = batch().cookie(Cookie(VisitIdentity.NAME, "visitor"), Cookie(UsageRecordController.OFF_COOKIE, "1"))
-
-        // when
-        val result = mvc.perform(off)
-
-        // then
-        result.andExpect(status().isNoContent())
         confirmVerified(recorder)
     }
 
@@ -157,51 +140,6 @@ class UsageRecordHttpTest {
         missing.andExpect(status().isConflict()).andExpect(jsonPath("$.errorCode").value("VISIT_COOKIE_RESET_REQUIRED"))
         long.andExpect(status().isNoContent())
         verify(exactly = 1) { recorder.record("visitor", any(), match { it.size == 50 }) }
-    }
-
-    @Test
-    fun `이용 기록을 끌 때__요청하면__기록을 지운 뒤 방문자 쿠키를 없애고 끔 표시를 남긴다`() {
-        // given
-        justRun { recorder.forget("visitor") }
-
-        // when
-        val response = mvc.perform(
-            post("/api/v1/usage-records/opt-out").header("Origin", ORIGIN).cookie(Cookie(VisitIdentity.NAME, "visitor")),
-        ).andExpect(status().isNoContent()).andReturn().response
-
-        // then
-        verify(exactly = 1) { recorder.forget("visitor") }
-        val cookies = response.getHeaders("Set-Cookie")
-        assertThat(cookies.single { it.startsWith(VisitIdentity.NAME + "=;") }).contains("Max-Age=0", "Path=/", "Secure", "HttpOnly")
-        assertThat(cookies.single { it.startsWith(UsageRecordController.OFF_COOKIE + "=1") })
-            .contains("Max-Age=34560000", "Path=/", "Secure", "SameSite=Lax").doesNotContain("HttpOnly", "Domain=")
-    }
-
-    @Test
-    fun `기록을 지우지 못했을 때__끄기를 요청하면__끈 것처럼 답하지 않는다`() {
-        // given
-        every { recorder.forget(any()) } throws DataAccessResourceFailureException("synthetic-private-sql")
-
-        // when
-        val result = mvc.perform(
-            post("/api/v1/usage-records/opt-out").header("Origin", ORIGIN).cookie(Cookie(VisitIdentity.NAME, "visitor")),
-        )
-
-        // then
-        result.andExpect(status().is5xxServerError()).andExpect(header().doesNotExist("Set-Cookie"))
-    }
-
-    @Test
-    fun `끈 뒤 다시 켤 때__요청하면__끔 표시만 없앤다`() {
-        // given
-        val request = post("/api/v1/usage-records/opt-in").header("Origin", ORIGIN).cookie(Cookie(UsageRecordController.OFF_COOKIE, "1"))
-
-        // when
-        val response = mvc.perform(request).andExpect(status().isNoContent()).andReturn().response
-
-        // then
-        assertThat(response.getHeaders("Set-Cookie").single()).startsWith(UsageRecordController.OFF_COOKIE + "=;").contains("Max-Age=0")
-        confirmVerified(recorder)
     }
 
     private companion object {

@@ -141,44 +141,4 @@ class UsageRecorderTest {
         // then
         verify(exactly = 1) { store.insert(any(), any(), any()) }
     }
-
-    @Test
-    fun `이용 기록을 끌 때__지우면__그 방문자 기록만 지우고 실패하면 숨기지 않는다`() {
-        // given
-        val stored = mutableListOf<String?>()
-        justRun { store.insert(captureNullable(stored), any(), any()) }
-        recorder().record(cookie, person, items)
-        val deleted = mutableListOf<String>()
-        every { store.deleteVisitor(capture(deleted)) } returns 2
-
-        // when
-        recorder().forget(cookie)
-        recorder().forget(null)
-
-        // then
-        assertThat(deleted).containsExactly(stored.single())
-
-        // when
-        every { store.deleteVisitor(any()) } throws DataAccessResourceFailureException("down")
-        val thrown = assertThatThrownBy { recorder().forget(cookie) }
-
-        // then
-        thrown.isInstanceOf(DataAccessResourceFailureException::class.java)
-    }
-
-    @Test
-    fun `보관 기간이 지난 기록이 있을 때__정리하면__로봇은 7일, 검색어는 30일, 나머지는 365일을 기준으로 지운다`() {
-        // given
-        every { store.deleteMachinesBefore(any()) } returns 0
-        every { store.clearSearchTextBefore(any()) } returns 0
-        every { store.deleteBefore(any()) } returns 0
-
-        // when
-        recorder().cleanup()
-
-        // then
-        verify(exactly = 1) { store.deleteMachinesBefore(now.minus(Duration.ofDays(7))) }
-        verify(exactly = 1) { store.clearSearchTextBefore(now.minus(Duration.ofDays(30))) }
-        verify(exactly = 1) { store.deleteBefore(now.minus(Duration.ofDays(365))) }
-    }
 }

@@ -154,9 +154,9 @@ GRANT SELECT (visit_date, visitor_hash), INSERT (visit_date, visitor_hash), DELE
 GRANT SELECT (singleton, started_at), INSERT (singleton, started_at) ON pawbridge_community.visit_collection TO pawbridge_app;
 
 -- 이용 기록: 묶음 저장, 방문자별 하루 줄 수, 검색어 비우기, 보관 기간과 끄기에 따른 삭제.
-GRANT SELECT (occurred_at, visitor_hash, traffic, search_text),
+GRANT SELECT (occurred_at, visitor_hash),
       INSERT (occurred_at, visitor_hash, page_id, traffic, device, action, page, name, target_type, target_id, search_text, detail),
-      UPDATE (search_text), DELETE ON pawbridge_community.usage_record TO pawbridge_app;
+      DELETE ON pawbridge_community.usage_record TO pawbridge_app;
 
 -- Member chat: rooms, memberships, messages and idempotent send requests.
 GRANT SELECT (room_id, first_member_id, second_member_id, latest_sequence),

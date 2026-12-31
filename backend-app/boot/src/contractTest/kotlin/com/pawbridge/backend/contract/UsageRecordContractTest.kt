@@ -73,44 +73,21 @@ class UsageRecordContractTest : ApiContractTestBase() {
     }
 
     @Test
-    fun `두 방문자의 기록이 있을 때__한 사람이 끄면__그 사람 것만 모두 지운다`() {
+    fun `보관 기간 앞뒤의 기록이 있을 때__정리하면__사람, 로봇, 검색어 모두 365일이 지난 것만 지운다`() {
         // given
-        val leaving = identity.initialize(null, now)!!.value
-        val staying = identity.initialize(null, now)!!.value
-        recorderAt(now).record(leaving, person, listOf(search("푸들"), search("진도")))
-        recorderAt(now.plus(Duration.ofDays(40))).record(leaving, person, listOf(search("말티즈")))
-        recorderAt(now).record(staying, person, listOf(search("고양이")))
-
-        // when
-        recorderAt(now.plus(Duration.ofDays(41))).forget(leaving)
-
-        // then
-        assertThat(scalar("SELECT string_agg(search_text, ',') FROM pawbridge_community.usage_record")).isEqualTo("고양이")
-    }
-
-    @Test
-    fun `보관 기간 앞뒤의 기록이 있을 때__정리하면__지난 로봇과 지난 기록은 지우고 지난 검색어는 비운다`() {
-        // given
-        val cookie = identity.initialize(null, now)!!.value
         val day = Duration.ofDays(1)
-        recorderAt(now).record(cookie, person, listOf(search("오늘")))
-        for ((days, text) in listOf(29L to "29일", 31L to "31일", 364L to "364일", 366L to "366일")) {
-            execute(
-                "INSERT INTO pawbridge_community.usage_record(occurred_at, visitor_hash, page_id, traffic, action, page, name, search_text) " +
-                    "VALUES (?::timestamptz, ?, ?::uuid, 'NORMAL', 'SEARCH', '/animals', ?, ?)",
-                now.minus(day.multipliedBy(days)).toString(), "a".repeat(64), pageId, "d$days", text,
-            )
+        for (days in listOf(364L, 366L)) {
+            val then = now.minus(day.multipliedBy(days))
+            recorderAt(then).record(identity.initialize(null, then)!!.value, person, listOf(search("검색$days")))
+            recorderAt(then).record(null, robot, listOf(UsageItem("PAGE_VIEW", "/animals", pageId, name = "bot$days")))
         }
-        recorderAt(now.minus(day.multipliedBy(6))).record(null, robot, listOf(UsageItem("PAGE_VIEW", "/animals", pageId, name = "bot6")))
-        recorderAt(now.minus(day.multipliedBy(8))).record(null, robot, listOf(UsageItem("PAGE_VIEW", "/animals", pageId, name = "bot8")))
 
         // when
         recorderAt(now).cleanup()
 
         // then
-        assertThat(
-            scalar("SELECT string_agg(coalesce(name, '-') || ':' || coalesce(search_text, '없음'), ',' ORDER BY occurred_at) FROM pawbridge_community.usage_record"),
-        ).isEqualTo("d364:없음,d31:없음,d29:29일,bot6:없음,-:오늘")
+        assertThat(scalar("SELECT string_agg(coalesce(search_text, name, '비움'), ',' ORDER BY id) FROM pawbridge_community.usage_record"))
+            .isEqualTo("검색364,bot364")
     }
 
     @Test

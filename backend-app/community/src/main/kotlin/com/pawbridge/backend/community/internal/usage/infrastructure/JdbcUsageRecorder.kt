@@ -18,7 +18,7 @@ import java.util.concurrent.Semaphore
 
 /**
  * 이용 기록이 사이트를 멈추지 않게 하는 것이 먼저다. 서비스와 같은 연결을 나눠 쓰므로 동시에 몇 건만 저장하고,
- * 바쁘거나 한도를 넘거나 저장에 실패하면 기록을 버린다. 끄기(기록 삭제)만은 실패를 숨기지 않는다.
+ * 바쁘거나 한도를 넘거나 저장에 실패하면 기록을 버린다.
  */
 class JdbcUsageRecorder(
     private val store: UsageRecordStore,
@@ -50,16 +50,8 @@ class JdbcUsageRecorder(
         }
     }
 
-    override fun forget(cookie: String?) {
-        val visitor = hash(cookie) ?: return
-        transactions.executeWithoutResult { store.deleteVisitor(visitor) }
-    }
-
     override fun cleanup() {
-        val now = clock.instant()
-        transactions.executeWithoutResult { store.deleteMachinesBefore(now.minus(MACHINE_RETENTION)) }
-        transactions.executeWithoutResult { store.clearSearchTextBefore(now.minus(SEARCH_TEXT_RETENTION)) }
-        transactions.executeWithoutResult { store.deleteBefore(now.minus(RETENTION)) }
+        transactions.executeWithoutResult { store.deleteBefore(clock.instant().minus(RETENTION)) }
     }
 
     private fun save(visitor: String?, client: UsageClient, records: List<UsageRecord>) {
@@ -95,8 +87,6 @@ class JdbcUsageRecorder(
 
     private companion object {
         private val log = LoggerFactory.getLogger(JdbcUsageRecorder::class.java)
-        private val MACHINE_RETENTION = Duration.ofDays(7)
-        private val SEARCH_TEXT_RETENTION = Duration.ofDays(30)
         private val RETENTION = Duration.ofDays(365)
     }
 }

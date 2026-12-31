@@ -260,11 +260,7 @@ class ReadSecurityConfiguration {
         val usageRecords = AndRequestMatcher(
             visitCollectionEnabled,
             RequestMatcher { usageRecordsEnabled },
-            OrRequestMatcher(
-                AntPathRequestMatcher("/api/v1/usage-records", "POST"),
-                AntPathRequestMatcher("/api/v1/usage-records/opt-out", "POST"),
-                AntPathRequestMatcher("/api/v1/usage-records/opt-in", "POST"),
-            ),
+            AntPathRequestMatcher("/api/v1/usage-records", "POST"),
         )
         val visitPeriod = AndRequestMatcher(visitCollectionEnabled,
                 AntPathRequestMatcher("/api/v1/admin/visits/stats/period", "GET"))
