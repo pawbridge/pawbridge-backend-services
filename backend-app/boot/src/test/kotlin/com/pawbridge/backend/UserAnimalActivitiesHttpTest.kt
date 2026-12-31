@@ -5,7 +5,7 @@ import com.pawbridge.backend.boot.configuration.AdminPostReadConfiguration
 import com.pawbridge.backend.boot.configuration.ReadSecurityConfiguration
 import com.pawbridge.backend.boot.web.CommonExceptionHandler
 import com.pawbridge.backend.community.internal.post.application.PostPageReader
-import com.pawbridge.backend.community.internal.post.application.ReadAdminPosts
+import com.pawbridge.backend.community.internal.post.application.ListPostsForAdmin
 import com.pawbridge.backend.community.internal.post.application.ReadPost
 import com.pawbridge.backend.user.internal.animalactivity.application.FavoriteActivityRejectedException
 import com.pawbridge.backend.user.internal.animalactivity.application.FavoriteNotifications
@@ -70,7 +70,7 @@ class UserAnimalActivitiesHttpTest {
     lateinit var statusQuery: FavoriteStatusQuery
 
     @MockkBean
-    lateinit var posts: ReadAdminPosts
+    lateinit var posts: ListPostsForAdmin
 
     @MockkBean
     lateinit var post: ReadPost

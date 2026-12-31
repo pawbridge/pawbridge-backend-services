@@ -13,7 +13,7 @@ import com.pawbridge.backend.community.internal.comment.web.CommentReadControlle
 import com.pawbridge.backend.community.internal.comment.web.CommentUpdateController
 import com.pawbridge.backend.community.internal.post.application.DeletePost
 import com.pawbridge.backend.community.internal.post.application.ListPosts
-import com.pawbridge.backend.community.internal.post.application.ReadAdminPosts
+import com.pawbridge.backend.community.internal.post.application.ListPostsForAdmin
 import com.pawbridge.backend.community.internal.post.application.ReadPost
 import com.pawbridge.backend.community.internal.post.application.UpdatePost
 import com.pawbridge.backend.community.internal.post.web.AdminPostDeleteController
@@ -57,7 +57,7 @@ import java.util.stream.Stream
 class CommunityPathVariableRegressionTest {
     private val readPost: ReadPost = mockk<ReadPost>()
     private val listPosts: ListPosts = mockk<ListPosts>()
-    private val readAdminPosts: ReadAdminPosts = mockk<ReadAdminPosts>()
+    private val listPostsForAdmin: ListPostsForAdmin = mockk<ListPostsForAdmin>()
     private val deletePost: DeletePost = mockk<DeletePost>()
     private val updatePost: UpdatePost = mockk<UpdatePost>()
     private val createComment: CreateComment = mockk<CreateComment>()
@@ -83,7 +83,7 @@ class CommunityPathVariableRegressionTest {
             .standaloneSetup(PostReadController(readPost, listPosts))
             .build()
         adminPostReadMvc = MockMvcBuilders
-            .standaloneSetup(AdminPostReadController(readAdminPosts, readPost))
+            .standaloneSetup(AdminPostReadController(listPostsForAdmin, readPost))
             .build()
         postDeleteMvc = MockMvcBuilders
             .standaloneSetup(PostDeleteController(deletePost), AdminPostDeleteController(deletePost))
@@ -120,7 +120,7 @@ class CommunityPathVariableRegressionTest {
         // then
         assertThat(result.resolvedException).isInstanceOf(MethodArgumentTypeMismatchException::class.java)
         confirmVerified(
-            readPost, listPosts, readAdminPosts, deletePost, updatePost,
+            readPost, listPosts, listPostsForAdmin, deletePost, updatePost,
             createComment, updateComment, commentDeletion, listComments, chats, tickets,
         )
     }

@@ -143,7 +143,7 @@ class JdbcAnimalReports(
         // 탈퇴한 회원도 사진을 올리기 전에 여기서 거부한다.
         val authorName = members.activeAuthorName(authorId)
         val saved = writeTransaction.execute {
-            // validate() has already rejected null elements, so the unchecked cast is safe.
+            // validate()가 빈 사진을 이미 거부했으므로 null이 없는 목록으로 볼 수 있다.
             @Suppress("UNCHECKED_CAST")
             val images = uploads.upload(photos as List<PostUpload>?)
             try {
@@ -187,7 +187,7 @@ class JdbcAnimalReports(
                 }
                 details(id, authorId, next, images, now, now)
             } catch (failure: RuntimeException) {
-                // Original saveAndFlush/body failures clean uploads; proxy commit failures do not.
+                // 저장하다 실패하면 올린 사진을 지운다. 커밋이 실패한 경우는 저장 여부를 알 수 없어 지우지 않는다.
                 media.remove(images)
                 throw failure
             }
@@ -248,7 +248,7 @@ class JdbcAnimalReports(
                 )
                 requireChanged(changed)
             }
-            // JPA auditing flush occurs after the original response is built: retain its prior updatedAt.
+            // 응답의 수정 시각은 예전 JPA 동작처럼 고치기 전 값이다.
             result
         }!!
         return saved.copy(authorNickname = authorName)

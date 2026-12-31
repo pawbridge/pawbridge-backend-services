@@ -2,7 +2,7 @@ package com.pawbridge.backend.community.internal.post.web
 
 import com.pawbridge.backend.community.internal.post.application.PostDetails
 import com.pawbridge.backend.community.internal.post.application.PostPageReader
-import com.pawbridge.backend.community.internal.post.application.ReadAdminPosts
+import com.pawbridge.backend.community.internal.post.application.ListPostsForAdmin
 import com.pawbridge.backend.community.internal.post.application.ReadPost
 import org.springframework.data.domain.Page
 import org.springframework.data.domain.PageImpl
@@ -15,7 +15,7 @@ import org.springframework.web.bind.annotation.RestController
 
 @RestController
 class AdminPostReadController(
-    private val posts: ReadAdminPosts,
+    private val posts: ListPostsForAdmin,
     private val post: ReadPost,
 ) {
 
