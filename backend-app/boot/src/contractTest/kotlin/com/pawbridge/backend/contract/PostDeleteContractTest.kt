@@ -3,8 +3,10 @@ package com.pawbridge.backend.contract
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.ValueSource
 
-/** Deleting a post as its owner, with best-effort storage cleanup (replaces the packaged F4 smoke). */
+/** 작성자가 글을 지우는 API. DB에서 지운 뒤 저장소의 사진도 지우려고 시도한다. */
 class PostDeleteContractTest : PostContractTestBase() {
     @BeforeEach
     fun seedUsers() {
@@ -121,24 +123,19 @@ class PostDeleteContractTest : PostContractTestBase() {
         assertThat(repeated.message).isEqualTo("게시글을 찾을 수 없습니다.")
     }
 
-    @Test
-    fun `어떤 게시판의 글이든__작성자가 삭제하면__DB에서 지워지고 검색 문서가 사라지며 공개 조회는 404다`() {
+    @ParameterizedTest
+    @ValueSource(strings = ["ADOPTION", "PROTECTION", "MISSING", "REPORT"])
+    fun `어떤 게시판의 글이든__작성자가 삭제하면__DB에서 지워지고 검색 문서가 사라지며 공개 조회는 404다`(board: String) {
         // given
-        val token = accessToken(OWNER)
-        val posts = listOf("ADOPTION", "PROTECTION", "MISSING", "REPORT").map { board ->
-            val created = createPost(token, board = if (board in setOf("ADOPTION", "PROTECTION")) board else "COMMUNICATION")
-            val postId = created.get("postId").asLong()
-            execute("UPDATE pawbridge_community.posts SET board_type = ? WHERE post_id = ?", board, postId)
-            board to postId
-        }
+        val postId = createPost(accessToken(OWNER)).get("postId").asLong()
+        execute("UPDATE pawbridge_community.posts SET board_type = ? WHERE post_id = ?", board, postId)
 
         // when
+        val reply = deletePost(postId, accessToken(OWNER, "ROLE_SHELTER"))
+
         // then
-        for ((board, postId) in posts) {
-            val reply = deletePost(postId, accessToken(OWNER, "ROLE_SHELTER"))
-            assertThat(reply.status).`as`(board).isEqualTo(200)
-            assertDeleted(postId)
-        }
+        assertThat(reply.status).isEqualTo(200)
+        assertDeleted(postId)
     }
 
     @Test

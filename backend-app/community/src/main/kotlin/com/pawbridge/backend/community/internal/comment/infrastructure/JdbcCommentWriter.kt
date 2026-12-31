@@ -42,7 +42,7 @@ class JdbcCommentWriter(
             transactions.execute(
                 TransactionCallback<Any?> {
                     val updatedAt = LocalDateTime.now(clock)
-                    // Ownership and dirty checking use the first snapshot.
+                    // 작성자와 바뀐 내용은 처음 읽은 댓글로 이미 확인했다.
                     val changed = jdbc.update(
                         PreparedStatementCreator { connection ->
                             prepareUpdate(connection, commentId, content, updatedAt)
