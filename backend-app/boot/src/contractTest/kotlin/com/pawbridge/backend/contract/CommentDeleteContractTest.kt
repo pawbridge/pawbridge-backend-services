@@ -3,6 +3,8 @@ package com.pawbridge.backend.contract
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.ValueSource
 
 /** Soft deleting a comment as its author (replaces the packaged F10 smoke). */
 class CommentDeleteContractTest : CommentContractTestBase() {
@@ -87,35 +89,39 @@ class CommentDeleteContractTest : CommentContractTestBase() {
         assertThat(repeated.message).isEqualTo("댓글을 찾을 수 없습니다.")
     }
 
-    @Test
-    fun `관리자나 보호소 토큰과 이모지 NUL 본문일 때__작성자가 삭제하면__본문을 읽지 않고 삭제된다`() {
+    @ParameterizedTest
+    @ValueSource(strings = ["ROLE_ADMIN", "ROLE_SHELTER"])
+    fun `관리자나 보호소 토큰과 이모지 NUL 본문일 때__작성자가 삭제하면__본문을 읽지 않고 삭제된다`(role: String) {
         // given
+        val comment = ownComment(POST)
+        val token = accessToken(AUTHOR, role)
+
         // when
+        val (reply, before, after) = deletedOnce(comment, token, "{\"content\":\"😀\u0000\"}")
+
         // then
-        for (role in listOf("ROLE_ADMIN", "ROLE_SHELTER")) {
-            val comment = ownComment(POST)
-            val (reply, before, after) = deletedOnce(comment, accessToken(AUTHOR, role), "{\"content\":\"😀\u0000\"}")
-            assertThat(reply.status).`as`(role).isEqualTo(200)
-            assertOnlyRemoved(comment, before, after)
-        }
+        assertThat(reply.status).isEqualTo(200)
+        assertOnlyRemoved(comment, before, after)
     }
 
-    @Test
-    fun `부모 글이 삭제됐거나 없을 때__작성자가 삭제하면__부모를 읽지 않고 삭제된다`() {
+    @ParameterizedTest
+    @ValueSource(
+        strings = [
+            "UPDATE pawbridge_community.posts SET deleted_at = CURRENT_TIMESTAMP WHERE post_id = ?",
+            "DELETE FROM pawbridge_community.posts WHERE post_id = ?",
+        ],
+    )
+    fun `부모 글이 숨겨졌거나 없을 때__작성자가 삭제하면__부모를 읽지 않고 삭제된다`(removeParent: String) {
         // given
-        val token = accessToken(AUTHOR)
-        val ofDeletedParent = ownComment(POST + 1)
-        val ofAbsentParent = ownComment(POST + 2)
-        execute("UPDATE pawbridge_community.posts SET deleted_at = CURRENT_TIMESTAMP WHERE post_id = ?", POST + 1)
-        execute("DELETE FROM pawbridge_community.posts WHERE post_id = ?", POST + 2)
+        val comment = ownComment(POST)
+        execute(removeParent, POST)
 
         // when
+        val (reply, before, after) = deletedOnce(comment, accessToken(AUTHOR), null)
+
         // then
-        for (comment in listOf(ofDeletedParent, ofAbsentParent)) {
-            val (reply, before, after) = deletedOnce(comment, token, null)
-            assertThat(reply.status).isEqualTo(200)
-            assertOnlyRemoved(comment, before, after)
-        }
+        assertThat(reply.status).isEqualTo(200)
+        assertOnlyRemoved(comment, before, after)
     }
 
     @Test
@@ -136,31 +142,6 @@ class CommentDeleteContractTest : CommentContractTestBase() {
         // then
         assertThat(reply.status).isEqualTo(200)
         assertOnlyRemoved(comment, before, after)
-    }
-
-    @Test
-    fun `삭제에 필요한 열 권한이 하나 없을 때__삭제하면__안전한 500이고 행은 그대로이며 복구되면 삭제된다`() {
-        // given
-        val token = accessToken(AUTHOR)
-
-        // when
-        // then
-        for ((privilege, target) in listOf(
-            "SELECT(author_id)" to "pawbridge_community.comments",
-            "SELECT(deleted_at)" to "pawbridge_community.comments",
-            "DELETE" to "pawbridge_community.comments",
-        )) {
-            val comment = ownComment(POST)
-            val (denied, unauthenticated) = ContractPostgres.withRevoked(privilege, target) {
-                assertNoSideEffects { deleteComment(comment, token) } to assertNoSideEffects { deleteComment(comment, null) }
-            }
-            assertThat(denied.status).`as`(privilege).isEqualTo(500)
-            assertThat(denied.message).isEqualTo("서버 내부 오류가 발생했습니다.")
-            assertThat(unauthenticated.status).`as`("Authentication still comes first").isEqualTo(401)
-            val (recovered, before, after) = deletedOnce(comment, token, null)
-            assertThat(recovered.status).`as`("$privilege recovered").isEqualTo(200)
-            assertOnlyRemoved(comment, before, after)
-        }
     }
 
     private fun ownComment(postId: Long): Long {

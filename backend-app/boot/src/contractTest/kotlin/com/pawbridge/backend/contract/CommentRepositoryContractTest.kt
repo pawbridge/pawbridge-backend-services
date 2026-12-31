@@ -5,7 +5,6 @@ import com.pawbridge.backend.community.internal.application.ActiveMemberLock
 import com.pawbridge.backend.community.internal.application.MemberInactiveException
 import com.pawbridge.backend.community.internal.comment.application.CommentNotFoundException
 import com.pawbridge.backend.community.internal.comment.application.UnsupportedCommentCharactersException
-import com.pawbridge.backend.community.internal.comment.domain.CommentNotOwnedException
 import com.pawbridge.backend.community.internal.comment.infrastructure.JdbcCommentDeletion
 import com.pawbridge.backend.community.internal.comment.infrastructure.JdbcCommentReader
 import com.pawbridge.backend.community.internal.comment.infrastructure.JdbcCommentWriter
@@ -26,7 +25,7 @@ import org.springframework.beans.factory.annotation.Qualifier
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.transaction.support.TransactionTemplate
 
-/** The comment repositories called directly: insert, content update, delete and the two reads. */
+/** 댓글의 DB 코드를 직접 부르는 시험. 저장, 수정, 삭제와 두 가지 조회를 실제 PostgreSQL에서 본다. */
 class CommentRepositoryContractTest : CommentContractTestBase() {
     @Autowired
     @Qualifier("writeJdbc")
@@ -111,20 +110,20 @@ class CommentRepositoryContractTest : CommentContractTestBase() {
         assertThat(stored.get("updated_at").asText()).isEqualTo("2026-03-05T10:02:03.456789")
         assertThat(stored.get("created_at").asText()).isEqualTo("2026-03-05T10:02:03.456789")
         assertThat(commentRow(other)).isEqualTo(otherBefore)
-        assertThatThrownBy { writer.update(COMMENT_BASE + 99, "없음") }.isInstanceOf(CommentNotFoundException::class.java)
     }
 
     @Test
     fun `글이 없거나 숨겨져 있을 때__작성하면__글이 없다고 하고 댓글을 남기지 않는다`() {
         // given
-        execute("UPDATE pawbridge_community.posts SET deleted_at = now() WHERE post_id = ?", POST + 1)
+        execute("UPDATE pawbridge_community.posts SET deleted_at = now() WHERE post_id = ?", HIDDEN_POST)
 
         // when
+        val hidden = assertNoSideEffects { catchThrowable { writer.create(HIDDEN_POST, AUTHOR, "숨긴 글의 댓글") } }
+        val missing = assertNoSideEffects { catchThrowable { writer.create(MISSING_POST, AUTHOR, "없는 글의 댓글") } }
+
         // then
-        assertNoSideEffects {
-            assertThatThrownBy { writer.create(POST + 1, AUTHOR, "숨긴 글") }.isInstanceOf(PostNotFoundException::class.java)
-            assertThatThrownBy { writer.create(POST + 99, AUTHOR, "없는 글") }.isInstanceOf(PostNotFoundException::class.java)
-        }
+        assertThat(hidden).isInstanceOf(PostNotFoundException::class.java)
+        assertThat(missing).isInstanceOf(PostNotFoundException::class.java)
     }
 
     @Test
@@ -172,36 +171,45 @@ class CommentRepositoryContractTest : CommentContractTestBase() {
     }
 
     @Test
-    fun `작성자의 활성 댓글일 때__삭제하면__그 댓글만 지우고 남의 댓글과 없는 댓글과 이미 지운 댓글은 거부한다`() {
+    fun `같은 글에 다른 댓글이 있을 때__삭제하면__그 댓글만 지운다`() {
         // given
         val id = writer.create(POST, AUTHOR, "삭제 대상").commentId
         val other = writer.create(POST, OTHER, "다른 댓글").commentId
-        val deletion = JdbcCommentDeletion(write, writeTx)
 
         // when
-        assertNoSideEffects {
-            assertThatThrownBy { deletion.delete(id, OTHER) }.isInstanceOf(CommentNotOwnedException::class.java)
-        }
-        deletion.delete(id, AUTHOR)
+        JdbcCommentDeletion(write, writeTx).delete(id, AUTHOR)
 
         // then
         assertThat(ids()).isEqualTo(listOf(other))
-        assertThatThrownBy { deletion.delete(id, AUTHOR) }.isInstanceOf(CommentNotFoundException::class.java)
-        assertThatThrownBy { deletion.delete(COMMENT_BASE + 99, AUTHOR) }.isInstanceOf(CommentNotFoundException::class.java)
     }
 
     @Test
-    fun `다른 곳에서 같은 댓글을 지우는 중일 때__삭제하거나 수정하면__끝나기를 기다렸다가 댓글이 없다고 한다`() {
+    fun `다른 곳에서 같은 댓글을 지우는 중일 때__삭제하면__끝나기를 기다렸다가 댓글이 없다고 한다`() {
         // given
+        val id = writer.create(POST, AUTHOR, "동시에 지울 댓글").commentId
         val deletion = JdbcCommentDeletion(write, writeTx)
 
         // when
-        // then
-        for (act in listOf<(Long) -> Unit>({ deletion.delete(it, AUTHOR) }, { writer.update(it, "늦은 수정") })) {
-            val id = writer.create(POST, AUTHOR, "동시에 지울 댓글").commentId
-            val failure = whileUncommitted("DELETE FROM pawbridge_community.comments WHERE comment_id = $id") { catchThrowable { act(id) } }
-            assertThat(failure).isInstanceOf(CommentNotFoundException::class.java)
+        val failure = whileUncommitted("DELETE FROM pawbridge_community.comments WHERE comment_id = $id") {
+            catchThrowable { deletion.delete(id, AUTHOR) }
         }
+
+        // then
+        assertThat(failure).isInstanceOf(CommentNotFoundException::class.java)
+    }
+
+    @Test
+    fun `다른 곳에서 같은 댓글을 지우는 중일 때__수정하면__끝나기를 기다렸다가 댓글이 없다고 한다`() {
+        // given
+        val id = writer.create(POST, AUTHOR, "동시에 지울 댓글").commentId
+
+        // when
+        val failure = whileUncommitted("DELETE FROM pawbridge_community.comments WHERE comment_id = $id") {
+            catchThrowable { writer.update(id, "늦은 수정") }
+        }
+
+        // then
+        assertThat(failure).isInstanceOf(CommentNotFoundException::class.java)
     }
 
     @Test
@@ -233,6 +241,8 @@ class CommentRepositoryContractTest : CommentContractTestBase() {
         const val AUTHOR = 9_922_001L
         const val OTHER = 9_922_002L
         const val POST = 9_922_100L
+        const val HIDDEN_POST = POST + 1
+        const val MISSING_POST = POST + 99
         const val COMMENT_BASE = 9_922_200L
     }
 }

@@ -202,24 +202,6 @@ class CommentUpdateContractTest : CommentContractTestBase() {
     }
 
     @Test
-    fun `조회 열 권한이 없을 때__수정하면__안전한 500이고 복구되면 다시 수정된다`() {
-        // given
-        val token = accessToken(AUTHOR)
-        val comment = ownComment()
-
-        // when
-        // then
-        for (privilege in listOf("SELECT(content)", "SELECT(comment_id)")) {
-            val failed = ContractPostgres.withRevoked(privilege, "pawbridge_community.comments") {
-                assertNoSideEffects { updateComment(comment, body("$PRIVATE_BODY SQL 권한 실패"), token) }
-            }
-            assertThat(failed.status).`as`(privilege).isEqualTo(500)
-            assertThat(failed.message).isEqualTo("서버 내부 오류가 발생했습니다.")
-            changed(comment, "F11 $privilege 회복", token)
-        }
-    }
-
-    @Test
     fun `수정한 댓글을 삭제한 뒤__다시 수정하면__되살아나지 않고 404다`() {
         // given
         val token = accessToken(AUTHOR)

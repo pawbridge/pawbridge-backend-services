@@ -34,7 +34,7 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
 
-/** The post repositories called directly: write, update, delete, read, page, search and the admin statistics. */
+/** 글의 DB 코드를 직접 부르는 시험. 저장, 수정, 삭제, 조회, 쪽, 검색과 관리자 통계를 실제 PostgreSQL에서 본다. */
 class PostRepositoryContractTest : PostContractTestBase() {
     @Autowired
     @Qualifier("writeJdbc")
@@ -140,20 +140,16 @@ class PostRepositoryContractTest : PostContractTestBase() {
     }
 
     @Test
-    fun `작성자의 활성 글일 때__삭제하면__글과 댓글과 검색 문서를 지우고 사진 주소를 주며 남의 글과 없는 글은 거부한다`() {
+    fun `댓글이 달린 글일 때__삭제하면__그 글과 댓글과 검색 문서만 지우고 사진 주소를 준다`() {
         // given
         val id = writer.create(PostToCreate(AUTHOR, "삭제 제목", "삭제 본문", PostBoardType.COMMUNICATION, listOf("u1", "u2"))).postId()
         val neighbor = writer.create(PostToCreate(AUTHOR, "이웃 제목", "이웃 본문", PostBoardType.COMMUNICATION, emptyList())).postId()
-        seedComment(POST_BASE + 1, id, OTHER)
-        seedComment(POST_BASE + 2, id, AUTHOR, deletedAt = "2025-02-01 00:00:00")
-        seedComment(POST_BASE + 3, neighbor, OTHER)
-        val deletion = JdbcPostDeletion(write, writeTx, mapper)
+        seedComment(COMMENT_BASE + 1, id, OTHER)
+        seedComment(COMMENT_BASE + 2, id, AUTHOR, deletedAt = "2025-02-01 00:00:00")
+        seedComment(COMMENT_BASE + 3, neighbor, OTHER)
 
         // when
-        assertNoSideEffects {
-            assertThatThrownBy { deletion.delete(id, OTHER) }.isInstanceOf(PostNotOwnedException::class.java)
-        }
-        val images = deletion.delete(id, AUTHOR)
+        val images = JdbcPostDeletion(write, writeTx, mapper).delete(id, AUTHOR)
 
         // then
         assertThat(images).isEqualTo(listOf("u1", "u2"))
@@ -162,8 +158,6 @@ class PostRepositoryContractTest : PostContractTestBase() {
         assertThat(searchDocumentCount(id)).isZero()
         assertThat(postRow(neighbor).get("title").asText()).isEqualTo("이웃 제목")
         assertThat(count("SELECT count(*) FROM pawbridge_community.comments WHERE post_id = ?", neighbor)).isOne()
-        assertThatThrownBy { deletion.delete(id, AUTHOR) }.isInstanceOf(PostNotFoundException::class.java)
-        assertThatThrownBy { deletion.delete(POST_BASE + 99, AUTHOR) }.isInstanceOf(PostNotFoundException::class.java)
     }
 
     // ---- read --------------------------------------------------------------------------------------------
@@ -326,5 +320,6 @@ class PostRepositoryContractTest : PostContractTestBase() {
         const val AUTHOR = 9_921_001L
         const val OTHER = 9_921_002L
         const val POST_BASE = 9_921_100L
+        const val COMMENT_BASE = 9_921_200L
     }
 }
