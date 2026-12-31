@@ -17,6 +17,7 @@ import com.pawbridge.backend.community.internal.post.infrastructure.JdbcPostSear
 import com.pawbridge.backend.community.internal.post.infrastructure.JdbcPostWriter
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
+import org.assertj.core.api.Assertions.catchThrowable
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Tag
@@ -154,6 +155,21 @@ class PostRepositoryContractTest : PostContractTestBase() {
         assertThat(searchDocumentCount(id)).isZero()
         assertThat(postRow(neighbor).get("title").asText()).isEqualTo("이웃 제목")
         assertThat(count("SELECT count(*) FROM pawbridge_community.comments WHERE post_id = ?", neighbor)).isOne()
+    }
+
+    @Test
+    fun `다른 곳에서 같은 글을 지우는 중일 때__삭제하면__끝나기를 기다렸다가 글이 없다고 한다`() {
+        // given
+        val id = writer.create(PostToCreate(AUTHOR, "동시에 지울 글", "본문", PostBoardType.COMMUNICATION, listOf("u1"))).postId()
+        val deletion = JdbcPostDeletion(write, writeTx, mapper)
+
+        // when
+        val failure = whileUncommitted("DELETE FROM pawbridge_community.posts WHERE post_id = $id") {
+            catchThrowable { deletion.delete(id, AUTHOR) }
+        }
+
+        // then
+        assertThat(failure).isInstanceOf(PostNotFoundException::class.java)
     }
 
     // ---- read --------------------------------------------------------------------------------------------

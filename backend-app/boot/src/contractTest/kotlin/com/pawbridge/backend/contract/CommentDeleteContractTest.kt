@@ -6,14 +6,12 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.ValueSource
 
-/** Soft deleting a comment as its author (replaces the packaged F10 smoke). */
+/** 작성자가 댓글을 지우는 API(`DELETE /api/v1/comments/{id}`). 지운 댓글은 DB에 남지 않는다. */
 class CommentDeleteContractTest : CommentContractTestBase() {
     @BeforeEach
     fun seedParents() {
         seedUser(AUTHOR, NICKNAME)
         seedPost(POST, FOREIGN_AUTHOR)
-        seedPost(POST + 1, FOREIGN_AUTHOR)
-        seedPost(POST + 2, FOREIGN_AUTHOR)
         seedComment(FOREIGN_COMMENT, POST, FOREIGN_AUTHOR, "F10 다른 작성자 댓글")
     }
 
