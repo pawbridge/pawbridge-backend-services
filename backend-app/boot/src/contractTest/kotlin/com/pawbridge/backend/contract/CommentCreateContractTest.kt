@@ -134,22 +134,18 @@ class CommentCreateContractTest : CommentContractTestBase() {
     }
 
     @Test
-    fun `작성자 행이 없거나 닉네임을 읽을 수 없을 때__댓글을 작성하면__대체 이름이고 복구되면 실제 닉네임이다`() {
+    fun `이름을 읽을 수 없을 때__댓글을 작성하면__저장하지 않고 500이며 복구되면 작성된다`() {
         // given
         val token = accessToken(AUTHOR)
 
         // when
-        execute("DELETE FROM pawbridge_user.users WHERE user_id = ?", AUTHOR)
-        val missing = created(POST, "F9 없는 회원 fallback", token)
-        seedUser(AUTHOR, NICKNAME)
         val unreadable = ContractPostgres.withRevoked("SELECT(nickname)", "pawbridge_user.users") {
-            created(POST, "F9 닉네임 권한 fallback", token)
+            assertNoSideEffects { createComment(POST, "F9 이름을 못 읽은 댓글", token) }
         }
         val recovered = created(POST, "F9 닉네임 회복", token)
 
         // then
-        assertThat(missing.get("authorNickname").asText()).isEqualTo("사용자$AUTHOR")
-        assertThat(unreadable.get("authorNickname").asText()).isEqualTo("사용자$AUTHOR")
+        assertThat(unreadable.status).isEqualTo(500)
         assertThat(recovered.get("authorNickname").asText()).isEqualTo(NICKNAME)
     }
 

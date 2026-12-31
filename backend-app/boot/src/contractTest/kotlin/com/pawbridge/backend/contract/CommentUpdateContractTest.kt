@@ -145,16 +145,15 @@ class CommentUpdateContractTest : CommentContractTestBase() {
     }
 
     @Test
-    fun `작성자 행이 없거나 닉네임이 비었을 때__수정하면__대체 이름 또는 저장된 값을 그대로 보여준다`() {
+    fun `작성자 행이 없거나 닉네임이 비었을 때__수정하면__탈퇴한 회원 또는 저장된 값을 그대로 보여준다`() {
         // given
         val comment = ownComment()
         val token = accessToken(AUTHOR)
 
         // when
         execute("DELETE FROM pawbridge_user.users WHERE user_id = ?", AUTHOR)
-        unchanged(comment, "F11 최초 본문", token, "사용자$AUTHOR")
+        unchanged(comment, "F11 최초 본문", token, "탈퇴한 회원")
         seedUser(AUTHOR, NICKNAME)
-        ContractPostgres.withRevoked("SELECT(nickname)", "pawbridge_user.users") { unchanged(comment, "F11 최초 본문", token, "사용자$AUTHOR") }
 
         // then
         for ((nickname, shown) in listOf("F11 회복 이름" to "F11 회복 이름", "" to null, "  " to "  ", NICKNAME to NICKNAME)) {

@@ -3,9 +3,9 @@ package com.pawbridge.backend.community.internal.post.application
 import com.pawbridge.backend.community.internal.application.TextLimits
 import com.pawbridge.backend.community.internal.application.WriteKind
 import com.pawbridge.backend.community.internal.application.WriteRateLimit
+import com.pawbridge.backend.community.internal.application.authorName
 import com.pawbridge.backend.community.internal.post.domain.PostOwnership
 import com.pawbridge.backend.user.api.UserNicknameQuery
-import com.pawbridge.backend.user.api.UserNicknameUnavailableException
 
 class UpdatePost(
     private val reader: PostReader,
@@ -42,16 +42,14 @@ class UpdatePost(
         byAuthor: Boolean,
     ): PostDetails {
         TextLimits.requirePost(title, content)
-        var imageUrls: List<String>? = null
         // One empty multipart file still requests replacement; the uploader then returns an empty list.
-        if (!files.isEmpty()) {
-            val photos = PostPhotos.requireAcceptable(files)
-            if (byAuthor) {
-                writeRateLimit.count(WriteKind.POST, previous.authorId())
-            }
-            imageUrls = uploader.upload(photos)
+        val photos = if (files.isEmpty()) null else PostPhotos.requireAcceptable(files)
+        if (photos != null && byAuthor) {
+            writeRateLimit.count(WriteKind.POST, previous.authorId())
         }
-        val nickname = nickname(previous.authorId())
+        // 이름을 읽지 못하면 새 사진을 올리기 전에 멈춘다.
+        val nickname = users.authorName(previous.authorId())
+        val imageUrls = photos?.let { uploader.upload(it) }
         // Reader, media and nickname I/O have finished before the short locking writer transaction.
         // The stored author is post data, never the admin caller's identity. The writer still locks and rechecks it.
         val post = modification.update(previous.postId(), previous.authorId(), title, content, imageUrls)
@@ -59,24 +57,6 @@ class UpdatePost(
         if (imageUrls != null) {
             remover.remove(previous.imageUrls())
         }
-        return PostDetails(
-            post.postId(),
-            post.authorId(),
-            nickname,
-            post.title(),
-            post.content(),
-            post.boardType(),
-            post.imageUrls(),
-            post.createdAt(),
-            post.updatedAt(),
-        )
+        return post.details(nickname)
     }
-
-    private fun nickname(authorId: Long): String? =
-        try {
-            val value = users.findNickname(authorId).orElse("사용자" + authorId)
-            if (value.isEmpty()) null else value
-        } catch (unavailable: UserNicknameUnavailableException) {
-            "사용자" + authorId
-        }
 }

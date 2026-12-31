@@ -79,3 +79,17 @@ class PostDetails(
             "content=$content, boardType=$boardType, imageUrls=$imageUrls, createdAt=$createdAt, " +
             "updatedAt=$updatedAt]"
 }
+
+/** 저장된 글에 작성자 이름을 붙인 응답. */
+internal fun PostSnapshot.details(authorName: String?): PostDetails =
+    PostDetails(
+        postId(),
+        authorId(),
+        authorName,
+        title(),
+        content(),
+        boardType(),
+        imageUrls(),
+        createdAt(),
+        updatedAt(),
+    )

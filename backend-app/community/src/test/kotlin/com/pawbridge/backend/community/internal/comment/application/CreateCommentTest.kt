@@ -7,7 +7,6 @@ import com.pawbridge.backend.community.internal.post.application.PostNotFoundExc
 import com.pawbridge.backend.community.internal.post.application.PostReader
 import com.pawbridge.backend.community.internal.post.application.PostSnapshot
 import com.pawbridge.backend.user.api.UserNicknameQuery
-import com.pawbridge.backend.user.api.UserNicknameUnavailableException
 import io.mockk.confirmVerified
 import io.mockk.every
 import io.mockk.mockk
@@ -18,13 +17,10 @@ import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
-import org.junit.jupiter.params.provider.Arguments
-import org.junit.jupiter.params.provider.MethodSource
 import org.junit.jupiter.params.provider.ValueSource
 import java.time.Clock
 import java.time.LocalDateTime
 import java.util.Optional
-import java.util.stream.Stream
 
 class CreateCommentTest {
     private val posts = mockk<PostReader>()
@@ -43,7 +39,7 @@ class CreateCommentTest {
         val committed = saved()
 
         every { posts.findById(any()) } returns Optional.of(parent)
-        every { nicknames.findNickname(any()) } returns Optional.of("작성자")
+        every { nicknames.findNicknames(any()) } returns mapOf(7L to "작성자")
         every { writer.create(any(), any(), any()) } returns committed
 
         // when
@@ -53,7 +49,7 @@ class CreateCommentTest {
         assertEquals(CommentDetails(13L, 42L, 7L, "작성자", CONTENT, NOW, NOW), result)
         verifySequence {
             posts.findById(42L)
-            nicknames.findNickname(7L)
+            nicknames.findNicknames(listOf(7L))
             writer.create(42L, 7L, CONTENT)
         }
     }
@@ -77,7 +73,7 @@ class CreateCommentTest {
         val content = "😀".repeat(1_000)
 
         every { posts.findById(any()) } returns Optional.of(post("COMMUNICATION"))
-        every { nicknames.findNickname(any()) } returns Optional.of("작성자")
+        every { nicknames.findNicknames(any()) } returns mapOf(7L to "작성자")
         every { writer.create(any(), any(), any()) } returns saved()
         repeat(10) { create.create(42L, 7L, content) }
 
@@ -85,7 +81,7 @@ class CreateCommentTest {
         assertThrows(WriteRateLimitExceededException::class.java) { create.create(42L, 7L, content) }
 
         // then
-        verify(exactly = 10) { nicknames.findNickname(7L) }
+        verify(exactly = 10) { nicknames.findNicknames(listOf(7L)) }
         verify(exactly = 10) { writer.create(42L, 7L, content) }
     }
 
@@ -94,7 +90,7 @@ class CreateCommentTest {
         // given
         every { posts.findById(41L) } returns Optional.empty()
         every { posts.findById(42L) } returns Optional.of(post("COMMUNICATION"))
-        every { nicknames.findNickname(any()) } returns Optional.of("작성자")
+        every { nicknames.findNicknames(any()) } returns mapOf(7L to "작성자")
         every { writer.create(any(), any(), any()) } returns saved()
         repeat(10) { assertThrows(PostNotFoundException::class.java) { create.create(41L, 7L, CONTENT) } }
 
@@ -134,30 +130,6 @@ class CreateCommentTest {
         confirmVerified(posts, nicknames, writer)
     }
 
-    @ParameterizedTest
-    @MethodSource("nicknameOutcomes")
-    fun `정해진 닉네임 조회 결과가 주어졌을 때__댓글을 작성하면__기존 응답 정책대로 댓글을 쓴다`(
-        nickname: UserNicknameQuery,
-        expected: String?,
-    ) {
-        // given
-        val parent = post("COMMUNICATION")
-        val committed = saved()
-
-        every { posts.findById(any()) } returns Optional.of(parent)
-        every { writer.create(any(), any(), any()) } returns committed
-
-        // when
-        val result = CreateComment(posts, nickname, writer, writeRateLimit).create(42L, 7L, CONTENT)
-
-        // then
-        assertEquals(CommentDetails(13L, 42L, 7L, expected, CONTENT, NOW, NOW), result)
-        verifySequence {
-            posts.findById(42L)
-            writer.create(42L, 7L, CONTENT)
-        }
-    }
-
     @Test
     fun `닉네임 조회가 예상 밖으로 실패할 때__댓글을 작성하면__원래 예외로 실패하고 쓰기를 하지 않는다`() {
         // given
@@ -165,7 +137,7 @@ class CreateCommentTest {
         val failure = IllegalArgumentException("programming failure")
 
         every { posts.findById(any()) } returns Optional.of(parent)
-        every { nicknames.findNickname(any()) } throws failure
+        every { nicknames.findNicknames(any()) } throws failure
 
         // when
         val thrown = assertThrows(IllegalArgumentException::class.java) { create.create(42L, 7L, CONTENT) }
@@ -173,7 +145,7 @@ class CreateCommentTest {
         // then
         assertSame(failure, thrown)
         verify(exactly = 1) { posts.findById(42L) }
-        verify(exactly = 1) { nicknames.findNickname(7L) }
+        verify(exactly = 1) { nicknames.findNicknames(listOf(7L)) }
         confirmVerified(posts, nicknames, writer)
     }
 
@@ -184,7 +156,7 @@ class CreateCommentTest {
         val failure = IllegalStateException("commit outcome unknown")
 
         every { posts.findById(any()) } returns Optional.of(parent)
-        every { nicknames.findNickname(any()) } returns Optional.of("작성자")
+        every { nicknames.findNicknames(any()) } returns mapOf(7L to "작성자")
         every { writer.create(any(), any(), any()) } throws failure
 
         // when
@@ -194,7 +166,7 @@ class CreateCommentTest {
         assertSame(failure, thrown)
         verifySequence {
             posts.findById(42L)
-            nicknames.findNickname(7L)
+            nicknames.findNicknames(listOf(7L))
             writer.create(42L, 7L, CONTENT)
         }
     }
@@ -207,25 +179,5 @@ class CreateCommentTest {
     companion object {
         private val NOW = LocalDateTime.of(2026, 10, 19, 12, 30, 10, 123456789)
         private const val CONTENT = "  댓글 본문\n "
-
-        @JvmStatic
-        fun nicknameOutcomes(): Stream<Arguments> =
-            Stream.of(
-                Arguments.of(nicknameQuery { Optional.of("작성자") }, "작성자"),
-                Arguments.of(nicknameQuery { Optional.empty() }, "사용자7"),
-                Arguments.of(
-                    nicknameQuery {
-                        throw UserNicknameUnavailableException(IllegalStateException("unavailable"))
-                    },
-                    "사용자7",
-                ),
-                Arguments.of(nicknameQuery { Optional.of("") }, null),
-                Arguments.of(nicknameQuery { Optional.of("  \t ") }, "  \t "),
-            )
-
-        private fun nicknameQuery(lookup: (Long) -> Optional<String>): UserNicknameQuery =
-            object : UserNicknameQuery {
-                override fun findNickname(userId: Long): Optional<String> = lookup(userId)
-            }
     }
 }

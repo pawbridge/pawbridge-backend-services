@@ -30,9 +30,8 @@ object ContractPostgres {
     const val ANIMAL_SCHEMA = "pawbridge_animal"
     const val STORE_SCHEMA = "pawbridge_store"
 
-    /** The image the packaged-JAR smokes use in CI, pinned by digest. */
-    const val DEFAULT_IMAGE =
-        "postgres:17.11-bookworm@sha256:66aafa11cf15800a3c94763f7e11d1e7b2e37e5e84bc4ce027cb6e1e4bfaf4df"
+    /** 운영과 같은 판의 PostgreSQL에 동물 표가 쓰는 pgvector를 더한 로컬 이미지. 공식 이미지에는 pgvector가 없다. */
+    const val DEFAULT_IMAGE = "pawbridge-it/postgres:17.11-pgvector-prodmatch"
 
     private const val IMAGE_PROPERTY = "pawbridge.contract.postgres-image"
     private const val IMAGE_ENVIRONMENT = "PAWBRIDGE_CONTRACT_POSTGRES_IMAGE"
@@ -144,8 +143,7 @@ object ContractPostgres {
                     // Fail the whole suite instead of skipping the schema: a missing schema would only surface later
                     // as confusing animal test failures, or hide them entirely.
                     check(provisionAnimalExtensions(connection)) {
-                        "pgvector or pg_trgm is not available in this image; run with " +
-                            "-PcontractPostgresImage=pawbridge-it/postgres:17.11-pgvector-prodmatch"
+                        "이 이미지에는 pgvector나 pg_trgm이 없습니다. 기본 이미지($DEFAULT_IMAGE)로 돌리세요."
                     }
                 }
                 connection.createStatement().use { it.execute("CREATE SCHEMA $schema") }

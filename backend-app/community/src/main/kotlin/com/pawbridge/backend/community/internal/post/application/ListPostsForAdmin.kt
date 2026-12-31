@@ -1,13 +1,17 @@
 package com.pawbridge.backend.community.internal.post.application
 
-class ReadAdminPosts(
+import com.pawbridge.backend.community.internal.application.authorNames
+import com.pawbridge.backend.user.api.UserNicknameQuery
+
+class ListPostsForAdmin(
     private val posts: PostPageReader,
-    private val details: ReadPost,
+    private val userNicknameQuery: UserNicknameQuery,
 ) {
 
     fun read(request: PostPageReader.Request): Page {
         val page = posts.findPage(request)
-        return Page(page.content().map { post -> details.details(post) }, page.total())
+        val names = userNicknameQuery.authorNames(page.content().map { it.authorId() })
+        return Page(page.content().map { post -> post.details(names[post.authorId()]) }, page.total())
     }
 
     // A Java record whose compact constructor copies `content` with List.copyOf (immutable, rejects nulls).

@@ -87,7 +87,7 @@ class PostListContractTest : PostContractTestBase() {
     }
 
     @Test
-    fun `작성자가 없거나 닉네임을 읽을 수 없을 때__목록을 조회하면__글마다 대체 이름이고 복구된다`() {
+    fun `작성자가 없거나 이름을 읽을 수 없을 때__목록을 조회하면__없는 작성자만 탈퇴한 회원이고 읽지 못하면 500이다`() {
         // given
         val token = accessToken(AUTHOR)
         val first = createPost(token, "F6 첫 글").get("postId").asLong()
@@ -96,15 +96,13 @@ class PostListContractTest : PostContractTestBase() {
 
         // when
         val missingAuthor = list().associateBy { it.get("postId").asLong() }
-        val unreadable = ContractPostgres.withRevoked("SELECT(nickname)", "pawbridge_user.users") { list() }
+        val unreadable = ContractPostgres.withRevoked("SELECT(nickname)", "pawbridge_user.users") { get("/api/v1/posts/read") }
         val recovered = list().associateBy { it.get("postId").asLong() }
 
         // then
-        assertThat(missingAuthor.getValue(second).get("authorNickname").asText()).isEqualTo("사용자$MISSING_AUTHOR")
+        assertThat(missingAuthor.getValue(second).get("authorNickname").asText()).isEqualTo("탈퇴한 회원")
         assertThat(missingAuthor.getValue(first).get("authorNickname").asText()).isEqualTo("목록 합성작성자")
-        for (item in unreadable) {
-            assertThat(item.get("authorNickname").asText()).isEqualTo("사용자" + item.get("authorId").asLong())
-        }
+        assertThat(unreadable.status).isEqualTo(500)
         assertThat(recovered.getValue(first).get("authorNickname").asText()).isEqualTo("목록 합성작성자")
     }
 
