@@ -14,7 +14,6 @@ import com.pawbridge.backend.user.api.ContactMember
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
-import io.mockk.mockk
 import org.junit.jupiter.api.Assertions.assertArrayEquals
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertThrows

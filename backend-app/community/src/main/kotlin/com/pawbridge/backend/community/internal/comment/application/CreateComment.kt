@@ -20,7 +20,6 @@ class CreateComment(
         posts.findById(postId).orElseThrow { PostNotFoundException() }
         writeRateLimit.count(WriteKind.COMMENT, authorId)
         val nickname = members.activeAuthorName(authorId)
-        // Both reads have returned before the short comment write transaction starts.
         val comment = writer.create(postId, authorId, content)
         return CommentDetails(
             comment.commentId,
