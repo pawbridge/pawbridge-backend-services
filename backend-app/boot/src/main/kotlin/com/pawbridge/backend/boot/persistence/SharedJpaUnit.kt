@@ -70,8 +70,8 @@ object SharedJpaUnit {
  * 다만 제한 시간이 지난 직후 0.5초 동안은 예외가 Spring의 `TransactionTimedOutException`이 아니라 Hibernate의
  * `TransactionException`이다. 앞의 예외를 잡는 코드를 옮길 때 확인한다.
  *
- * JDBC 트랜잭션 안에서 열면 Spring은 DB에 연결하지 못했을 때와 같은 `CannotCreateTransactionException`을 낸다. DB 장애를
- * 기본값으로 넘기는 코드가 잘못된 호출까지 숨기지 않도록, DB 오류가 아닌 예외로 먼저 거부한다.
+ * JDBC 트랜잭션 안에서 열면 Spring은 DB에 연결하지 못했을 때와 같은 `CannotCreateTransactionException`을 낸다. 잘못된
+ * 호출이 DB 장애로 보이지 않도록, DB 오류가 아닌 예외로 먼저 거부한다.
  */
 private class DeadlineKeepingTransactionManager(factory: EntityManagerFactory) : JpaTransactionManager(factory) {
     override fun doBegin(transaction: Any, definition: TransactionDefinition) {

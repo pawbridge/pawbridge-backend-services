@@ -1,9 +1,10 @@
 package com.pawbridge.backend.boot.configuration
 
 import com.pawbridge.backend.community.internal.post.application.PostPageReader
-import com.pawbridge.backend.community.internal.post.application.ReadAdminPosts
+import com.pawbridge.backend.community.internal.post.application.ListPostsForAdmin
 import com.pawbridge.backend.community.internal.post.application.ReadPost
 import com.pawbridge.backend.community.internal.post.web.AdminPostReadController
+import com.pawbridge.backend.user.api.UserNicknameQuery
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 import org.springframework.data.web.PageableHandlerMethodArgumentResolver
@@ -24,12 +25,12 @@ class AdminPostReadConfiguration : WebMvcConfigurer {
     }
 
     @Bean
-    fun readAdminPosts(posts: PostPageReader, readPost: ReadPost): ReadAdminPosts {
-        return ReadAdminPosts(posts, readPost)
+    fun listPostsForAdmin(posts: PostPageReader, users: UserNicknameQuery): ListPostsForAdmin {
+        return ListPostsForAdmin(posts, users)
     }
 
     @Bean
-    fun adminPostReadController(posts: ReadAdminPosts, post: ReadPost): AdminPostReadController {
+    fun adminPostReadController(posts: ListPostsForAdmin, post: ReadPost): AdminPostReadController {
         return AdminPostReadController(posts, post)
     }
 }

@@ -21,9 +21,9 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
-import java.util.Optional
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
+import org.assertj.core.api.Assertions.catchThrowable
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
@@ -66,7 +66,7 @@ class AnimalReportRepositoryContractTest : ApiContractTestBase() {
 
     @BeforeEach
     fun build() {
-        every { users.findNickname(any()) } answers { Optional.of("닉네임 ${firstArg<Long>()}") }
+        every { users.findNicknames(any()) } answers { firstArg<Collection<Long>>().associateWith { "닉네임 $it" } }
         every { uploads.upload(any()) } returns listOf("https://fixture.invalid/p1.png")
         reports = JdbcAnimalReports(read, write, readTx, writeTx, users, uploads, remover, mapper, clock, WriteRateLimit(clock))
     }
@@ -206,22 +206,78 @@ class AnimalReportRepositoryContractTest : ApiContractTestBase() {
     }
 
     @Test
-    fun `활성 제보와 삭제된 제보일 때__단건을 읽으면__활성 제보만 주고 닉네임을 못 읽으면 대체 이름이다`() {
+    fun `여러 회원의 제보일 때__목록을 읽으면__작성자 이름을 한 번에 읽어 붙인다`() {
+        // given
+        seedReport(1, createdAt = "2026-03-01 10:00:00")
+        seedReport(2, createdAt = "2026-03-02 10:00:00", author = OTHER)
+        seedReport(3, createdAt = "2026-03-03 10:00:00")
+
+        // when
+        val names = reports.list(ALL).content.map { it.authorNickname }
+
+        // then
+        assertThat(names).isEqualTo(listOf(AUTHOR, OTHER, AUTHOR).map { "닉네임 $it" })
+        verify(exactly = 1) { users.findNicknames(any()) }
+    }
+
+    @Test
+    fun `활성 제보일 때__단건을 읽으면__작성자 이름과 함께 준다`() {
         // given
         seedReport(1, description = "상세 설명")
-        seedReport(2, deletedAt = "2026-03-05 00:00:00")
 
         // when
         val found = reports.get(REPORT_BASE + 1)
-        every { users.findNickname(any()) } throws IllegalStateException("down")
-        val fallback = reports.get(REPORT_BASE + 1)
 
         // then
         assertThat(found.description).isEqualTo("상세 설명")
         assertThat(found.authorNickname).isEqualTo("닉네임 $AUTHOR")
-        assertThat(fallback.authorNickname).isEqualTo("사용자$AUTHOR")
-        assertThatThrownBy { reports.get(REPORT_BASE + 2) }.isStatus(HttpStatus.NOT_FOUND)
-        assertThatThrownBy { reports.get(REPORT_BASE + 99) }.isStatus(HttpStatus.NOT_FOUND)
+    }
+
+    @Test
+    fun `삭제된 제보이거나 없는 제보일 때__단건을 읽으면__404이다`() {
+        // given
+        seedReport(1, deletedAt = "2026-03-05 00:00:00")
+
+        // when
+        val deleted = catchThrowable { reports.get(REPORT_BASE + 1) }
+        val missing = catchThrowable { reports.get(MISSING_REPORT) }
+
+        // then
+        assertThat(deleted).isStatus(HttpStatus.NOT_FOUND)
+        assertThat(missing).isStatus(HttpStatus.NOT_FOUND)
+    }
+
+    @Test
+    fun `작성자 이름을 읽지 못할 때__제보를 읽으면__기본 이름으로 숨기지 않고 실패한다`() {
+        // given
+        seedReport(1)
+        val failure = IllegalStateException("down")
+        every { users.findNicknames(any()) } throws failure
+
+        // when
+        val one = catchThrowable { reports.get(REPORT_BASE + 1) }
+        val list = catchThrowable { reports.list(ALL) }
+
+        // then
+        assertThat(one).isSameAs(failure)
+        assertThat(list).isSameAs(failure)
+    }
+
+    @Test
+    fun `작성자 이름을 읽지 못할 때__제보를 작성하거나 수정하면__사진도 행도 남기지 않고 실패한다`() {
+        // given
+        seedReport(1, description = "수정 전")
+        val failure = IllegalStateException("down")
+        every { users.findNicknames(any()) } throws failure
+
+        // when
+        val created = assertNoSideEffects { catchThrowable { reports.create(draft(), null, AUTHOR) } }
+        val updated = assertNoSideEffects { catchThrowable { reports.update(REPORT_BASE + 1, draft(description = "수정 후"), null, AUTHOR) } }
+
+        // then
+        assertThat(created).isSameAs(failure)
+        assertThat(updated).isSameAs(failure)
+        verify(exactly = 0) { uploads.upload(any()) }
     }
 
     @Test
@@ -332,9 +388,12 @@ class AnimalReportRepositoryContractTest : ApiContractTestBase() {
     }
 
     private companion object {
+        /** 조건 없이 첫 쪽을 읽는다. */
+        val ALL = Filter(0, 12, null, null, null, null, null, null, null)
         const val AUTHOR = 9_923_001L
         const val OTHER = 9_923_002L
         const val REPORT_BASE = 9_923_100L
+        const val MISSING_REPORT = REPORT_BASE + 99
 
         /** A PNG signature: the media check reads the first bytes only. */
         val PNG = byteArrayOf(0x89.toByte(), 'P'.code.toByte(), 'N'.code.toByte(), 'G'.code.toByte(), 13, 10, 0x1a, 10, 0, 0, 0, 0)

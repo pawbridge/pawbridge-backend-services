@@ -98,7 +98,7 @@ class PostUpdateHttpTest {
         val existing = snapshot(7, "COMMUNICATION")
 
         every { reader.findById(any()) } returns Optional.of(existing)
-        every { users.findNickname(any()) } returns Optional.of("작성자")
+        every { users.findNicknames(any()) } returns mapOf(7L to "작성자")
         every { writer.update(any(), any(), any(), any(), any()) } answers {
             modified(existing, arg(2), arg(3), arg(4))
         }
@@ -139,7 +139,7 @@ class PostUpdateHttpTest {
         val existing = snapshot(7, board)
 
         every { reader.findById(any()) } returns Optional.of(existing)
-        every { users.findNickname(any()) } returns Optional.of("작성자")
+        every { users.findNicknames(any()) } returns mapOf(7L to "작성자")
         every { writer.update(any(), any(), any(), any(), any()) } answers {
             modified(existing, arg(2), arg(3), arg(4))
         }
@@ -165,7 +165,7 @@ class PostUpdateHttpTest {
         val existing = snapshot(7, "COMMUNICATION")
 
         every { reader.findById(any()) } returns Optional.of(existing)
-        every { users.findNickname(any()) } returns Optional.of("작성자")
+        every { users.findNicknames(any()) } returns mapOf(7L to "작성자")
         justRun { remover.remove(any()) }
         every { uploader.upload(any()) } returns listOf()
         every { writer.update(any(), any(), any(), any(), any()) } answers {
@@ -194,7 +194,7 @@ class PostUpdateHttpTest {
     fun `200자를 넘는 제목이 주어졌을 때__PUT하면__미디어와 닉네임과 작성기 전에 400이다`() {
         // given
         every { reader.findById(any()) } returns Optional.of(snapshot(7, "COMMUNICATION"))
-        every { users.findNickname(any()) } returns Optional.of("작성자")
+        every { users.findNicknames(any()) } returns mapOf(7L to "작성자")
         every { writer.update(any(), any(), any(), any(), any()) } returns snapshot(7, "COMMUNICATION")
 
         // when
@@ -254,7 +254,7 @@ class PostUpdateHttpTest {
     fun `인증 뒤 작성기 실패가 주어졌을 때__PUT하면__안전한 500을 돌려주고 주체를 비운다`() {
         // given
         every { reader.findById(any()) } returns Optional.of(snapshot(7, "COMMUNICATION"))
-        every { users.findNickname(any()) } returns Optional.of("작성자")
+        every { users.findNicknames(any()) } returns mapOf(7L to "작성자")
         every {
             writer.update(any(), any(), any(), any(), any())
         } throws IllegalStateException("synthetic-private-db-detail")
