@@ -48,24 +48,24 @@ GRANT INSERT (user_id, shelter_name, status, requested_at) ON pawbridge_user.she
 GRANT UPDATE (status, reviewed_by, reviewed_at, review_note, care_reg_no)
     ON pawbridge_user.shelter_applications TO pawbridge_app;
 
--- posts: list, detail, search, create (with the search projection), update and soft delete.
+-- posts: list, detail, search, create (with the search projection), update and delete.
 -- post_id comes from the identity column, so no sequence privilege is needed.
 GRANT SELECT (post_id, author_id, title, content, board_type, image_urls, deleted_at, created_at, updated_at)
     ON pawbridge_community.posts TO pawbridge_app;
 GRANT INSERT (author_id, title, content, board_type, image_urls, created_at, updated_at)
     ON pawbridge_community.posts TO pawbridge_app;
-GRANT UPDATE (title, content, image_urls, deleted_at, updated_at) ON pawbridge_community.posts TO pawbridge_app;
--- The projection row is inserted on create, rewritten on update and removed on soft delete. SELECT is per column
+GRANT UPDATE (title, content, image_urls, updated_at), DELETE ON pawbridge_community.posts TO pawbridge_app;
+-- The projection row is inserted on create, rewritten on update and removed with its post by the foreign key. SELECT is per column
 -- so the search contract can revoke the one column (tokens) its query needs.
 GRANT SELECT (post_id, title_hash, content_hash, analyzer_version, tokens)
     ON pawbridge_community.post_search_documents TO pawbridge_app;
 GRANT INSERT, UPDATE, DELETE ON pawbridge_community.post_search_documents TO pawbridge_app;
 
--- comments: public list, create (RETURNING comment_id), content update and soft delete.
+-- comments: public list, create (RETURNING comment_id), content update and delete.
 GRANT SELECT (comment_id, post_id, author_id, content, created_at, updated_at, deleted_at)
     ON pawbridge_community.comments TO pawbridge_app;
 GRANT INSERT (post_id, author_id, content, created_at, updated_at) ON pawbridge_community.comments TO pawbridge_app;
-GRANT UPDATE (content, deleted_at, updated_at) ON pawbridge_community.comments TO pawbridge_app;
+GRANT UPDATE (content, updated_at), DELETE ON pawbridge_community.comments TO pawbridge_app;
 
 -- home videos and daily visit totals are read-only.
 GRANT SELECT (id, video_id, published, position, created_at, title, channel_title, thumbnail_url, duration_seconds,
@@ -121,7 +121,7 @@ GRANT SELECT (room_id, member_id), DELETE ON pawbridge_community.member_chat_roo
 GRANT SELECT (sender_id), UPDATE (sender_id) ON pawbridge_community.member_chat_messages TO pawbridge_app;
 GRANT SELECT (sender_id), DELETE ON pawbridge_community.member_chat_requests TO pawbridge_app;
 
--- Animal reports: public list and detail, author create, update and soft delete.
+-- Animal reports: public list and detail, author create, update and delete.
 GRANT SELECT (report_id, author_id, report_kind, description, image_urls, occurred_on, approximate_time, region, landmark,
               species, animal_name, coat_color, animal_size, distinguishing_features, direction, created_at, updated_at,
               deleted_at, province, district, animal_type) ON pawbridge_community.animal_reports TO pawbridge_app;
@@ -129,7 +129,7 @@ GRANT INSERT (author_id, report_kind, description, image_urls, occurred_on, appr
               animal_name, coat_color, animal_size, distinguishing_features, direction, province, district, animal_type,
               created_at, updated_at) ON pawbridge_community.animal_reports TO pawbridge_app;
 GRANT UPDATE (description, occurred_on, approximate_time, region, landmark, species, animal_name, coat_color, animal_size,
-              distinguishing_features, direction, province, district, animal_type, updated_at, deleted_at)
+              distinguishing_features, direction, province, district, animal_type, updated_at), DELETE
     ON pawbridge_community.animal_reports TO pawbridge_app;
 
 -- Home video management (board revision lock, selection, publication, order and metadata) and the daily refresh.

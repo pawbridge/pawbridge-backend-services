@@ -1,17 +1,31 @@
 package com.pawbridge.backend.contract
 
+import com.fasterxml.jackson.databind.ObjectMapper
+import com.pawbridge.backend.community.internal.application.ActiveMemberLock
+import com.pawbridge.backend.community.internal.application.MemberInactiveException
 import com.pawbridge.backend.community.internal.note.infrastructure.JdbcContactMemberCleanupStore
+import com.pawbridge.backend.community.internal.post.application.PostMediaRemover
+import io.mockk.every
+import io.mockk.mockk
+import io.mockk.verify
 import java.util.UUID
+import java.util.concurrent.Callable
+import java.util.concurrent.Executors
+import java.util.concurrent.Future
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
+import org.assertj.core.api.Assertions.catchThrowable
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.beans.factory.annotation.Qualifier
+import org.springframework.dao.DataAccessException
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.transaction.support.TransactionTemplate
 
-/** Removing a member from private notes and chats: what stays for the counterpart, what goes, and the rollback. */
+/** 탈퇴한 회원의 쪽지와 채팅을 정리하고 쓴 글을 지우는 DB 코드. 상대에게 남는 것, 지워지는 것, 실패할 때 되돌아오는 것을 본다. */
 class ContactCleanupRepositoryContractTest : ApiContractTestBase() {
     @Autowired
     @Qualifier("writeJdbc")
@@ -21,6 +35,13 @@ class ContactCleanupRepositoryContractTest : ApiContractTestBase() {
     @Qualifier("writeTransaction")
     private lateinit var writeTx: TransactionTemplate
 
+    @Autowired
+    private lateinit var mapper: ObjectMapper
+
+    @Autowired
+    private lateinit var activeMembers: ActiveMemberLock
+
+    private val media = mockk<PostMediaRemover>(relaxed = true)
     private val pushed = ArrayList<Long>()
     private lateinit var store: JdbcContactMemberCleanupStore
     private val sharedNote = UUID.randomUUID()
@@ -31,7 +52,7 @@ class ContactCleanupRepositoryContractTest : ApiContractTestBase() {
     @BeforeEach
     fun seed() {
         pushed.clear()
-        store = JdbcContactMemberCleanupStore(write, writeTx) { pushed.add(it) }
+        store = JdbcContactMemberCleanupStore(write, writeTx, mapper, media) { pushed.add(it) }
         for (member in listOf(GONE, STAYS)) {
             execute("INSERT INTO pawbridge_community.private_note_members(member_id) VALUES (?)", member)
         }
@@ -80,27 +101,120 @@ class ContactCleanupRepositoryContractTest : ApiContractTestBase() {
     }
 
     @Test
-    fun `삭제 대기 확인이 실패할 때__제거하면__아무것도 바뀌지 않고 알리지 않는다`() {
+    fun `글과 댓글과 제보를 쓴 회원일 때__제거하면__숨겨 둔 것까지 지우고 커밋 뒤에 사진을 지우며 남의 글은 남긴다`() {
         // given
-        val before = ContractPostgres.snapshot()
+        seedPost(POST, GONE, imageUrls = "[\"p1\",\"p2\"]")
+        seedPost(POST + 1, GONE, imageUrls = "[\"p3\"]", deletedAt = "2026-01-01 00:00:00")
+        seedPost(POST + 2, STAYS, imageUrls = "[\"kept\"]")
+        seedComment(COMMENT, POST, STAYS)
+        seedComment(COMMENT + 1, POST + 2, GONE)
+        seedComment(COMMENT + 2, POST + 2, GONE, deletedAt = "2026-01-01 00:00:00")
+        seedComment(COMMENT + 3, POST + 2, STAYS)
+        seedReport(REPORT, GONE, "[\"r1\"]")
+        seedReport(REPORT + 1, STAYS, "[\"r2\"]")
+        var postsWhenRemoving = -1L
+        every { media.remove(any()) } answers {
+            postsWhenRemoving = count("SELECT count(*) FROM pawbridge_community.posts WHERE author_id = ?", GONE)
+        }
 
         // when
+        store.remove(GONE) {}
+
         // then
-        assertThatThrownBy { store.remove(GONE) { throw IllegalStateException("not pending") } }.isInstanceOf(IllegalStateException::class.java)
-        assertThat(ContractPostgres.snapshot() == before).isTrue()
+        assertThat(ids("posts", "post_id")).isEqualTo(listOf(POST + 2))
+        assertThat(ids("comments", "comment_id")).isEqualTo(listOf(COMMENT + 3))
+        assertThat(ids("animal_reports", "report_id")).isEqualTo(listOf(REPORT + 1))
+        assertThat(postsWhenRemoving).`as`("다른 연결에서도 글이 이미 없다").isZero()
+        verify(exactly = 1) { media.remove(match { it?.toSet() == setOf("p1", "p2", "p3", "r1") && it.size == 4 }) }
+    }
+
+    @Test
+    fun `다른 회원이 댓글을 저장하는 중일 때__제거하면__끝나기를 기다렸다가 그 댓글까지 지운다`() {
+        // given
+        seedPost(POST, GONE)
+
+        // when
+        whileUncommitted(
+            "SELECT 1 FROM pawbridge_community.posts WHERE post_id = $POST FOR KEY SHARE",
+            "INSERT INTO pawbridge_community.comments(post_id,author_id,content,created_at,updated_at) VALUES ($POST,$STAYS,'저장 중',now(),now())",
+        ) { store.remove(GONE) {} }
+
+        // then
+        assertThat(ids("comments", "comment_id")).isEmpty()
+    }
+
+    @Test
+    fun `정리가 도는 중일 때__그 회원이 새로 쓰면__정리가 끝나기를 기다렸다가 탈퇴한 회원으로 거부한다`() {
+        // given
+        seedUser(GONE, "탈퇴 회원")
+        execute("INSERT INTO pawbridge_user.contact_deletions(user_id) VALUES (?)", GONE)
+        val executor = Executors.newSingleThreadExecutor()
+        lateinit var writing: Future<Throwable?>
+
+        // when
+        // 정리가 회원 행을 잠근 뒤, 지우기 전에 저장이 들어온다.
+        store.remove(GONE) {
+            writing = executor.submit(Callable { catchThrowable { writeTx.executeWithoutResult { activeMembers.require(GONE) } } })
+            assertThatThrownBy { writing.get(700, TimeUnit.MILLISECONDS) }.isInstanceOf(TimeoutException::class.java)
+        }
+        val failure = writing.get(10, TimeUnit.SECONDS)
+        executor.shutdown()
+
+        // then
+        assertThat(failure).isInstanceOf(MemberInactiveException::class.java)
+    }
+
+    @Test
+    fun `글을 지우지 못할 때__제거하면__쪽지와 채팅까지 그대로 두고 사진도 지우지 않는다`() {
+        // given
+        seedPost(POST, GONE, imageUrls = "[\"p1\"]")
+
+        // when
+        val failure = ContractPostgres.withRevoked("DELETE", "pawbridge_community.posts") {
+            assertNoSideEffects { catchThrowable { store.remove(GONE) {} } }
+        }
+
+        // then
+        assertThat(failure).isInstanceOf(DataAccessException::class.java)
         assertThat(pushed).isEmpty()
+        verify(exactly = 0) { media.remove(any()) }
+    }
+
+    @Test
+    fun `삭제 대기 확인이 실패할 때__제거하면__아무것도 바뀌지 않고 알리지 않는다`() {
+        // given
+        val notPending = IllegalStateException("not pending")
+
+        // when
+        val failure = assertNoSideEffects { catchThrowable { store.remove(GONE) { throw notPending } } }
+
+        // then
+        assertThat(failure).isSameAs(notPending)
+        assertThat(pushed).isEmpty()
+        verify(exactly = 0) { media.remove(any()) }
     }
 
     @Test
     fun `알림 처리가 실패할 때__제거하면__커밋은 유지하고 예외를 밖으로 내지 않는다`() {
         // given
-        val failing = JdbcContactMemberCleanupStore(write, writeTx) { throw IllegalStateException("push down") }
+        val failing = JdbcContactMemberCleanupStore(write, writeTx, mapper, media) { throw IllegalStateException("push down") }
 
         // when
         failing.remove(GONE) {}
 
         // then
         assertThat(count("SELECT count(*) FROM pawbridge_community.private_note_members WHERE member_id = ?", GONE)).isZero()
+    }
+
+    private fun ids(table: String, column: String): List<Long> =
+        ContractPostgres.admin.queryForList("SELECT $column FROM pawbridge_community.$table ORDER BY $column", Long::class.java)
+
+    private fun seedReport(id: Long, author: Long, imageUrls: String) {
+        execute(
+            "INSERT INTO pawbridge_community.animal_reports(report_id,author_id,report_kind,description,image_urls,occurred_on," +
+                "region,species,created_at,updated_at) VALUES (?,?,'MISSING','정리 제보',?::json,'2026-01-01','강남구','개',now(),now())",
+            id, author, imageUrls,
+        )
     }
 
     private fun seedNote(note: UUID, sender: Long, recipient: Long, both: Boolean) {
@@ -139,5 +253,8 @@ class ContactCleanupRepositoryContractTest : ApiContractTestBase() {
     private companion object {
         const val GONE = 9_924_001L
         const val STAYS = 9_924_002L
+        const val POST = 9_924_100L
+        const val COMMENT = 9_924_200L
+        const val REPORT = 9_924_300L
     }
 }

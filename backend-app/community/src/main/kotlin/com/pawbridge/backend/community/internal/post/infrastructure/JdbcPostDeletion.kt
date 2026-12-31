@@ -1,88 +1,42 @@
 package com.pawbridge.backend.community.internal.post.infrastructure
 
+import com.fasterxml.jackson.databind.ObjectMapper
 import com.pawbridge.backend.community.internal.post.application.PostDeletion
 import com.pawbridge.backend.community.internal.post.application.PostNotFoundException
 import com.pawbridge.backend.community.internal.post.domain.PostOwnership
-import java.sql.Connection
-import java.sql.PreparedStatement
-import java.sql.SQLException
-import java.time.Clock
-import java.time.LocalDateTime
 import org.springframework.jdbc.core.JdbcOperations
-import org.springframework.jdbc.core.PreparedStatementCreator
 import org.springframework.jdbc.core.ResultSetExtractor
-import org.springframework.transaction.support.TransactionCallback
+import org.springframework.jdbc.core.RowMapper
 import org.springframework.transaction.support.TransactionOperations
 
 class JdbcPostDeletion(
     private val jdbc: JdbcOperations,
     private val transactions: TransactionOperations,
-    private val clock: Clock,
+    private val objectMapper: ObjectMapper,
 ) : PostDeletion {
 
-    override fun delete(postId: Long, authorId: Long) {
-        transactions.execute(
-            TransactionCallback<Any?> {
-                deleteInTransaction(postId, authorId)
-                null
-            },
-        )
-    }
-
-    private fun deleteInTransaction(postId: Long, authorId: Long) {
-        val storedAuthor: Long? = jdbc.query(
-            PreparedStatementCreator { connection -> prepare(connection, LOCK_POST, postId) },
-            ResultSetExtractor { row -> if (row.next()) row.getLong("author_id") else null },
-        )
-        if (storedAuthor == null) {
-            throw PostNotFoundException()
+    override fun delete(postId: Long, authorId: Long): List<String?>? =
+        transactions.execute {
+            // 글을 잠그면 저장 중인 댓글이 끝나기를 기다리고, 그 뒤의 댓글은 글이 없어 거부된다(JdbcCommentWriter).
+            val storedAuthor = jdbc.query(LOCK_POST, RowMapper { row, _ -> row.getLong("author_id") }, postId)
+                .firstOrNull() ?: throw PostNotFoundException()
+            PostOwnership.requireAuthor(storedAuthor, authorId)
+            jdbc.update(DELETE_COMMENTS, postId)
+            // 검색 문서는 외래키(ON DELETE CASCADE)로 함께 지워진다.
+            jdbc.query(
+                DELETE_POST,
+                ResultSetExtractor { rows ->
+                    rows.next()
+                    objectMapper.readPostImageUrls(rows.getString("image_urls"))
+                },
+                postId,
+            )
         }
-        PostOwnership.requireAuthor(storedAuthor, authorId)
-        val deletedAt = LocalDateTime.now(clock)
-        val updatedAt = LocalDateTime.now(clock)
-        val changed = jdbc.update(
-            PreparedStatementCreator { connection ->
-                prepare(connection, DELETE_POST, deletedAt, updatedAt, postId, authorId)
-            },
-        )
-        if (changed != 1) {
-            throw PostNotFoundException()
-        }
-        // A soft delete does not trigger the search table's ON DELETE CASCADE.
-        jdbc.update(PreparedStatementCreator { connection -> prepare(connection, DELETE_SEARCH, postId) })
-    }
-
-    private fun prepare(connection: Connection, sql: String, vararg values: Any?): PreparedStatement {
-        val statement = connection.prepareStatement(sql)
-        try {
-            for (index in values.indices) {
-                statement.setObject(index + 1, values[index])
-            }
-            return statement
-        } catch (failure: Exception) {
-            try {
-                statement.close()
-            } catch (closeFailure: SQLException) {
-                failure.addSuppressed(closeFailure)
-            }
-            throw failure
-        }
-    }
 
     private companion object {
-        private val LOCK_POST = """
-            SELECT author_id FROM pawbridge_community.posts
-            WHERE post_id = ? AND deleted_at IS NULL
-            FOR UPDATE
-        """.trimIndent() + "\n"
-
-        private val DELETE_POST = """
-            UPDATE pawbridge_community.posts
-            SET deleted_at = ?, updated_at = ?
-            WHERE post_id = ? AND author_id = ? AND deleted_at IS NULL
-        """.trimIndent() + "\n"
-
-        private const val DELETE_SEARCH =
-            "DELETE FROM pawbridge_community.post_search_documents WHERE post_id = ?"
+        private const val LOCK_POST =
+            "SELECT author_id FROM pawbridge_community.posts WHERE post_id = ? AND deleted_at IS NULL FOR UPDATE"
+        private const val DELETE_COMMENTS = "DELETE FROM pawbridge_community.comments WHERE post_id = ?"
+        private const val DELETE_POST = "DELETE FROM pawbridge_community.posts WHERE post_id = ? RETURNING image_urls"
     }
 }

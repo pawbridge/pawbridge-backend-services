@@ -1,9 +1,22 @@
 package com.pawbridge.backend.contract
 
+import com.pawbridge.backend.community.internal.application.MemberInactiveException
+import com.pawbridge.backend.community.internal.application.WriteRateLimit
+import com.pawbridge.backend.community.internal.post.application.CreatePost
+import com.pawbridge.backend.community.internal.post.application.PostMediaRemover
+import com.pawbridge.backend.community.internal.post.application.PostMediaUploader
+import com.pawbridge.backend.community.internal.post.application.PostUpload
+import com.pawbridge.backend.community.internal.post.application.PostWriter
+import com.pawbridge.backend.community.internal.post.domain.PostBoardType
+import com.pawbridge.backend.user.api.ContactMemberQuery
+import com.pawbridge.backend.user.internal.deletion.application.UserDeletion
+import java.time.Clock
 import org.assertj.core.api.Assertions.assertThat
+import org.assertj.core.api.Assertions.catchThrowable
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
+import org.springframework.beans.factory.annotation.Autowired
 
 /**
  * Creating and reading a post through the whole application (replaces the packaged F3 smoke).
@@ -12,6 +25,21 @@ import org.junit.jupiter.api.Test
  * application role holds only the column privileges of `schema/app-grants.sql`.
  */
 class PostCreateContractTest : ApiContractTestBase() {
+    @Autowired
+    private lateinit var uploader: PostMediaUploader
+
+    @Autowired
+    private lateinit var remover: PostMediaRemover
+
+    @Autowired
+    private lateinit var members: ContactMemberQuery
+
+    @Autowired
+    private lateinit var writer: PostWriter
+
+    @Autowired
+    private lateinit var deletion: UserDeletion
+
     @BeforeEach
     fun seedAuthor() {
         seedUser(AUTHOR, NICKNAME)
@@ -135,7 +163,7 @@ class PostCreateContractTest : ApiContractTestBase() {
     }
 
     @Test
-    fun `1분에 글을 다섯 번 썼을 때__사진을 올리는 글이나 수정을 보내면__429이고 저장소와 DB가 그대로며 다른 회원은 쓴다`() {
+    fun `1분에 글을 다섯 번 썼을 때__사진을 올리는 글이나 수정을 보내면__429이고 저장소와 DB가 그대로다`() {
         // given
         val token = accessToken(AUTHOR)
         val photo = listOf(Upload("a.jpg", "image/jpeg", jpeg("over-limit")))
@@ -145,17 +173,28 @@ class PostCreateContractTest : ApiContractTestBase() {
         val postId = posts.first().data.get("postId").asLong()
 
         // when
+        val another = assertNoSideEffects { create(token, files = photo) }
+        val replacement = assertNoSideEffects { multipart("PUT", "/api/v1/posts/$postId", emptyMap(), photo, token) }
+
         // then
-        assertNoSideEffects {
-            val another = create(token, files = photo)
-            val replacement = multipart("PUT", "/api/v1/posts/$postId", emptyMap(), photo, token)
-            for (refused in listOf(another, replacement)) {
-                assertThat(refused.status).isEqualTo(429)
-                assertThat(refused.message)
-                    .isEqualTo("글 작성과 사진 교체는 1분에 5번, 하루에 20번까지 할 수 있습니다. 잠시 후 다시 시도해 주세요.")
-            }
+        for (refused in listOf(another, replacement)) {
+            assertThat(refused.status).isEqualTo(429)
+            assertThat(refused.message)
+                .isEqualTo("글 작성과 사진 교체는 1분에 5번, 하루에 20번까지 할 수 있습니다. 잠시 후 다시 시도해 주세요.")
         }
-        assertThat(create(accessToken(OTHER_AUTHOR)).status).isEqualTo(200)
+    }
+
+    @Test
+    fun `다른 회원이 작성 한도를 채웠을 때__글을 작성하면__영향 없이 저장된다`() {
+        // given
+        seedUser(OTHER_AUTHOR, "다른 작성자")
+        repeat(5) { create(accessToken(AUTHOR)) }
+
+        // when
+        val reply = create(accessToken(OTHER_AUTHOR))
+
+        // then
+        assertThat(reply.status).isEqualTo(200)
     }
 
     @Test
@@ -239,6 +278,44 @@ class PostCreateContractTest : ApiContractTestBase() {
         // then
         assertThat(failed.status).isEqualTo(500)
         assertThat(recovered.data.get("authorNickname").asText()).isEqualTo(NICKNAME)
+    }
+
+    @Test
+    fun `탈퇴 처리 중이거나 탈퇴한 회원일 때__남은 토큰으로 사진과 함께 글을 작성하면__403이고 사진도 글도 남기지 않는다`() {
+        // given
+        val token = accessToken(AUTHOR)
+        val photo = listOf(Upload("one.jpg", "image/jpeg", jpeg("one")))
+        execute("INSERT INTO pawbridge_user.contact_deletions(user_id) VALUES (?)", AUTHOR)
+
+        // when
+        val withdrawing = assertNoSideEffects { create(token, files = photo) }
+        execute("DELETE FROM pawbridge_user.users WHERE user_id = ?", AUTHOR)
+        val withdrawn = assertNoSideEffects { create(token, files = photo) }
+
+        // then
+        for (reply in listOf(withdrawing, withdrawn)) {
+            assertThat(reply.status).isEqualTo(403)
+            assertThat(reply.message).isEqualTo("이용할 수 없는 회원입니다.")
+        }
+    }
+
+    @Test
+    fun `사진을 올리는 동안 회원이 삭제됐을 때__글을 작성하면__거부하고 글도 사진도 남기지 않는다`() {
+        // given
+        val interrupted = object : PostMediaUploader {
+            override fun upload(uploads: List<PostUpload>?): List<String> = uploader.upload(uploads).also { deletion.delete(AUTHOR) }
+        }
+        val create = CreatePost(interrupted, remover, members, writer, WriteRateLimit(Clock.systemUTC()))
+        val photo = PostUpload("one.jpg", "image/jpeg", jpeg("one").size.toLong(), PostUpload.Content { jpeg("one").inputStream() })
+
+        // when
+        val failure = catchThrowable { create.create(AUTHOR, "제목", "본문", PostBoardType.COMMUNICATION, listOf(photo)) }
+
+        // then
+        assertThat(failure).isInstanceOf(MemberInactiveException::class.java)
+        assertThat(ContractFakeS3.requestCount("PUT")).isOne()
+        assertThat(ContractFakeS3.objects()).isEmpty()
+        assertThat(count("SELECT count(*) FROM pawbridge_community.posts WHERE author_id = ?", AUTHOR)).isZero()
     }
 
     @Test

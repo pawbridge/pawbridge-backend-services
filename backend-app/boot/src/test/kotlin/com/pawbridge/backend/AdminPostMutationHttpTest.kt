@@ -230,7 +230,7 @@ class AdminPostMutationHttpTest {
         // given
         every { reader.findById(42) } returns Optional.of(existing)
         justRun { remover.remove(any()) }
-        justRun { deletion.delete(any(), any()) }
+        every { deletion.delete(any(), any()) } returns existing.imageUrls()
 
         // when
         val first = mvc.perform(delete("$ROOT/42").header("Authorization", admin()))

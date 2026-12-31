@@ -1,8 +1,8 @@
 package com.pawbridge.backend.community.internal.post.infrastructure
 
 import com.fasterxml.jackson.core.JsonProcessingException
-import com.fasterxml.jackson.core.type.TypeReference
 import com.fasterxml.jackson.databind.ObjectMapper
+import com.pawbridge.backend.community.internal.application.ActiveMemberLock
 import com.pawbridge.backend.community.internal.post.application.PostModification
 import com.pawbridge.backend.community.internal.post.application.PostNotFoundException
 import com.pawbridge.backend.community.internal.post.application.PostSnapshot
@@ -26,6 +26,7 @@ class JdbcPostWriter(
     private val transactions: TransactionOperations,
     private val objectMapper: ObjectMapper,
     private val clock: Clock,
+    private val activeMembers: ActiveMemberLock,
 ) : PostWriter, PostModification, AutoCloseable {
 
     private val terms = KoreanSearchTerms()
@@ -43,6 +44,7 @@ class JdbcPostWriter(
     }
 
     private fun write(post: PostToCreate): PostSnapshot {
+        activeMembers.require(post.authorId())
         val now = LocalDateTime.now(clock)
         val postId: Long? = jdbc.query(
             PreparedStatementCreator { connection ->
@@ -117,7 +119,7 @@ class JdbcPostWriter(
                     row.getString("title"),
                     row.getString("content"),
                     row.getString("board_type"),
-                    images(row.getString("image_urls")),
+                    objectMapper.readPostImageUrls(row.getString("image_urls")),
                     row.getObject("created_at", LocalDateTime::class.java),
                     row.getObject("updated_at", LocalDateTime::class.java),
                 )
@@ -165,17 +167,6 @@ class JdbcPostWriter(
             current.createdAt(),
             current.updatedAt(),
         )
-    }
-
-    private fun images(value: String?): List<String>? {
-        if (value == null || value.isEmpty()) {
-            return emptyList()
-        }
-        try {
-            return objectMapper.readValue(value, IMAGE_URLS_TYPE)
-        } catch (failure: JsonProcessingException) {
-            throw IllegalStateException("Failed to read post image URLs", failure)
-        }
     }
 
     // Search recovery shares this writer's exact upsert and analyzer; it owns no second analyzer lifecycle.
@@ -253,7 +244,5 @@ class JdbcPostWriter(
             UPDATE pawbridge_community.posts SET title = ?, content = ?, image_urls = CAST(? AS json), updated_at = ?
             WHERE post_id = ? AND author_id = ? AND deleted_at IS NULL
         """.trimIndent() + "\n"
-
-        private val IMAGE_URLS_TYPE = object : TypeReference<List<String>>() {}
     }
 }

@@ -1,6 +1,7 @@
 package com.pawbridge.backend.contract
 
 import com.fasterxml.jackson.databind.ObjectMapper
+import com.pawbridge.backend.community.internal.application.ActiveMemberLock
 import com.pawbridge.backend.community.internal.application.CommunityInvalidRequestException
 import com.pawbridge.backend.community.internal.post.application.AdminPostStatisticsQuery
 import com.pawbridge.backend.community.internal.post.application.PostNotFoundException
@@ -17,6 +18,7 @@ import com.pawbridge.backend.community.internal.post.infrastructure.JdbcPostSear
 import com.pawbridge.backend.community.internal.post.infrastructure.JdbcPostWriter
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
+import org.assertj.core.api.Assertions.catchThrowable
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Tag
@@ -33,7 +35,7 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
 
-/** The post repositories called directly: write, update, soft delete, read, page, search and the admin statistics. */
+/** 글의 DB 코드를 직접 부르는 시험. 저장, 수정, 삭제, 조회, 쪽, 검색과 관리자 통계를 실제 PostgreSQL에서 본다. */
 class PostRepositoryContractTest : PostContractTestBase() {
     @Autowired
     @Qualifier("writeJdbc")
@@ -54,6 +56,9 @@ class PostRepositoryContractTest : PostContractTestBase() {
     @Autowired
     private lateinit var mapper: ObjectMapper
 
+    @Autowired
+    private lateinit var activeMembers: ActiveMemberLock
+
     /** 10:02 in Korea, 01:02 in UTC: what is stored must be the Korean wall clock in every JVM zone. */
     private val clock: Clock = Clock.fixed(Instant.parse("2026-03-05T01:02:03.456789Z"), SEOUL)
     private lateinit var writer: JdbcPostWriter
@@ -63,7 +68,7 @@ class PostRepositoryContractTest : PostContractTestBase() {
     fun build() {
         seedUser(AUTHOR, "저장소 작성자")
         seedUser(OTHER, "저장소 타인")
-        writer = JdbcPostWriter(write, writeTx, mapper, clock)
+        writer = JdbcPostWriter(write, writeTx, mapper, clock, activeMembers)
         reader = JdbcPostReader(read, readTx, mapper)
     }
 
@@ -136,25 +141,39 @@ class PostRepositoryContractTest : PostContractTestBase() {
     }
 
     @Test
-    @Tag("timezone-sensitive")
-    fun `작성자의 활성 글일 때__삭제하면__논리 삭제하고 검색 문서를 지우며 남의 글과 이미 지운 글은 거부한다`() {
+    fun `댓글이 달린 글일 때__삭제하면__그 글과 댓글과 검색 문서만 지우고 사진 주소를 준다`() {
         // given
-        val id = writer.create(PostToCreate(AUTHOR, "삭제 제목", "삭제 본문", PostBoardType.COMMUNICATION, emptyList())).postId()
-        val deletion = JdbcPostDeletion(write, writeTx, clock)
+        val id = writer.create(PostToCreate(AUTHOR, "삭제 제목", "삭제 본문", PostBoardType.COMMUNICATION, listOf("u1", "u2"))).postId()
+        val neighbor = writer.create(PostToCreate(AUTHOR, "이웃 제목", "이웃 본문", PostBoardType.COMMUNICATION, emptyList())).postId()
+        seedComment(COMMENT_BASE + 1, id, OTHER)
+        seedComment(COMMENT_BASE + 2, id, AUTHOR, deletedAt = "2025-02-01 00:00:00")
+        seedComment(COMMENT_BASE + 3, neighbor, OTHER)
 
         // when
-        assertThatThrownBy { deletion.delete(id, OTHER) }.isInstanceOf(PostNotOwnedException::class.java)
-        val untouched = postRow(id).get("deleted_at").isNull to searchDocumentCount(id)
-        deletion.delete(id, AUTHOR)
-        val stored = postRow(id)
+        val images = JdbcPostDeletion(write, writeTx, mapper).delete(id, AUTHOR)
 
         // then
-        assertThat(untouched).isEqualTo(true to 1L)
-        assertThat(stored.get("deleted_at").asText()).isEqualTo("2026-03-05T10:02:03.456789")
-        assertThat(stored.get("updated_at").asText()).isEqualTo("2026-03-05T10:02:03.456789")
+        assertThat(images).isEqualTo(listOf("u1", "u2"))
+        assertThat(count("SELECT count(*) FROM pawbridge_community.posts WHERE post_id = ?", id)).isZero()
+        assertThat(count("SELECT count(*) FROM pawbridge_community.comments WHERE post_id = ?", id)).isZero()
         assertThat(searchDocumentCount(id)).isZero()
-        assertThatThrownBy { deletion.delete(id, AUTHOR) }.isInstanceOf(PostNotFoundException::class.java)
-        assertThatThrownBy { deletion.delete(POST_BASE + 99, AUTHOR) }.isInstanceOf(PostNotFoundException::class.java)
+        assertThat(postRow(neighbor).get("title").asText()).isEqualTo("이웃 제목")
+        assertThat(count("SELECT count(*) FROM pawbridge_community.comments WHERE post_id = ?", neighbor)).isOne()
+    }
+
+    @Test
+    fun `다른 곳에서 같은 글을 지우는 중일 때__삭제하면__끝나기를 기다렸다가 글이 없다고 한다`() {
+        // given
+        val id = writer.create(PostToCreate(AUTHOR, "동시에 지울 글", "본문", PostBoardType.COMMUNICATION, listOf("u1"))).postId()
+        val deletion = JdbcPostDeletion(write, writeTx, mapper)
+
+        // when
+        val failure = whileUncommitted("DELETE FROM pawbridge_community.posts WHERE post_id = $id") {
+            catchThrowable { deletion.delete(id, AUTHOR) }
+        }
+
+        // then
+        assertThat(failure).isInstanceOf(PostNotFoundException::class.java)
     }
 
     // ---- read --------------------------------------------------------------------------------------------
@@ -214,7 +233,7 @@ class PostRepositoryContractTest : PostContractTestBase() {
         val bodyHit = writer.create(PostToCreate(AUTHOR, "다른 제목", "강아지 이야기", PostBoardType.COMMUNICATION, emptyList())).postId()
         val gone = writer.create(PostToCreate(AUTHOR, "강아지 삭제", "본문", PostBoardType.COMMUNICATION, emptyList())).postId()
         writer.create(PostToCreate(AUTHOR, "고양이", "무관", PostBoardType.COMMUNICATION, emptyList()))
-        JdbcPostDeletion(write, writeTx, clock).delete(gone, AUTHOR)
+        JdbcPostDeletion(write, writeTx, mapper).delete(gone, AUTHOR)
         val search = JdbcPostSearchReader(read, readTx, mapper)
 
         for (index in 1..10) {
@@ -317,5 +336,6 @@ class PostRepositoryContractTest : PostContractTestBase() {
         const val AUTHOR = 9_921_001L
         const val OTHER = 9_921_002L
         const val POST_BASE = 9_921_100L
+        const val COMMENT_BASE = 9_921_200L
     }
 }

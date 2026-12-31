@@ -1,6 +1,8 @@
 package com.pawbridge.backend.contract
 
 import com.fasterxml.jackson.databind.ObjectMapper
+import com.pawbridge.backend.community.internal.application.ActiveMemberLock
+import com.pawbridge.backend.community.internal.application.MemberInactiveException
 import com.pawbridge.backend.community.internal.application.WriteRateLimit
 import com.pawbridge.backend.community.internal.application.WriteRateLimitExceededException
 import com.pawbridge.backend.community.internal.post.application.PostMediaRemover
@@ -11,6 +13,8 @@ import com.pawbridge.backend.community.internal.report.application.AnimalReports
 import com.pawbridge.backend.community.internal.report.application.AnimalReports.Filter
 import com.pawbridge.backend.community.internal.report.application.AnimalReports.Kind
 import com.pawbridge.backend.community.internal.report.infrastructure.JdbcAnimalReports
+import com.pawbridge.backend.user.api.ContactMember
+import com.pawbridge.backend.user.api.ContactMemberQuery
 import com.pawbridge.backend.user.api.UserNicknameQuery
 import io.mockk.clearMocks
 import io.mockk.every
@@ -28,14 +32,16 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.beans.factory.annotation.Qualifier
+import org.springframework.dao.DataAccessException
 import org.springframework.http.HttpStatus
 import org.springframework.jdbc.core.JdbcTemplate
+import org.springframework.transaction.support.TransactionSynchronizationManager
 import org.springframework.transaction.support.TransactionTemplate
 import org.springframework.web.server.ResponseStatusException
 
 /**
- * The animal report repository called directly: list filters and paging, detail, insert, update and soft delete on the
- * real table. The nickname lookup, the photo upload and the photo removal are mocks.
+ * 실종·목격 제보의 DB 코드를 직접 부르는 시험. 목록 조건과 쪽, 단건, 저장, 수정, 삭제를 실제 PostgreSQL에서 본다.
+ * 작성자 이름 조회와 사진 올리기, 지우기는 대역을 쓴다.
  */
 class AnimalReportRepositoryContractTest : ApiContractTestBase() {
     @Autowired
@@ -60,6 +66,8 @@ class AnimalReportRepositoryContractTest : ApiContractTestBase() {
     /** 10:02 in Korea, 01:02 in UTC: what is stored must be the Korean wall clock in every JVM zone. */
     private val clock: Clock = Clock.fixed(Instant.parse("2026-03-05T01:02:03.456789Z"), ZoneId.of("Asia/Seoul"))
     private val users = mockk<UserNicknameQuery>()
+    private val members = mockk<ContactMemberQuery>()
+    private val activeMembers = mockk<ActiveMemberLock>(relaxed = true)
     private val uploads = mockk<PostMediaUploader>()
     private val remover = mockk<PostMediaRemover>(relaxed = true)
     private lateinit var reports: JdbcAnimalReports
@@ -67,8 +75,9 @@ class AnimalReportRepositoryContractTest : ApiContractTestBase() {
     @BeforeEach
     fun build() {
         every { users.findNicknames(any()) } answers { firstArg<Collection<Long>>().associateWith { "닉네임 $it" } }
+        every { members.get(any()) } answers { ContactMember(firstArg(), "닉네임 ${firstArg<Long>()}", true, false) }
         every { uploads.upload(any()) } returns listOf("https://fixture.invalid/p1.png")
-        reports = JdbcAnimalReports(read, write, readTx, writeTx, users, uploads, remover, mapper, clock, WriteRateLimit(clock))
+        reports = JdbcAnimalReports(read, write, readTx, writeTx, users, members, activeMembers, uploads, remover, mapper, clock, WriteRateLimit(clock))
     }
 
     @Test
@@ -269,6 +278,7 @@ class AnimalReportRepositoryContractTest : ApiContractTestBase() {
         seedReport(1, description = "수정 전")
         val failure = IllegalStateException("down")
         every { users.findNicknames(any()) } throws failure
+        every { members.get(any()) } throws failure
 
         // when
         val created = assertNoSideEffects { catchThrowable { reports.create(draft(), null, AUTHOR) } }
@@ -278,6 +288,32 @@ class AnimalReportRepositoryContractTest : ApiContractTestBase() {
         assertThat(created).isSameAs(failure)
         assertThat(updated).isSameAs(failure)
         verify(exactly = 0) { uploads.upload(any()) }
+    }
+
+    @Test
+    fun `탈퇴한 회원일 때__남은 토큰으로 작성하면__거부하고 사진도 행도 남기지 않는다`() {
+        // given
+        every { members.get(AUTHOR) } returns ContactMember(AUTHOR, "탈퇴한 회원", false, false)
+
+        // when
+        val failure = assertNoSideEffects { catchThrowable { reports.create(draft(), null, AUTHOR) } }
+
+        // then
+        assertThat(failure).isInstanceOf(MemberInactiveException::class.java)
+        verify(exactly = 0) { uploads.upload(any()) }
+    }
+
+    @Test
+    fun `사진을 올리는 동안 탈퇴했을 때__작성하면__올린 사진을 지우고 거부하며 행을 남기지 않는다`() {
+        // given
+        every { activeMembers.require(AUTHOR) } throws MemberInactiveException()
+
+        // when
+        val failure = assertNoSideEffects { catchThrowable { reports.create(draft(), null, AUTHOR) } }
+
+        // then
+        assertThat(failure).isInstanceOf(MemberInactiveException::class.java)
+        verify(exactly = 1) { remover.remove(listOf("https://fixture.invalid/p1.png")) }
     }
 
     @Test
@@ -325,22 +361,82 @@ class AnimalReportRepositoryContractTest : ApiContractTestBase() {
     }
 
     @Test
-    fun `작성자가 아닌 사람이 삭제하면__403이고 작성자가 삭제하면__논리 삭제되며 다시 삭제하면 404이다`() {
+    fun `사진이 있는 제보일 때__작성자가 삭제하면__그 행만 지우고 커밋한 뒤에 사진을 지운다`() {
+        // given
+        val photo = PostUpload("a.png", "image/png", 12, PostUpload.Content { PNG.inputStream() })
+        val id = reports.create(draft(), listOf(photo), AUTHOR).reportId!!
+        val other = reports.create(draft(), null, OTHER).reportId!!
+        val transactionWhenRemoving = ArrayList<Boolean>()
+        every { remover.remove(any()) } answers { transactionWhenRemoving.add(TransactionSynchronizationManager.isActualTransactionActive()) }
+
+        // when
+        reports.delete(id, AUTHOR)
+
+        // then
+        assertThat(reportIds()).isEqualTo(listOf(other))
+        verify(exactly = 1) { remover.remove(listOf("https://fixture.invalid/p1.png")) }
+        assertThat(transactionWhenRemoving).containsExactly(false)
+    }
+
+    @Test
+    fun `남의 제보이거나 없는 제보일 때__삭제하면__403이나 404이고 행도 사진도 그대로다`() {
         // given
         seedReport(1)
 
         // when
-        assertThatThrownBy { reports.delete(REPORT_BASE + 1, OTHER) }.isStatus(HttpStatus.FORBIDDEN)
-        val untouched = scalar("SELECT deleted_at FROM pawbridge_community.animal_reports WHERE report_id = ?", REPORT_BASE + 1)
-        reports.delete(REPORT_BASE + 1, AUTHOR)
-        val stored = row("pawbridge_community.animal_reports", "report_id", REPORT_BASE + 1)
+        val foreign = assertNoSideEffects { catchThrowable { reports.delete(REPORT_BASE + 1, OTHER) } }
+        val missing = assertNoSideEffects { catchThrowable { reports.delete(MISSING_REPORT, AUTHOR) } }
 
         // then
-        assertThat(untouched).isNull()
-        assertThat(stored.get("deleted_at").asText()).isEqualTo("2026-03-05T10:02:03.456789")
-        assertThatThrownBy { reports.delete(REPORT_BASE + 1, AUTHOR) }.isStatus(HttpStatus.NOT_FOUND)
-        assertThat(reports.list(Filter(0, 12, null, null, null, null, null, null, null)).content).isEmpty()
+        assertThat(foreign).isStatus(HttpStatus.FORBIDDEN)
+        assertThat(missing).isStatus(HttpStatus.NOT_FOUND)
+        verify(exactly = 0) { remover.remove(any()) }
     }
+
+    @Test
+    fun `제보를 지우지 못할 때__삭제하면__사진도 지우지 않는다`() {
+        // given
+        seedReport(1)
+
+        // when
+        val failure = ContractPostgres.withRevoked("DELETE", "pawbridge_community.animal_reports") {
+            assertNoSideEffects { catchThrowable { reports.delete(REPORT_BASE + 1, AUTHOR) } }
+        }
+
+        // then
+        assertThat(failure).isInstanceOf(DataAccessException::class.java)
+        verify(exactly = 0) { remover.remove(any()) }
+    }
+
+    @Test
+    fun `다른 곳에서 같은 제보를 지우는 중일 때__삭제하면__끝나기를 기다렸다가 404이고 사진을 또 지우지 않는다`() {
+        // given
+        seedReport(1)
+
+        // when
+        val failure = whileUncommitted(DELETE_FIRST_REPORT) { catchThrowable { reports.delete(REPORT_BASE + 1, AUTHOR) } }
+
+        // then
+        assertThat(failure).isStatus(HttpStatus.NOT_FOUND)
+        verify(exactly = 0) { remover.remove(any()) }
+    }
+
+    @Test
+    fun `다른 곳에서 같은 제보를 지우는 중일 때__수정하면__끝나기를 기다렸다가 404이다`() {
+        // given
+        seedReport(1)
+
+        // when
+        val failure = whileUncommitted(DELETE_FIRST_REPORT) {
+            catchThrowable { reports.update(REPORT_BASE + 1, draft(description = "늦은 수정"), null, AUTHOR) }
+        }
+
+        // then
+        assertThat(failure).isStatus(HttpStatus.NOT_FOUND)
+    }
+
+    private fun reportIds(): List<Long> =
+        ContractPostgres.admin.queryForList("SELECT report_id FROM pawbridge_community.animal_reports ORDER BY report_id", Long::class.java)
 
     private fun org.assertj.core.api.AbstractThrowableAssert<*, *>.isStatus(status: HttpStatus) {
         this.isInstanceOfSatisfying(ResponseStatusException::class.java) { assertThat(it.statusCode).isEqualTo(status) }
@@ -394,6 +490,7 @@ class AnimalReportRepositoryContractTest : ApiContractTestBase() {
         const val OTHER = 9_923_002L
         const val REPORT_BASE = 9_923_100L
         const val MISSING_REPORT = REPORT_BASE + 99
+        const val DELETE_FIRST_REPORT = "DELETE FROM pawbridge_community.animal_reports WHERE report_id = $REPORT_BASE + 1"
 
         /** A PNG signature: the media check reads the first bytes only. */
         val PNG = byteArrayOf(0x89.toByte(), 'P'.code.toByte(), 'N'.code.toByte(), 'G'.code.toByte(), 13, 10, 0x1a, 10, 0, 0, 0, 0)

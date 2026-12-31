@@ -8,8 +8,6 @@ import com.pawbridge.backend.community.internal.post.infrastructure.PostgresqlRo
 import java.sql.Connection
 import java.sql.PreparedStatement
 import java.sql.SQLException
-import java.time.Clock
-import java.time.LocalDateTime
 import org.springframework.jdbc.core.JdbcOperations
 import org.springframework.jdbc.core.PreparedStatementCreator
 import org.springframework.jdbc.core.ResultSetExtractor
@@ -19,7 +17,6 @@ import org.springframework.transaction.support.TransactionOperations
 class JdbcCommentDeletion(
     private val jdbc: JdbcOperations,
     private val transactions: TransactionOperations,
-    private val clock: Clock,
 ) : CommentDeletion {
 
     override fun delete(commentId: Long, authorId: Long) {
@@ -49,17 +46,10 @@ class JdbcCommentDeletion(
             throw CommentNotFoundException()
         }
         CommentOwnership.requireAuthor(storedAuthor, authorId)
-        val deletedAt = LocalDateTime.now(clock)
-        val updatedAt = LocalDateTime.now(clock)
-        // Legacy permits two deletes that both observed an active comment to succeed.
-        // Update only the dates so a concurrent content edit is not overwritten.
-        val changed = jdbc.update(
-            PreparedStatementCreator { connection ->
-                prepare(connection, DELETE_COMMENT, deletedAt, updatedAt, commentId)
-            },
-        )
-        if (changed != 1) {
-            throw IllegalStateException("Comment deletion updated an unexpected number of rows")
+        val deleted = jdbc.update(PreparedStatementCreator { connection -> prepare(connection, DELETE_COMMENT, commentId) })
+        // 확인한 뒤 다른 요청이 먼저 지운 경우다.
+        if (deleted != 1) {
+            throw CommentNotFoundException()
         }
     }
 
@@ -86,10 +76,6 @@ class JdbcCommentDeletion(
             WHERE comment_id = ? AND deleted_at IS NULL
         """.trimIndent() + "\n"
 
-        private val DELETE_COMMENT = """
-            UPDATE pawbridge_community.comments
-            SET deleted_at = ?, updated_at = ?
-            WHERE comment_id = ?
-        """.trimIndent() + "\n"
+        private const val DELETE_COMMENT = "DELETE FROM pawbridge_community.comments WHERE comment_id = ?"
     }
 }

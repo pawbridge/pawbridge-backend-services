@@ -1,5 +1,6 @@
 package com.pawbridge.backend.boot.configuration
 
+import com.pawbridge.backend.community.internal.application.ActiveMemberLock
 import com.pawbridge.backend.community.internal.application.WriteRateLimit
 import com.pawbridge.backend.community.internal.comment.application.CommentDeletion
 import com.pawbridge.backend.community.internal.comment.application.CommentModification
@@ -13,6 +14,7 @@ import com.pawbridge.backend.community.internal.comment.web.CommentCreateControl
 import com.pawbridge.backend.community.internal.comment.web.CommentDeleteController
 import com.pawbridge.backend.community.internal.comment.web.CommentUpdateController
 import com.pawbridge.backend.community.internal.post.application.PostReader
+import com.pawbridge.backend.user.api.ContactMemberQuery
 import com.pawbridge.backend.user.api.UserNicknameQuery
 import org.springframework.beans.factory.annotation.Qualifier
 import org.springframework.context.annotation.Bean
@@ -30,18 +32,19 @@ class CommentWriteConfiguration {
         @Qualifier("writeJdbc") jdbc: JdbcTemplate,
         @Qualifier("writeTransaction") transaction: TransactionTemplate,
         @Qualifier("serviceClock") clock: Clock,
+        activeMembers: ActiveMemberLock,
     ): JdbcCommentWriter {
-        return JdbcCommentWriter(jdbc, transaction, clock)
+        return JdbcCommentWriter(jdbc, transaction, clock, activeMembers)
     }
 
     @Bean
     fun createComment(
         posts: PostReader,
-        users: UserNicknameQuery,
+        members: ContactMemberQuery,
         comments: CommentWriter,
         writeRateLimit: WriteRateLimit,
     ): CreateComment {
-        return CreateComment(posts, users, comments, writeRateLimit)
+        return CreateComment(posts, members, comments, writeRateLimit)
     }
 
     @Bean
@@ -53,9 +56,8 @@ class CommentWriteConfiguration {
     fun commentDeletion(
         @Qualifier("writeJdbc") jdbc: JdbcTemplate,
         @Qualifier("writeTransaction") transaction: TransactionTemplate,
-        @Qualifier("serviceClock") clock: Clock,
     ): CommentDeletion {
-        return JdbcCommentDeletion(jdbc, transaction, clock)
+        return JdbcCommentDeletion(jdbc, transaction)
     }
 
     @Bean

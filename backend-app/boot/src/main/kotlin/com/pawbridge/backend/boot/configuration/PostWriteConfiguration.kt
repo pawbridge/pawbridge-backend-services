@@ -2,7 +2,9 @@ package com.pawbridge.backend.boot.configuration
 
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.pawbridge.backend.boot.security.PostTokenAuthenticator
+import com.pawbridge.backend.community.internal.application.ActiveMemberLock
 import com.pawbridge.backend.community.internal.application.WriteRateLimit
+import com.pawbridge.backend.community.internal.infrastructure.JdbcActiveMemberLock
 import com.pawbridge.backend.community.internal.post.application.CreatePost
 import com.pawbridge.backend.community.internal.post.application.DeletePost
 import com.pawbridge.backend.community.internal.post.application.PostDeletion
@@ -19,6 +21,7 @@ import com.pawbridge.backend.community.internal.post.web.AdminPostUpdateControll
 import com.pawbridge.backend.community.internal.post.web.PostCreateController
 import com.pawbridge.backend.community.internal.post.web.PostDeleteController
 import com.pawbridge.backend.community.internal.post.web.PostUpdateController
+import com.pawbridge.backend.user.api.ContactMemberQuery
 import com.pawbridge.backend.user.api.UserNicknameQuery
 import com.zaxxer.hikari.HikariDataSource
 import org.springframework.beans.factory.annotation.Qualifier
@@ -92,8 +95,15 @@ class PostWriteConfiguration {
         @Qualifier("writeTransaction") transaction: TransactionTemplate,
         mapper: ObjectMapper,
         @Qualifier("serviceClock") clock: Clock,
+        activeMembers: ActiveMemberLock,
     ): JdbcPostWriter {
-        return JdbcPostWriter(jdbc, transaction, mapper, clock)
+        return JdbcPostWriter(jdbc, transaction, mapper, clock, activeMembers)
+    }
+
+    /** 글, 댓글, 제보의 저장이 함께 쓴다. */
+    @Bean
+    fun activeMemberLock(@Qualifier("writeJdbc") jdbc: JdbcTemplate, members: ContactMemberQuery): ActiveMemberLock {
+        return JdbcActiveMemberLock(jdbc, members)
     }
 
     /** 글 작성, 사진을 바꾸는 글 수정, 댓글 작성, 제보 작성이 같은 횟수 기록을 쓴다. */
@@ -105,11 +115,12 @@ class PostWriteConfiguration {
     @Bean
     fun createPost(
         uploads: PostMediaUploader,
-        users: UserNicknameQuery,
+        remover: PostMediaRemover,
+        members: ContactMemberQuery,
         writer: JdbcPostWriter,
         writeRateLimit: WriteRateLimit,
     ): CreatePost {
-        return CreatePost(uploads, users, writer, writeRateLimit)
+        return CreatePost(uploads, remover, members, writer, writeRateLimit)
     }
 
     @Bean
@@ -126,9 +137,9 @@ class PostWriteConfiguration {
     fun postDeletion(
         @Qualifier("writeJdbc") jdbc: JdbcTemplate,
         @Qualifier("writeTransaction") transaction: TransactionTemplate,
-        @Qualifier("serviceClock") clock: Clock,
+        mapper: ObjectMapper,
     ): PostDeletion {
-        return JdbcPostDeletion(jdbc, transaction, clock)
+        return JdbcPostDeletion(jdbc, transaction, mapper)
     }
 
     @Bean
