@@ -2,7 +2,7 @@ package com.pawbridge.backend.community.internal.application
 
 import com.pawbridge.backend.community.support.userNicknameQuery
 import org.assertj.core.api.Assertions.assertThat
-import org.assertj.core.api.Assertions.assertThatThrownBy
+import org.assertj.core.api.Assertions.catchThrowable
 import org.junit.jupiter.api.Test
 
 class AuthorNamesTest {
@@ -13,11 +13,13 @@ class AuthorNamesTest {
 
         // when
         val names = users.authorNames(listOf(7L, 8L, 9L, 10L))
+        val nameless = users.authorName(8L)
+        val withdrawn = users.authorName(10L)
 
         // then
         assertThat(names).isEqualTo(mapOf(7L to "초코맘", 8L to null, 9L to "  \t ", 10L to "탈퇴한 회원"))
-        assertThat(users.authorName(8L)).isNull()
-        assertThat(users.authorName(10L)).isEqualTo("탈퇴한 회원")
+        assertThat(nameless).isNull()
+        assertThat(withdrawn).isEqualTo("탈퇴한 회원")
     }
 
     @Test
@@ -42,8 +44,10 @@ class AuthorNamesTest {
         val users = userNicknameQuery { throw AssertionError("No nickname read") }
 
         // when
+        val names = users.authorNames(listOf())
+
         // then
-        assertThat(users.authorNames(listOf())).isEmpty()
+        assertThat(names).isEmpty()
     }
 
     @Test
@@ -53,7 +57,9 @@ class AuthorNamesTest {
         val users = userNicknameQuery { throw failure }
 
         // when
+        val thrown = catchThrowable { users.authorNames(listOf(7L)) }
+
         // then
-        assertThatThrownBy { users.authorNames(listOf(7L)) }.isSameAs(failure)
+        assertThat(thrown).isSameAs(failure)
     }
 }

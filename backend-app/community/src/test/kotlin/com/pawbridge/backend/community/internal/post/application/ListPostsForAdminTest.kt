@@ -4,9 +4,10 @@ import com.pawbridge.backend.community.support.postPageReader
 import com.pawbridge.backend.community.support.userNicknameQuery
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
+import org.assertj.core.api.Assertions.catchThrowable
 import org.junit.jupiter.api.Test
 
-class ReadAdminPostsTest {
+class ListPostsForAdminTest {
     @Test
     fun `정렬된 페이지가 있을 때__조회하면__이름을 한 번에 읽어 채우고 전체 개수를 보존한다`() {
         // given
@@ -18,7 +19,7 @@ class ReadAdminPostsTest {
             calls.add(ids)
             mapOf(7L to "초코맘", 8L to "보리아빠")
         }
-        val query = ReadAdminPosts(
+        val query = ListPostsForAdmin(
             postPageReader { r ->
                 assertThat(r).isSameAs(request)
                 PostPageReader.Slice(rows, 41)
@@ -45,13 +46,13 @@ class ReadAdminPostsTest {
         val failure = IllegalStateException("synthetic")
 
         // when
-        val emptyPage = ReadAdminPosts(postPageReader { PostPageReader.Slice(listOf(), 41) }, users).read(request)
+        val emptyPage = ListPostsForAdmin(postPageReader { PostPageReader.Slice(listOf(), 41) }, users).read(request)
         val thrown = assertThatThrownBy {
-            ReadAdminPosts(postPageReader { throw failure }, users).read(request)
+            ListPostsForAdmin(postPageReader { throw failure }, users).read(request)
         }
 
         // then
-        assertThat(emptyPage).isEqualTo(ReadAdminPosts.Page(listOf(), 41))
+        assertThat(emptyPage).isEqualTo(ListPostsForAdmin.Page(listOf(), 41))
         thrown.isSameAs(failure)
     }
 
@@ -60,11 +61,13 @@ class ReadAdminPostsTest {
         // given
         val request = PostPageReader.Request(0, 20, listOf())
         val failure = IllegalStateException("synthetic")
-        val query = ReadAdminPosts(postPageReader { PostPageReader.Slice(listOf(post(1, 7)), 1) }, userNicknameQuery { throw failure })
+        val query = ListPostsForAdmin(postPageReader { PostPageReader.Slice(listOf(post(1, 7)), 1) }, userNicknameQuery { throw failure })
 
         // when
+        val thrown = catchThrowable { query.read(request) }
+
         // then
-        assertThatThrownBy { query.read(request) }.isSameAs(failure)
+        assertThat(thrown).isSameAs(failure)
     }
 
     private fun post(id: Long, author: Long): PostSnapshot =

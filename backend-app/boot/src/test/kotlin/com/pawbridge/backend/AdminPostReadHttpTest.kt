@@ -8,7 +8,7 @@ import com.pawbridge.backend.community.internal.application.CommunityInvalidRequ
 import com.pawbridge.backend.community.internal.post.application.PostDetails
 import com.pawbridge.backend.community.internal.post.application.PostNotFoundException
 import com.pawbridge.backend.community.internal.post.application.PostPageReader
-import com.pawbridge.backend.community.internal.post.application.ReadAdminPosts
+import com.pawbridge.backend.community.internal.post.application.ListPostsForAdmin
 import com.pawbridge.backend.community.internal.post.application.ReadPost
 import com.pawbridge.backend.community.internal.post.web.AdminPostReadController
 import io.mockk.confirmVerified
@@ -49,7 +49,7 @@ class AdminPostReadHttpTest {
     lateinit var mvc: MockMvc
 
     @MockkBean
-    lateinit var posts: ReadAdminPosts
+    lateinit var posts: ListPostsForAdmin
 
     @MockkBean
     lateinit var post: ReadPost
@@ -60,7 +60,7 @@ class AdminPostReadHttpTest {
     @Test
     fun `기본 관리자 페이지__조회하면__원래 페이지 JSON과 같고 위조 신원 헤더를 무시한다`() {
         // given
-        every { posts.read(any()) } returns ReadAdminPosts.Page(listOf(row()), 41)
+        every { posts.read(any()) } returns ListPostsForAdmin.Page(listOf(row()), 41)
 
         // when
         val result = mvc.perform(
@@ -90,7 +90,7 @@ class AdminPostReadHttpTest {
         expectedSize: Int,
     ) {
         // given
-        every { posts.read(any()) } returns ReadAdminPosts.Page(listOf(), 0)
+        every { posts.read(any()) } returns ListPostsForAdmin.Page(listOf(), 0)
 
         // when
         val result = mvc.perform(get(ROOT).param("page", page).param("size", size).header("Authorization", admin()))
@@ -107,7 +107,7 @@ class AdminPostReadHttpTest {
     @Test
     fun `대소문자 무시가 있는 반복 정렬__바인딩하면__보조 정렬 추가 없이 원래 순서 목록을 유지한다`() {
         // given
-        every { posts.read(any()) } returns ReadAdminPosts.Page(listOf(), 0)
+        every { posts.read(any()) } returns ListPostsForAdmin.Page(listOf(), 0)
 
         // when
         val result = mvc.perform(

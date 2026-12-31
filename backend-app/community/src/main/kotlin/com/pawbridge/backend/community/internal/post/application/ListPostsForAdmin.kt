@@ -3,7 +3,7 @@ package com.pawbridge.backend.community.internal.post.application
 import com.pawbridge.backend.community.internal.application.authorNames
 import com.pawbridge.backend.user.api.UserNicknameQuery
 
-class ReadAdminPosts(
+class ListPostsForAdmin(
     private val posts: PostPageReader,
     private val userNicknameQuery: UserNicknameQuery,
 ) {
