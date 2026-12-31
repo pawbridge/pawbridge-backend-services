@@ -25,7 +25,6 @@ import com.pawbridge.backend.community.internal.post.application.ListPosts
 import com.pawbridge.backend.community.internal.post.application.ReadPost
 import com.pawbridge.backend.community.internal.post.web.PostReadController
 import com.pawbridge.backend.user.api.UserNicknameQuery
-import com.pawbridge.backend.user.api.UserNicknameUnavailableException
 import io.jsonwebtoken.Jwts
 import io.jsonwebtoken.security.Keys
 import io.mockk.confirmVerified
@@ -115,7 +114,7 @@ class CommentUpdateHttpTest {
     ) {
         // given
         every { comments.findById(12) } returns Optional.of(snapshot(7, "원본"))
-        every { users.findNickname(7) } returns Optional.of("작성자")
+        every { users.findNicknames(listOf(7L)) } returns mapOf(7L to "작성자")
         justRun { modification.update(12, "  수정 본문  ") }
 
         // when
@@ -143,7 +142,7 @@ class CommentUpdateHttpTest {
             )
         verifySequence {
             comments.findById(12)
-            users.findNickname(7)
+            users.findNicknames(listOf(7L))
             modification.update(12, "  수정 본문  ")
         }
         confirmVerified(createComment, deletion, listComments, readPost, listPosts)
@@ -157,7 +156,7 @@ class CommentUpdateHttpTest {
     ) {
         // given
         every { comments.findById(12) } returns Optional.of(snapshot(7, "원본"))
-        every { users.findNickname(7) } returns Optional.of("작성자")
+        every { users.findNicknames(listOf(7L)) } returns mapOf(7L to "작성자")
         justRun { modification.update(12, content) }
 
         // when
@@ -175,7 +174,7 @@ class CommentUpdateHttpTest {
     fun `내용이 같을 때__댓글을 수정하면__닉네임을 조회하고 수정 없이 이전 날짜를 돌려준다`() {
         // given
         every { comments.findById(12) } returns Optional.of(snapshot(7, "원본"))
-        every { users.findNickname(7) } returns Optional.of("작성자")
+        every { users.findNicknames(listOf(7L)) } returns mapOf(7L to "작성자")
 
         // when
         val result = mvc.perform(authenticatedPut("12").content("{\"content\":\"원본\"}"))
@@ -193,7 +192,7 @@ class CommentUpdateHttpTest {
                 ),
             )
         verify(exactly = 1) { comments.findById(12) }
-        verify(exactly = 1) { users.findNickname(7) }
+        verify(exactly = 1) { users.findNicknames(listOf(7L)) }
         confirmVerified(modification)
     }
 
@@ -324,11 +323,11 @@ class CommentUpdateHttpTest {
             every { comments.findById(12) } returns Optional.of(snapshot(7, "원본"))
         }
         if (stage >= 2) {
-            every { users.findNickname(7) } returns Optional.of("작성자")
+            every { users.findNicknames(listOf(7L)) } returns mapOf(7L to "작성자")
         }
         when (stage) {
             0 -> every { comments.findById(12) } throws failure
-            1 -> every { users.findNickname(7) } throws failure
+            1 -> every { users.findNicknames(listOf(7L)) } throws failure
             2 -> every { modification.update(12, "synthetic-private-comment") } throws
                 UnsupportedCommentCharactersException(failure)
             3 -> every { modification.update(12, "synthetic-private-comment") } throws failure
@@ -367,7 +366,7 @@ class CommentUpdateHttpTest {
         if (stage == 0) {
             confirmVerified(users, modification)
         } else {
-            verify(exactly = 1) { users.findNickname(7) }
+            verify(exactly = 1) { users.findNicknames(listOf(7L)) }
             if (stage == 1) {
                 confirmVerified(modification)
             } else {
@@ -378,8 +377,8 @@ class CommentUpdateHttpTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = ["missing", "unavailable", "empty", "space"])
-    fun `닉네임 조회 결과가 다양할 때__같은 내용으로 수정하면__대체값과 null과 공백을 추가 필드 없이 직렬화한다`(
+    @ValueSource(strings = ["missing", "empty"])
+    fun `작성자가 없거나 이름이 비었을 때__같은 내용으로 수정하면__탈퇴한 회원과 null을 추가 필드 없이 직렬화한다`(
         kind: String,
     ) {
         // given
@@ -387,21 +386,12 @@ class CommentUpdateHttpTest {
         every { comments.findById(12) } returns Optional.of(snapshot(7, "원본"))
         when (kind) {
             "missing" -> {
-                every { users.findNickname(7) } returns Optional.empty()
-                nickname = "사용자7"
-            }
-            "unavailable" -> {
-                every { users.findNickname(7) } throws
-                    UserNicknameUnavailableException(IllegalStateException("synthetic unavailable"))
-                nickname = "사용자7"
+                every { users.findNicknames(listOf(7L)) } returns emptyMap()
+                nickname = "탈퇴한 회원"
             }
             "empty" -> {
-                every { users.findNickname(7) } returns Optional.of("")
+                every { users.findNicknames(listOf(7L)) } returns mapOf(7L to "")
                 nickname = null
-            }
-            "space" -> {
-                every { users.findNickname(7) } returns Optional.of(" ")
-                nickname = " "
             }
             else -> throw AssertionError("Unknown synthetic nickname result")
         }

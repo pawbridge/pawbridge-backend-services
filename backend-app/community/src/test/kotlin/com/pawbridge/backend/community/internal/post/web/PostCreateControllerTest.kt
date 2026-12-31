@@ -19,7 +19,6 @@ import org.junit.jupiter.api.Test
 import org.springframework.web.multipart.MultipartFile
 import java.time.Clock
 import java.time.LocalDateTime
-import java.util.Optional
 
 class PostCreateControllerTest {
     @Test
@@ -41,7 +40,7 @@ class PostCreateControllerTest {
                 assertArrayEquals(PhotoBytes.PNG, files.first().content.open().readAllBytes())
                 listOf("https://example.test/photo.png")
             },
-            userNicknameQuery { Optional.of("합성 회원") },
+            userNicknameQuery { mapOf(7L to "합성 회원") },
             postWriter { post ->
                 assertEquals(7L, post.authorId())
                 PostSnapshot(

@@ -38,8 +38,7 @@ class CommentReadContractTest : CommentContractTestBase() {
         assertThat(known.get("authorNickname").asText()).isEqualTo("댓글 합성작성자")
         assertThat(known.get("content").asText()).isEqualTo("F8 오래된 댓글")
         assertThat(known.get("createdAt")).isNotEqualTo(known.get("updatedAt"))
-        assertThat(byId(rows).getValue(NEWEST_A).get("authorNickname").asText()).`as`("A missing author falls back per item")
-            .isEqualTo("사용자$MISSING_AUTHOR")
+        assertThat(byId(rows).getValue(NEWEST_A).get("authorNickname").asText()).isEqualTo("탈퇴한 회원")
     }
 
     @Test
@@ -83,18 +82,16 @@ class CommentReadContractTest : CommentContractTestBase() {
     }
 
     @Test
-    fun `닉네임을 읽을 수 없을 때__목록을 조회하면__댓글마다 대체 이름이고 복구되면 같은 풀에서 돌아온다`() {
+    fun `이름을 읽을 수 없을 때__목록을 조회하면__500이고 복구되면 같은 풀에서 돌아온다`() {
         // given
         val before = byId(comments(POST))
 
         // when
-        val fallback = ContractPostgres.withRevoked("SELECT(nickname)", "pawbridge_user.users") { comments(POST) }
+        val failed = ContractPostgres.withRevoked("SELECT(nickname)", "pawbridge_user.users") { get("/api/v1/comments/posts/read/$POST") }
         val recovered = byId(comments(POST))
 
         // then
-        for (row in fallback) {
-            assertThat(row.get("authorNickname").asText()).isEqualTo("사용자" + row.get("authorId").asLong())
-        }
+        assertThat(failed.status).isEqualTo(500)
         assertThat(recovered).isEqualTo(before)
     }
 

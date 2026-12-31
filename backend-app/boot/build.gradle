@@ -5,7 +5,8 @@ plugins {
 
 sourceSets {
     architectureTest
-    // Real-database contracts: the whole application on Tomcat against a Testcontainers PostgreSQL.
+    // 실제 PostgreSQL로 앱 전체를 띄우는 시험. 모든 모듈을 조립하는 곳이 boot뿐이라 여기에 둔다.
+    // Docker가 필요하고 오래 걸려, 빌드 때마다 도는 src/test와 나눈다. 운영 JAR에는 들어가지 않는다.
     contractTest {
         compileClasspath += sourceSets.main.output
         runtimeClasspath += sourceSets.main.output
@@ -85,10 +86,10 @@ tasks.register('architectureTest', Test) {
     systemProperty 'architecture.gradle.user.home', gradle.gradleUserHomeDir.absolutePath
 }
 
-// architectureTest is not part of check: it runs in the separate architecture CI job.
+// architectureTest는 check에 들어가지 않고 GitHub에서도 돌지 않는다. 병합 전에 로컬에서 돌린다(README "검증").
 
 // Database contracts against a real PostgreSQL started by Testcontainers (one container per test JVM).
-// They are not part of check: Docker is required, so they run in their own CI job on pushes to dev.
+// check에 들어가지 않고 GitHub에서는 컴파일만 한다. Docker가 필요하므로 병합 전에 로컬에서 돌린다(README "검증").
 // contractTest runs both variants one after the other; the JVM time zone is fixed per task because
 // user.timezone cannot be switched inside a running JVM.
 def registerContractTest = { String taskName, String zone, String taskDescription, Closure platform ->

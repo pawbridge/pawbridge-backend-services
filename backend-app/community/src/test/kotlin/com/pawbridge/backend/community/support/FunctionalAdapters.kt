@@ -28,9 +28,9 @@ fun postWriter(delegate: (PostToCreate) -> PostSnapshot): PostWriter =
         override fun create(post: PostToCreate): PostSnapshot = delegate(post)
     }
 
-fun userNicknameQuery(delegate: (Long) -> Optional<String>): UserNicknameQuery =
+fun userNicknameQuery(delegate: (Collection<Long>) -> Map<Long, String>): UserNicknameQuery =
     object : UserNicknameQuery {
-        override fun findNickname(userId: Long): Optional<String> = delegate(userId)
+        override fun findNicknames(userIds: Collection<Long>): Map<Long, String> = delegate(userIds)
     }
 
 fun postReader(delegate: (Long) -> Optional<PostSnapshot>): PostReader =

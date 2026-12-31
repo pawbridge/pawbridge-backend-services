@@ -4,7 +4,6 @@ import com.pawbridge.backend.user.api.ContactMember
 import com.pawbridge.backend.user.api.ContactMemberUnavailableException
 import com.pawbridge.backend.user.api.ContactMembersQuery
 import com.pawbridge.backend.user.api.UserNicknameQuery
-import com.pawbridge.backend.user.api.UserNicknameUnavailableException
 import com.pawbridge.backend.user.internal.application.UserInvalidRequestException
 import com.pawbridge.backend.user.internal.contact.infrastructure.JdbcContactMemberQuery
 import com.pawbridge.backend.user.internal.directory.application.UserDirectoryQuery
@@ -22,6 +21,7 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
+import org.assertj.core.api.Assertions.catchThrowable
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
@@ -102,30 +102,28 @@ class UserQueryRepositoryContractTest : UserRepositoryContractBase() {
     }
 
     @Test
-    fun `닉네임 열을 읽을 수 없을 때__닉네임 질의로 조회하면__조회 불가 예외이고 복구되면 값을 준다`() {
+    fun `있는 회원과 없는 회원일 때__닉네임을 한꺼번에 조회하면__있는 회원만 저장된 값 그대로 준다`() {
         // given
-        insertUser(9_941_004, nickname = "QueryName")
+        insertUser(NAMED_USER, nickname = "QueryName")
+        insertUser(NAMELESS_USER, nickname = "")
 
         // when
+        val found = nicknames.findNicknames(listOf(NAMED_USER, NAMELESS_USER, MISSING_USER))
+
         // then
-        assertThat(nicknames.findNickname(9_941_004).get()).isEqualTo("QueryName")
-        assertThat(nicknames.findNickname(9_941_999)).isEmpty()
-        ContractPostgres.withRevoked("SELECT (nickname)", "pawbridge_user.users") {
-            assertThatThrownBy { nicknames.findNickname(9_941_004) }.isInstanceOf(UserNicknameUnavailableException::class.java)
-        }
-        assertThat(nicknames.findNickname(9_941_004).get()).isEqualTo("QueryName")
+        assertThat(found).isEqualTo(mapOf(NAMED_USER to "QueryName", NAMELESS_USER to ""))
     }
 
     @Test
-    fun `JDBC 트랜잭션이 열려 있을 때__닉네임 질의로 조회하면__조회 불가로 바꾸지 않고 잘못된 호출임을 드러낸다`() {
+    fun `JDBC 트랜잭션이 열려 있을 때__닉네임 질의로 조회하면__DB 장애가 아니라 잘못된 호출임을 드러낸다`() {
         // given
-        insertUser(9_941_005, nickname = "InsideJdbc")
+        insertUser(NAMED_USER)
 
         // when
+        val failure = catchThrowable { writeTransaction().execute { nicknames.findNicknames(listOf(NAMED_USER)) } }
+
         // then
-        // 조회 불가로 바꾸면 글 목록이 닉네임 대신 기본 이름을 보여 주어, 잘못 부른 것을 알 수 없다.
-        assertThatThrownBy { writeTransaction().execute { nicknames.findNickname(9_941_005) } }
-            .isInstanceOf(IllegalStateException::class.java).hasMessageContaining("JDBC 트랜잭션 안에서는")
+        assertThat(failure).isInstanceOf(IllegalStateException::class.java).hasMessageContaining("JDBC 트랜잭션 안에서는")
     }
 
     // ---- Profile ----------------------------------------------------------------------------------------------
@@ -410,5 +408,11 @@ class UserQueryRepositoryContractTest : UserRepositoryContractBase() {
         insertUser(9_948_003, createdAt = "2026-03-02 23:59:59.999999")
         insertUser(9_948_004, createdAt = "2026-03-04 00:10:00")
         insertUser(9_948_005, createdAt = null)
+    }
+
+    private companion object {
+        const val NAMED_USER = 9_941_004L
+        const val NAMELESS_USER = 9_941_005L
+        const val MISSING_USER = 9_941_999L
     }
 }
