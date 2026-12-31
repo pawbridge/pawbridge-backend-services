@@ -32,6 +32,7 @@ import org.springframework.beans.factory.annotation.Qualifier
 import org.springframework.dao.DataAccessException
 import org.springframework.http.HttpStatus
 import org.springframework.jdbc.core.JdbcTemplate
+import org.springframework.transaction.support.TransactionSynchronizationManager
 import org.springframework.transaction.support.TransactionTemplate
 import org.springframework.web.server.ResponseStatusException
 
@@ -276,6 +277,8 @@ class AnimalReportRepositoryContractTest : ApiContractTestBase() {
         val photo = PostUpload("a.png", "image/png", 12, PostUpload.Content { PNG.inputStream() })
         val id = reports.create(draft(), listOf(photo), AUTHOR).reportId!!
         val other = reports.create(draft(), null, OTHER).reportId!!
+        val transactionWhenRemoving = ArrayList<Boolean>()
+        every { remover.remove(any()) } answers { transactionWhenRemoving.add(TransactionSynchronizationManager.isActualTransactionActive()) }
 
         // when
         assertNoSideEffects {
@@ -288,6 +291,7 @@ class AnimalReportRepositoryContractTest : ApiContractTestBase() {
         assertThat(reportIds()).isEqualTo(listOf(other))
         assertThatThrownBy { reports.delete(id, AUTHOR) }.isStatus(HttpStatus.NOT_FOUND)
         verify(exactly = 1) { remover.remove(listOf("https://fixture.invalid/p1.png")) }
+        assertThat(transactionWhenRemoving).`as`("커밋한 뒤에만 사진을 지운다").containsExactly(false)
     }
 
     @Test
