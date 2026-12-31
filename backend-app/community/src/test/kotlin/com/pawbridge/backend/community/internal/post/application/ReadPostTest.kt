@@ -76,6 +76,19 @@ class ReadPostTest {
         assertSame(failure, thrown)
     }
 
+    @Test
+    fun `이름을 읽지 못할 때__조회하면__기본 이름으로 가리지 않고 예외를 전파한다`() {
+        // given
+        val failure = IllegalStateException("synthetic")
+        val readPost = ReadPost(postReader { Optional.of(createPost()) }, userNicknameQuery { throw failure })
+
+        // when
+        val thrown = assertThrows(IllegalStateException::class.java) { readPost.read(42L) }
+
+        // then
+        assertSame(failure, thrown)
+    }
+
     private fun createPost(): PostSnapshot =
         PostSnapshot(
             42L,

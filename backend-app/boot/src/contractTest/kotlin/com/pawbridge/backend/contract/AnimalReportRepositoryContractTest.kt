@@ -13,7 +13,6 @@ import com.pawbridge.backend.community.internal.report.application.AnimalReports
 import com.pawbridge.backend.community.internal.report.infrastructure.JdbcAnimalReports
 import com.pawbridge.backend.user.api.UserNicknameQuery
 import io.mockk.clearMocks
-import io.mockk.clearMocks
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
@@ -226,7 +225,7 @@ class AnimalReportRepositoryContractTest : ApiContractTestBase() {
     }
 
     @Test
-    fun `작성자 이름을 읽지 못할 때__제보를 작성하거나 수정하면__사진도 행도 남기지 않고 실패한다`() {
+    fun `작성자 이름을 읽지 못할 때__제보를 읽거나 작성하거나 수정하면__숨기지 않고 실패하며 사진도 행도 남기지 않는다`() {
         // given
         seedReport(1, description = "수정 전")
         val failure = IllegalStateException("down")
@@ -235,6 +234,8 @@ class AnimalReportRepositoryContractTest : ApiContractTestBase() {
         // when
         // then
         assertNoSideEffects {
+            assertThatThrownBy { reports.get(REPORT_BASE + 1) }.isSameAs(failure)
+            assertThatThrownBy { reports.list(Filter(0, 12, null, null, null, null, null, null, null)) }.isSameAs(failure)
             assertThatThrownBy { reports.create(draft(), null, AUTHOR) }.isSameAs(failure)
             assertThatThrownBy { reports.update(REPORT_BASE + 1, draft(description = "수정 후"), null, AUTHOR) }.isSameAs(failure)
         }

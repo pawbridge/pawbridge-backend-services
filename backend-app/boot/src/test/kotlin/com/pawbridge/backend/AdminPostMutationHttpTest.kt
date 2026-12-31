@@ -193,18 +193,19 @@ class AdminPostMutationHttpTest {
             .andExpect(jsonPath("$.data.imageUrls").isEmpty())
         verifyOrder {
             reader.findById(42)
-            uploader.upload(match { files -> files != null && files.size == 1 && files.first().size == 0L })
             users.findNicknames(listOf(7L))
+            uploader.upload(match { files -> files != null && files.size == 1 && files.first().size == 0L })
             writer.update(42, 7, null, null, listOf())
             remover.remove(existing.imageUrls())
         }
     }
 
     @Test
-    fun `업로드 실패__관리자가 수정하면__DB 접근과 기존 미디어 삭제 없이 안전한 500을 돌려준다`() {
+    fun `업로드 실패__관리자가 수정하면__저장과 기존 미디어 삭제 없이 안전한 500을 돌려준다`() {
         // given
         every { reader.findById(42) } returns Optional.of(existing)
         justRun { remover.remove(any()) }
+        every { users.findNicknames(any()) } returns mapOf(7L to "작성자")
         every { uploader.upload(any()) } throws IllegalStateException(PRIVATE)
 
         // when
@@ -219,8 +220,9 @@ class AdminPostMutationHttpTest {
             .andExpect(status().isInternalServerError())
             .andExpect(jsonPath("$.message").value("서버 내부 오류가 발생했습니다."))
             .andExpect(content().string(Matchers.not(Matchers.containsString(PRIVATE))))
+        verify(exactly = 1) { uploader.upload(any()) }
         verify(exactly = 0) { remover.remove(any()) }
-        confirmVerified(users, writer, deletion)
+        confirmVerified(writer, deletion)
     }
 
     @Test

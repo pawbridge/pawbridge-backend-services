@@ -15,7 +15,7 @@ internal fun UserNicknameQuery.authorNames(authorIds: Collection<Long>): Map<Lon
         return emptyMap()
     }
     val nicknames = findNicknames(distinctIds)
-    // 빈 이름은 예전부터 응답에서 null이다.
+    // 빈 이름은 응답에서 null이다. 화면이 회원 번호로 대신 보여 준다.
     return distinctIds.associateWith { authorId -> (nicknames[authorId] ?: WITHDRAWN_MEMBER).ifEmpty { null } }
 }
 

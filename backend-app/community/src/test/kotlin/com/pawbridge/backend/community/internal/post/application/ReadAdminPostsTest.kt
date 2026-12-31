@@ -55,6 +55,18 @@ class ReadAdminPostsTest {
         thrown.isSameAs(failure)
     }
 
+    @Test
+    fun `이름을 읽지 못할 때__조회하면__기본 이름으로 가리지 않고 예외를 전파한다`() {
+        // given
+        val request = PostPageReader.Request(0, 20, listOf())
+        val failure = IllegalStateException("synthetic")
+        val query = ReadAdminPosts(postPageReader { PostPageReader.Slice(listOf(post(1, 7)), 1) }, userNicknameQuery { throw failure })
+
+        // when
+        // then
+        assertThatThrownBy { query.read(request) }.isSameAs(failure)
+    }
+
     private fun post(id: Long, author: Long): PostSnapshot =
         PostSnapshot(id, author, "title", "content", "REPORT", listOf("same", null, "same"), null, null)
 }
