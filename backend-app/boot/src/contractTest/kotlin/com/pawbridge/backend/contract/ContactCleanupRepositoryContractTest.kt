@@ -1,14 +1,22 @@
 package com.pawbridge.backend.contract
 
 import com.fasterxml.jackson.databind.ObjectMapper
+import com.pawbridge.backend.community.internal.application.ActiveMemberLock
+import com.pawbridge.backend.community.internal.application.MemberInactiveException
 import com.pawbridge.backend.community.internal.note.infrastructure.JdbcContactMemberCleanupStore
 import com.pawbridge.backend.community.internal.post.application.PostMediaRemover
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
 import java.util.UUID
+import java.util.concurrent.Callable
+import java.util.concurrent.Executors
+import java.util.concurrent.Future
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
+import org.assertj.core.api.Assertions.catchThrowable
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
@@ -29,6 +37,9 @@ class ContactCleanupRepositoryContractTest : ApiContractTestBase() {
 
     @Autowired
     private lateinit var mapper: ObjectMapper
+
+    @Autowired
+    private lateinit var activeMembers: ActiveMemberLock
 
     private val media = mockk<PostMediaRemover>(relaxed = true)
     private val pushed = ArrayList<Long>()
@@ -130,6 +141,27 @@ class ContactCleanupRepositoryContractTest : ApiContractTestBase() {
 
         // then
         assertThat(ids("comments", "comment_id")).isEmpty()
+    }
+
+    @Test
+    fun `정리가 도는 중일 때__그 회원이 새로 쓰면__정리가 끝나기를 기다렸다가 탈퇴한 회원으로 거부한다`() {
+        // given
+        seedUser(GONE, "탈퇴 회원")
+        execute("INSERT INTO pawbridge_user.contact_deletions(user_id) VALUES (?)", GONE)
+        val executor = Executors.newSingleThreadExecutor()
+        lateinit var writing: Future<Throwable?>
+
+        // when
+        // 정리가 회원 행을 잠근 뒤, 지우기 전에 저장이 들어온다.
+        store.remove(GONE) {
+            writing = executor.submit(Callable { catchThrowable { writeTx.executeWithoutResult { activeMembers.require(GONE) } } })
+            assertThatThrownBy { writing.get(700, TimeUnit.MILLISECONDS) }.isInstanceOf(TimeoutException::class.java)
+        }
+        val failure = writing.get(10, TimeUnit.SECONDS)
+        executor.shutdown()
+
+        // then
+        assertThat(failure).isInstanceOf(MemberInactiveException::class.java)
     }
 
     @Test

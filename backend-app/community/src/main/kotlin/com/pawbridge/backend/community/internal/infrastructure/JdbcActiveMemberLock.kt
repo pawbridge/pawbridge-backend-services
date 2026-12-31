@@ -13,7 +13,8 @@ class JdbcActiveMemberLock(
 
     override fun require(memberId: Long) {
         jdbc.update(INSERT_MEMBER, memberId)
-        jdbc.queryForObject(LOCK_MEMBER, Long::class.javaObjectType, memberId)
+        // 기다리는 동안 탈퇴 정리가 이 행을 지웠으면 결과가 없다. 그때는 아래에서 탈퇴한 회원으로 읽힌다.
+        jdbc.queryForList(LOCK_MEMBER, Long::class.javaObjectType, memberId)
         // 잠근 뒤에 읽어야 기다리는 동안 커밋된 탈퇴가 보인다.
         if (!members.get(memberId).active) {
             throw MemberInactiveException()

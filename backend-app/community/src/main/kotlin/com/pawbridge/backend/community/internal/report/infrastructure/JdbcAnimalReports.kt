@@ -140,7 +140,7 @@ class JdbcAnimalReports(
         // 입력을 고치면 받을 수 있는 요청은 세지 않고, 저장소에 사진이 쌓이지 않도록 업로드 전에 센다.
         writeRateLimit.count(WriteKind.REPORT, authorId)
         // 저장한 뒤에 이름을 읽다가 실패하면, 저장됐는데도 실패로 보여 같은 제보를 또 올리게 된다.
-        // 회원 조회는 다른 트랜잭션이라 제보 트랜잭션 안에서는 열 수 없다.
+        // 탈퇴한 회원도 사진을 올리기 전에 여기서 거부한다.
         val authorName = members.activeAuthorName(authorId)
         val saved = writeTransaction.execute {
             // validate() has already rejected null elements, so the unchecked cast is safe.
