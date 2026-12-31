@@ -118,7 +118,7 @@ class AdminPostMutationHttpTest {
     fun `검증된 관리자와 타인 작성자 글__부분 수정하면__원작성자와 아홉 필드를 유지하고 위조 신원을 무시한다`() {
         // given
         every { reader.findById(42) } returns Optional.of(existing)
-        every { users.findNickname(any()) } returns Optional.of("작성자")
+        every { users.findNicknames(any()) } returns mapOf(7L to "작성자")
         every { writer.update(any(), any(), any(), any(), any()) } answers {
             PostSnapshot(
                 42,
@@ -155,7 +155,7 @@ class AdminPostMutationHttpTest {
             .andExpect(jsonPath("$.data.boardType").value("MISSING"))
             .andExpect(header().doesNotExist("Set-Cookie"))
         verify(exactly = 1) { writer.update(42, 7, "", null, null) }
-        verify(exactly = 1) { users.findNickname(7) }
+        verify(exactly = 1) { users.findNicknames(listOf(7L)) }
         confirmVerified(remover, uploader, deletion)
         assertThat(SecurityContextHolder.getContext().authentication).isNull()
     }
@@ -166,7 +166,7 @@ class AdminPostMutationHttpTest {
         every { reader.findById(any()) } returns Optional.of(existing)
         justRun { remover.remove(any()) }
         every { uploader.upload(any()) } returns listOf()
-        every { users.findNickname(any()) } returns Optional.of("작성자")
+        every { users.findNicknames(any()) } returns mapOf(7L to "작성자")
         every { writer.update(any(), any(), any(), any(), any()) } answers {
             PostSnapshot(
                 42,
@@ -194,7 +194,7 @@ class AdminPostMutationHttpTest {
         verifyOrder {
             reader.findById(42)
             uploader.upload(match { files -> files != null && files.size == 1 && files.first().size == 0L })
-            users.findNickname(7)
+            users.findNicknames(listOf(7L))
             writer.update(42, 7, null, null, listOf())
             remover.remove(existing.imageUrls())
         }
@@ -261,7 +261,7 @@ class AdminPostMutationHttpTest {
             every { reader.findById(42) } returns Optional.empty()
         } else if (method == "PUT") {
             every { reader.findById(42) } returns Optional.of(existing)
-            every { users.findNickname(7) } returns Optional.of("작성자")
+            every { users.findNicknames(listOf(7L)) } returns mapOf(7L to "작성자")
             every { writer.update(42, 7, null, null, null) } throws IllegalStateException(PRIVATE)
         } else {
             every { reader.findById(42) } returns Optional.of(existing)

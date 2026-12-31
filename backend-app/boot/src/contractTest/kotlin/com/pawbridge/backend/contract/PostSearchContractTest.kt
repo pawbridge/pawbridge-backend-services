@@ -121,19 +121,19 @@ class PostSearchContractTest : PostContractTestBase() {
     }
 
     @Test
-    fun `닉네임을 읽을 수 없을 때__검색하면__글마다 대체 이름이고 복구되면 실제 닉네임이다`() {
+    fun `이름을 읽을 수 없을 때__검색하면__500이고 복구되면 실제 닉네임이다`() {
         // given
         val token = accessToken(AUTHOR)
         createPost(token, "강아지")
         createPost(token, "고양이")
 
         // when
-        val fallback = ContractPostgres.withRevoked("SELECT(nickname)", "pawbridge_user.users") { search("강아지 고양이") }
+        val failed = ContractPostgres.withRevoked("SELECT(nickname)", "pawbridge_user.users") { searchReply("강아지 고양이") }
         val recovered = search("강아지 고양이")
 
         // then
-        assertThat(fallback).hasSize(2)
-        assertThat(fallback.map { it.get("authorNickname").asText() }.toSet()).isEqualTo(setOf("사용자$AUTHOR"))
+        assertThat(failed.status).isEqualTo(500)
+        assertThat(recovered).hasSize(2)
         assertThat(recovered.map { it.get("authorNickname").asText() }.toSet()).isEqualTo(setOf(NICKNAME))
     }
 

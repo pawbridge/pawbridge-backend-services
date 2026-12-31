@@ -88,7 +88,7 @@ boot -> community.internal.post.web -> community.internal.post.application
 
 `api`는 업무 간 Java 계약이다. HTTP는 `internal.<기능>.web`, DB/JSON 변환은 infrastructure, 조회 조합은 application이 담당한다. 읽기 projection에 빈 domain 계층이나 회원 전체 aggregate를 만들지 않는다. F3의 domain은 일반 게시판 작성 가능 규칙과 저장 입력만 담당한다.
 
-Community는 User의 공개 API만 참조한다. User 부재·명시된 조회 실패는 `사용자{id}`로 표시하고, 빈 HTTP 응답이 null로 decode되던 동작은 빈 저장 닉네임의 표시 호환에 반영한다. 공백은 그대로 둔다. 게시글 없음/soft-delete는 404이며 게시글 DB·JSON 오류는 닉네임 fallback로 숨기지 않는다.
+Community는 User의 공개 API만 참조한다. 작성자 이름은 글, 댓글, 실종 제보가 모두 `AuthorNames.kt`로 한 번에 읽는다. 없는 회원은 `탈퇴한 회원`, 빈 이름은 null이고 공백은 그대로 둔다. 이름을 읽지 못하면 기본 이름으로 가리지 않고 500이며, 쓰기는 사진을 올리거나 저장하기 전에 읽어 아무것도 남기지 않는다. 게시글 없음/soft-delete는 404다.
 
 공개 게시글 GET은 `/api/v1/posts/read/{postId}` 단건, `/api/v1/posts/read` 목록, `/api/v1/posts/search?keyword=...` 검색이다. 기존 envelope와 data 9필드, 이미지 null/순서/중복과 LocalDateTime 의미를 보존한다. 공개 댓글 GET `/api/v1/comments/posts/read/{postId}`는 아래 F8의 7필드 배열 계약을 따른다. 기존 malformed ID의 generic 500 동작은 유지하며 400 개선을 섞지 않는다. `/api/posts/...` alias rewrite는 기존 Gateway 책임이다. 작성자 닉네임 조회는 업무 간 Java 계약으로 연결한다. 본인 닉네임 수정 HTTP는 아래 F13의 정확한 PUT 경로만 제공하며 로그인·신규 토큰 발급 API는 없다. F3는 같은 기존 경로 `POST /api/v1/posts`의 multipart 작성만 추가한다.
 
@@ -128,7 +128,7 @@ F17과 F18의 새 RO TX에서 연결 생성·시스템 완료·deadline 실패, 
 | F3_STORAGE_ENDPOINT / REGION / BUCKET / PUBLIC_BASE_URL / OBJECT_PREFIX / ACCESS_KEY_ID / SECRET_ACCESS_KEY | PAWBRIDGE_STORAGE_ENDPOINT / REGION / BUCKET / PUBLIC_BASE_URL / OBJECT_PREFIX / ACCESS_KEY_ID / SECRET_ACCESS_KEY |
 
 - 읽기 보호: 풀이 아니라 트랜잭션 단위로 한다. 읽기 템플릿(`readOnlyTransaction`·`searchReadOnlyTransaction` 등)은 readOnly이고 `transactionManager`는 `enforceReadOnly`라서 PostgreSQL에 `SET TRANSACTION READ ONLY`를 보낸다. 읽기 템플릿 timeout 3초/5초, `writeTransaction` 10초 등 기존 값은 그대로다.
-- 중첩 트랜잭션: 읽기 TM과 쓰기 TM이 같은 DataSource를 쓰므로 쓰기 트랜잭션 안의 REQUIRED 읽기 템플릿은 같은 연결에 참여한다(readOnly·timeout은 바깥 값이 적용되고, 안쪽 실패는 바깥을 rollback-only로 만든다). 그래서 실패를 대체값으로 삼키는 조회는 쓰기 트랜잭션 밖에서 한다(`JdbcAnimalReports`의 닉네임). 같은 풀에서 연결을 하나 더 잡는 REQUIRES_NEW 중첩은 두지 않는다: 보호소 승인 안의 `ModuleAnimalShelterReads`는 REQUIRED로 참여하고, `JdbcAnimalMemberReads`의 읽기 템플릿도 REQUIRED이며(유일한 호출처가 트랜잭션 밖에서 호출하므로 동작은 같고, 나중에 중첩되어도 두 번째 연결을 잡지 않는다), `JdbcUserAnimalActivities`의 Animal 조회는 User 읽기 트랜잭션이 끝난 뒤 실행한다. 공유 DataSource에서 JPA 트랜잭션 매니저를 다른 트랜잭션 안에서 시작하지 않는다(JDBC 안의 JPA, JPA 안의 JPA 중첩 금지): 같은 DataSource에 이미 바인딩된 연결 때문에 실패하므로 만들지 않는다.
+- 중첩 트랜잭션: 읽기 TM과 쓰기 TM이 같은 DataSource를 쓰므로 쓰기 트랜잭션 안의 REQUIRED 읽기 템플릿은 같은 연결에 참여한다(readOnly·timeout은 바깥 값이 적용되고, 안쪽 실패는 바깥을 rollback-only로 만든다). 같은 풀에서 연결을 하나 더 잡는 REQUIRES_NEW 중첩은 두지 않는다: 보호소 승인 안의 `ModuleAnimalShelterReads`는 REQUIRED로 참여하고, `JdbcAnimalMemberReads`의 읽기 템플릿도 REQUIRED이며(유일한 호출처가 트랜잭션 밖에서 호출하므로 동작은 같고, 나중에 중첩되어도 두 번째 연결을 잡지 않는다), `JdbcUserAnimalActivities`의 Animal 조회는 User 읽기 트랜잭션이 끝난 뒤 실행한다. 공유 DataSource에서 JPA 트랜잭션 매니저를 다른 트랜잭션 안에서 시작하지 않는다(JDBC 안의 JPA, JPA 안의 JPA 중첩 금지): 같은 DataSource에 이미 바인딩된 연결 때문에 실패하므로 만들지 않는다.
 - `TransactionSynchronizationManager.hasResource(source)`로 "writer 트랜잭션 안"을 확인하는 가드(`JdbcStoreOrderActors`, `JdbcStoreOrderAdministrators`, `JdbcAnimalShelterMembers`, `JdbcAnimalCommandActors`, `SearchDocumentWriter`, `MembershipLockedAnimalShelterReads`)는 이제 같은 DataSource의 어떤 트랜잭션(읽기 TM, 읽기 JPA TM 포함)에서도 통과하므로 예전보다 약하다. 코드는 바꾸지 않았고, 이 가드에 기대는 새 호출은 실제 writer 트랜잭션 안에서만 만든다.
 - 앞선 F 단계 설명의 reader/writer 별도 계정·풀 크기(reader 기본 2, writer 기본 1) 문구는 당시 기록이다. 현재 구성은 이 절이 기준이다.
 
@@ -150,7 +150,7 @@ DB의 `TIMESTAMP(6)`에 저장된 한국 시각을 그대로 읽는다. 문자�
 
 `POST /api/v1/posts`는 기존 `title`, `content`, `boardType`, 선택 `files` multipart 계약과 HTTP 200 envelope·응답 9필드를 유지한다. 검증된 Bearer JWT의 양수 `userId`만 사용하며 클라이언트의 작성자 헤더·파라미터를 신뢰하지 않는다. 기존 발급기의 access token·역할을 수용하고 refresh·위조·만료·잘못된 identity는 업로드·DB 작업 전에 401로 거부한다. 신규 로그인·토큰 발급·갱신은 구현하지 않는다.
 
-일반 게시판 3종만 작성하고 MISSING/REPORT는 업로드 전에 전용 등록 안내로 거부한다. 제목은 200자, 본문은 10,000자까지 받으며(400 `INVALID_REQUEST`, 이모지도 한 글자), 기존에 적용되지 않던 NotBlank는 추가하지 않는다. 작성 순서는 게시판 검증 → 제목·본문 길이 확인 → 사진 확인(개수·크기·형식) → 작성 횟수 확인 → S3 업로드 → 독립된 짧은 User 닉네임 조회 → writer 트랜잭션 → 응답이다. 예상 밖 닉네임 오류가 DB commit 뒤에 발생하지 않도록 기존 HTTP 호출 순서를 조정했다. User 부재·명시적 unavailable fallback은 F2와 같으며, 닉네임과 게시글의 동일 시점 snapshot을 보장하지 않는다.
+일반 게시판 3종만 작성하고 MISSING/REPORT는 업로드 전에 전용 등록 안내로 거부한다. 제목은 200자, 본문은 10,000자까지 받으며(400 `INVALID_REQUEST`, 이모지도 한 글자), 기존에 적용되지 않던 NotBlank는 추가하지 않는다. 작성 순서는 게시판 검증 → 제목·본문 길이 확인 → 사진 확인(개수·크기·형식) → 작성 횟수 확인 → 독립된 짧은 User 닉네임 조회 → S3 업로드 → writer 트랜잭션 → 응답이다. 닉네임과 게시글의 동일 시점 snapshot을 보장하지 않는다.
 
 쓰기 JDBC·TM은 위 단일 풀(`writeDataSource` 별칭)을 쓰며 qualifier로 조립한다. F3 게시글 작성 조합에는 application 외곽 트랜잭션·REQUIRES_NEW·XA를 추가하지 않는다. `posts`, `post_search_documents`의 2개 쓰기는 writer의 단일 트랜잭션에 참여한다. 구 시스템의 POST_CREATED `outbox_events` 쓰기는 의도적으로 제거했다(Debezium·Kafka·outbox를 모놀리스에서 제거하기로 결정했고 유일한 소비자였던 community-service ES 색인은 운영에서 쓰지 않았다. 이벤트 큐는 필요할 때 다시 도입한다). 후보 writer 역할에는 `outbox_events` 권한이 필요 없다. Nori 9.12.3·검색 가중치·UTC JDBC 바인딩 의미는 보존한다. F3 범위에는 검색 조회나 이벤트 소비자를 추가하지 않으며 검색 조회는 아래 F7 계약으로 구분한다.
 
@@ -184,7 +184,7 @@ DB의 `TIMESTAMP(6)`에 저장된 한국 시각을 그대로 읽는다. 문자�
 
 `PUT /api/v1/posts/{postId}`는 선택 `title`, `content`, `files` multipart와 기존200 envelope·응답9필드를 유지한다. 검증된 작성자 본인만 허용하고 ADMIN도 타인의 글을 수정할 수 없다. F3 작성 제한을 가져오지 않으므로 기존5개 게시판 모두 수정 대상이다. title/content 생략은 현재 값을 유지하고 명시 빈 문자열은 그대로 전달한다. files 미전달은 유지, 빈 파일 한 개는 기존 첨부를 삭제하고 빈 목록으로 교체하는 요청이다. 제목과 본문에는 새 웹 입력 제약을 추가하지 않으며 DB 길이 위반은 기존500, 명시된 문자 rollback 제약만400으로 매핑한다.
 
-reader 조회·소유권 확인 → 제목·본문 길이 확인 → 새 사진 확인(작성과 같은 규칙) → 사진을 바꾸면 작성 횟수 확인(관리자 제외) → 새 업로드 → 닉네임 조회 → 짧은 writer tx → 첨부를 바꿨으면 기존 파일 삭제 시도 순서다. 업로드나 저장이 실패하면 기존 파일을 지우지 않는다. 외부 미디어·닉네임 I/O 중 두 DB 연결을 점유하지 않는다. writer는 `FOR UPDATE`로 미삭제 상태·소유자를 다시 확인하고 누락 필드는 잠근 현재 행에서 가져온다. 이로써 경쟁 수정의 다른 필드가 사라지거나 삭제된 글이 되살아나지 않는다. 외부 업로드 뒤의 재확인에서404/403이 발생할 수 있으며, 저장에 실패하면 새로 올린 객체가 남고 삭제에 실패하면 기존 객체가 남는다. 새 자동 보상·애플리케이션 재시도는 넣지 않는다.
+reader 조회·소유권 확인 → 제목·본문 길이 확인 → 새 사진 확인(작성과 같은 규칙) → 사진을 바꾸면 작성 횟수 확인(관리자 제외) → 닉네임 조회 → 새 업로드 → 짧은 writer tx → 첨부를 바꿨으면 기존 파일 삭제 시도 순서다. 업로드나 저장이 실패하면 기존 파일을 지우지 않는다. 외부 미디어·닉네임 I/O 중 두 DB 연결을 점유하지 않는다. writer는 `FOR UPDATE`로 미삭제 상태·소유자를 다시 확인하고 누락 필드는 잠근 현재 행에서 가져온다. 이로써 경쟁 수정의 다른 필드가 사라지거나 삭제된 글이 되살아나지 않는다. 외부 업로드 뒤의 재확인에서404/403이 발생할 수 있으며, 저장에 실패하면 새로 올린 객체가 남고 삭제에 실패하면 기존 객체가 남는다. 새 자동 보상·애플리케이션 재시도는 넣지 않는다.
 
 실제 legacy JPA dirty checking·auditing·응답 생성 순서를 PostgreSQL에서 비교한다. 무변경/동일값 PUT은 행과 updatedAt을 바꾸지 않아도 검색 투영을 갱신한다(구 시스템의 `POST_UPDATED` outbox 행은 쓰지 않는다). 값이 바뀐 PUT의 응답 updatedAt은 commit 전의 이전 값이며, 후속 GET은 감사 처리한 새 시각을 반환하는 기존 차이를 보존한다. SQL NULL 이미지는 빈 목록으로 읽는다. 구 시스템에서 JSON literal null 이미지의 text-only 수정이 500으로 rollback한 것은 POST_UPDATED outbox payload 생성(`Map.of`) 때문이었으므로, outbox를 쓰지 않는 후보는 이 경우를 오류 없이 처리하는 의도적 차이가 있다(후보는 outbox를 쓰지 않으므로 이 저장 형태를 만들지 않는다). 첨부 교체가 성공하면 빈 목록 또는 새 URL 목록으로 바꿀 수 있다.
 
@@ -196,9 +196,9 @@ reader 조회·소유권 확인 → 제목·본문 길이 확인 → 새 사진 
 
 `GET /api/v1/posts/read`는 비로그인 공개 API이며 기존 200 envelope의 `data`에 9필드 게시글 배열을 반환한다. 빈 결과는 `[]`다. `page`·`size`·`boardType` 쿼리로 서버 필터나 페이지를 만들지 않는다. 기존 프런트가 전체 배열에서 게시판과 화면 페이지를 계산하므로 응답을 임의로 줄이지 않는다. 관리자 Page·검색 readiness/순위/10건 제한은 이 계약과 별개다.
 
-기존 `JdbcPostReader`는 같은 reader 연결·행 mapper로 미삭제 게시글을 한 번 조회하고 `created_at DESC` 순서로 전부 매핑한 뒤 tx와 연결을 반환한다. 같은 생성 시각의 ID 보조 정렬은 추가하지 않는다. 이후 application이 행 순서대로 `UserNicknameQuery`를 호출하며 같은 작성자도 행마다 조회한다. User 테이블을 Community SQL에 JOIN하거나 nickname cache·새 pool·새 읽기 권한을 추가하지 않는다.
+기존 `JdbcPostReader`는 같은 reader 연결·행 mapper로 미삭제 게시글을 한 번 조회하고 `created_at DESC` 순서로 전부 매핑한 뒤 tx와 연결을 반환한다. 같은 생성 시각의 ID 보조 정렬은 추가하지 않는다. 이후 application이 작성자 번호를 모아 `UserNicknameQuery`로 이름을 한 번에 읽는다. User 테이블을 Community SQL에 JOIN하거나 nickname cache·새 pool·새 읽기 권한을 추가하지 않는다.
 
-닉네임은 F2의 명시된 부재·조회 실패만 `사용자{id}`로 표시하고 빈 닉네임의 null 호환·공백은 유지한다. 옛 HTTP helper의 넓은 `catch(Exception)`과 같은 예외 범위라고 주장하지 않으며, 예상 밖 nickname 오류나 게시글 SQL/JSON 매핑 실패는 목록 전체의 안전한500으로 처리한다. 실패 행 생략·부분200·오류를 빈 배열로 숨기는 처리는 없다. SQL NULL 이미지→빈 배열·JSON literal null→null과 기존 날짜 의미도 재사용한다.
+닉네임 조회 실패나 게시글 SQL/JSON 매핑 실패는 목록 전체의 안전한500으로 처리한다. 실패 행 생략·부분200·오류를 빈 배열로 숨기는 처리는 없다. SQL NULL 이미지→빈 배열·JSON literal null→null과 기존 날짜 의미도 재사용한다.
 
 exact 목록 GET만 보안 허용 목록에 추가한다. 공개 목록은 불필요하게 Bearer 인증을 요구하지 않으며 기존 단건·쓰기 보안과 오류 처리는 유지한다. 실행기 자체는 여전히 F3의 writer/JWT/S3 설정을 요구한다. 전체 배열·행별 닉네임의 운영 데이터량에 대한 성능·메모리 수용성이나 구 서비스 종료는 이 후보의 기능 검증과 구분한다.
 
@@ -210,7 +210,7 @@ exact 목록 GET만 보안 허용 목록에 추가한다. 공개 목록은 불�
 
 검색은 모든 미삭제 게시글의 projection 존재·제목/본문 hash·analyzer version을 같은 SQL statement의 readiness/ranked CTE로 확인한다. 매칭되지 않는 글 하나가 stale이어도503이며 삭제 글의 stale 자료는 제외된다. GET은 검색 문서를 재구축하거나 데이터를 보정하지 않는다. SQL/연결 획득·검색 읽기 트랜잭션 시작/시간초과는503, 잘못된 저장 JSON·enum과 예상 밖 오류는500이다. 검색어·본문·URL·인증값·원예외 메시지를 로그에 남기지 않는다.
 
-검색 날짜는 단건·전체 목록과 같이 `getObject(LocalDateTime.class)`로 저장된 한국 시각을 그대로 읽는다. 검색 SELECT 전체를 매핑하고 연결을 반환한 뒤 기존 User 공개 계약으로 닉네임을 순차 조회한다. F2/F6의 명시된 unavailable fallback과 빈닉네임 null 호환을 유지하며 legacy 원격 helper의 넓은 catch와 완전히 같은 예외 범위라고 표현하지 않는다.
+검색 날짜는 단건·전체 목록과 같이 `getObject(LocalDateTime.class)`로 저장된 한국 시각을 그대로 읽는다. 검색 SELECT 전체를 매핑하고 연결을 반환한 뒤 목록과 같은 방식으로 닉네임을 한 번에 읽는다.
 
 검색용 JDBC·읽기 트랜잭션 timeout은 각각5초이며 기존 reader DataSource와 transaction manager를 사용한다. 단건·목록의3초와 기존 단일 pool 구성은 유지한다. 5초는 전체 HTTP 응답시간 SLA가 아니며 Top10도 전역 readiness의 DB 비용 상한을 보장하지 않는다. 실행기는 여전히 기존 writer/JWT/S3 설정이 필요하다.
 
@@ -222,7 +222,7 @@ exact 목록 GET만 보안 허용 목록에 추가한다. 공개 목록은 불�
 
 같은 reader의 짧은 읽기 전용 트랜잭션에서 해당 `post_id`의 미삭제 댓글을 `created_at DESC`로 모두 조회한다. 같은 생성 시각에서 ID 순서를 새 보장으로 추가하지 않는다. 부모 게시글 존재·삭제 상태를 조회하거나 JOIN하지 않으므로 부모가 soft delete되어도 미삭제 댓글은 보인다. 게시글이 없고 댓글도 없으면200·빈 배열이며, 부모 없는 저장 댓글도 기존 조회처럼 반환한다. 날짜는 저장된 한국 시각 그대로이며 UTC·Seoul JVM에서 같다.
 
-전체 댓글 행을 매핑하고 연결을 반환한 뒤 `UserNicknameQuery`로 순차 조회한다. 같은 작성자도 행마다 조회하며 cache·추가 pool·User SQL JOIN은 없다. 명시된 사용자 부재·조회 불가만 `사용자{id}`로 처리하고 빈 닉네임의 null 호환과 공백을 보존한다. legacy 원격 helper의 넓은 `catch(Exception)`을 그대로 재현했다고 주장하지 않는다. 댓글 SQL·행 매핑·예상 밖 닉네임 오류는 전체 안전한500이며, 부분200·오류 행 생략·실패를 빈 배열로 숨기는 처리는 없다.
+전체 댓글 행을 매핑하고 연결을 반환한 뒤 글 목록과 같은 방식으로 닉네임을 한 번에 읽는다. 댓글 SQL·행 매핑·닉네임 조회 오류는 전체 안전한500이며, 부분200·오류 행 생략·실패를 빈 배열로 숨기는 처리는 없다.
 
 실행기에는 기존 단일 pool과 writer/JWT/S3 필수 설정이 유지된다. F8은 댓글 쓰기 권한을 추가하지 않으며 운영 스키마·권한을 변경하지 않는다. 전체 댓글·행별 닉네임의 운영 데이터량 성능과 Gateway 전환은 별도 검증 대상이다.
 
@@ -234,7 +234,7 @@ exact 목록 GET만 보안 허용 목록에 추가한다. 공개 목록은 불�
 
 댓글 길이 확인 → 활성 부모를 기존 `PostReader`로 확인하고 연결을 반환 → 작성 횟수 확인 → 작성자 `UserNicknameQuery` 연결을 반환 → 기존 writer의 짧은 트랜잭션으로 comments INSERT/RETURNING/commit → 응답 순서다. 부모 부재·삭제는 User 조회보다 먼저404·`게시글을 찾을 수 없습니다.`이며 모든 게시판·타인 글에 댓글을 허용한다. 새 회원 상태·부모 소유자·게시판 정책은 없다. 단일 부모 확인 뒤 삭제가 경쟁하면 작성될 수 있는 기존 경계를 유지하며 새 FK·잠금·재조회는 넣지 않는다.
 
-작성자 부재·명시적 조회 불가는 `사용자{id}`, 빈 닉네임은null, 공백은 원문을 유지한다. 예상 밖 User 오류는 쓰기 전500으로 닫는다. legacy의 INSERT 뒤 Feign 호출·넓은 `catch(Exception)` 순서와 모든 장애를 동등하게 재현했다고 주장하지 않는다. 확정 SQL/commit rollback은 댓글 행을 남기지 않으며 sequence gap은 허용한다. commit 결과 불명·응답 전송 실패를 확정 rollback으로 표현하거나 서버가 POST를 자동 재시도하지 않는다. 즉시 응답 시각의 정밀도와 DB `TIMESTAMP(6)`를 재조회한 정밀도를 억지로 같게 만들지 않는다.
+닉네임 조회 오류는 쓰기 전500으로 닫는다. 확정 SQL/commit rollback은 댓글 행을 남기지 않으며 sequence gap은 허용한다. commit 결과 불명·응답 전송 실패를 확정 rollback으로 표현하거나 서버가 POST를 자동 재시도하지 않는다. 즉시 응답 시각의 정밀도와 DB `TIMESTAMP(6)`를 재조회한 정밀도를 억지로 같게 만들지 않는다.
 
 Outbox·검색 projection·S3는 호출하지 않는다. 기존 단일 pool·JDBC URL·writer/JWT/S3 필수 설정을 재사용하며 새 운영 환경 변수는 없다. 기존 JSON Bean Validation에 필요한 `starter-validation`/validation API만 추가하고 버전은 BOM을 따른다.
 
@@ -254,7 +254,7 @@ Outbox·검색 projection·S3는 호출하지 않는다. 기존 단일 pool·JDB
 
 정확한 `PUT /api/v1/comments/{commentId}`는 JSON `content`와 기존 JWT principal을 사용한다. USER·ADMIN·SHELTER의 본인만 허용하며 위조 작성자 헤더를 무시한다. 익명/잘못된 JWT는 경로·본문 바인딩보다 먼저401이다. 실제 기존 요청 DTO의 `@NotBlank`를 유지하여 누락/null/빈 문자열/ASCII blank는400·`content: 내용은 필수입니다`, 잘못되거나 누락된 JSON 본문은400·`요청 본문 형식이 올바르지 않습니다.`다. U+2003·전각 공백·원문을 보존하고 1,000자까지 받는다(400 `INVALID_REQUEST`). malformed/overflow ID는 안전한500,0·음수·부재·이미 삭제는404다. 본문 검증은 유스케이스의404/403보다 먼저 실행될 수 있다.
 
-활성 댓글 snapshot 조회와 소유권 확인 → reader 연결 반환 → User 닉네임과 연결 반환 → 최초 content와 요청 원문 비교 → 다를 때만 짧은 writer 트랜잭션 → commit → 응답 순서다. 부재는404·`댓글을 찾을 수 없습니다.`, 타인은 ADMIN도403·`댓글에 접근할 권한이 없습니다.`이며 User·쓰기보다 먼저다. 부모·회원 상태를 새로 확인하지 않는다. 같은 본문도 닉네임은 조회하고 missing/unavailable은 `사용자{id}`, 빈 닉네임은null, 공백은 원문을 유지한다. 예상 밖 User 오류는 쓰기 전500이다. 동일 본문은 modification 호출·쓰기 트랜잭션 자체가 없다.
+활성 댓글 snapshot 조회와 소유권 확인 → reader 연결 반환 → User 닉네임과 연결 반환 → 최초 content와 요청 원문 비교 → 다를 때만 짧은 writer 트랜잭션 → commit → 응답 순서다. 부재는404·`댓글을 찾을 수 없습니다.`, 타인은 ADMIN도403·`댓글에 접근할 권한이 없습니다.`이며 User·쓰기보다 먼저다. 부모·회원 상태를 새로 확인하지 않는다. 같은 본문도 닉네임은 조회하며, 조회 오류는 쓰기 전500이다. 동일 본문은 modification 호출·쓰기 트랜잭션 자체가 없다.
 
 성공은 HTTP/code200·`댓글이 수정되었습니다.`·기존7필드다. content는 요청 원문이며 createdAt·updatedAt은 최초 저장 snapshot 값이다. 변경 시 DB updated_at은 commit auditing 시각으로 바뀌므로 이후 F8 GET은 새 시각을 보여준다. HTTP 성공 전 commit을 완료한다. 후보 SQL은 `content`, `updated_at` 두 열만 ID 조건으로 갱신해 deleted_at과 다른 저장값을 보존한다. UPDATE0은 안전한500이다. `FOR UPDATE`·active/author/content UPDATE 조건·재조회·version·retry는 없다. 최초 snapshot과 같은 요청은 그 뒤 다른 요청이 바꾼 DB content를 덮지 않고 이전 snapshot을 응답할 수 있다. 변경으로 판단했다면 현재 DB가 이미 요청 content여도 auditing을 수행한다. 먼저 commit된 삭제 상태를 보존하는 두 열 갱신은 legacy 전체열 flush의 재활성화를 피하는 명시된 차이이며 모든 경합이 동등하다고 주장하지 않는다.
 
@@ -562,7 +562,7 @@ Kafka 보상 소비/manualACK·재시도·processed 저장·정리 예약의 소
 
 `pawbridge.animal-reports.enabled`는 기본 false다. 선택 reader/writer의 실제 제보 조회·DML/행잠금·생성키 권한과 격리 요청을 검증한 뒤에만 명시 true로 활성화한다. false에서는 제보 빈과 보안 matcher를 만들지 않고5경로를 기본 거부한다. 이는 원문과 다른 기동 보호다. 기동 성공은 제보 준비 완료가 아니며 이 gate 전에는 외부 라우팅을 인계하지 않는다.
 
-명시 활성화에서 공개 GET `/api/v1/reports`와 `/{reportId}`, JWT 본인 POST/PUT/DELETE를 조립한다. 기존 목록 필터·Page wire·상세22필드·소유권·soft-delete·사진/종류 변경 제한과 닉네임 fallback을 유지한다. reader/writer·TM·R2·User nickname 조회를 재사용한다. 원문 JPA의 int 범위를 넘는 offset은 읽기 TX 안·SQL 전에 같은 예외로 거부하며 공개 조회를 큰 OFFSET SQL로 넘기지 않는다.
+명시 활성화에서 공개 GET `/api/v1/reports`와 `/{reportId}`, JWT 본인 POST/PUT/DELETE를 조립한다. 기존 목록 필터·Page wire·상세22필드·소유권·soft-delete·사진/종류 변경 제한을 유지한다. reader/writer·TM·R2·User nickname 조회를 재사용한다. 원문 JPA의 int 범위를 넘는 offset은 읽기 TX 안·SQL 전에 같은 예외로 거부하며 공개 조회를 큰 OFFSET SQL로 넘기지 않는다.
 
 사진은 reports/images 경로를 사용하고 부분 업로드 실패는 앞서 올린 객체를 정리한다. INSERT 본문/saveAndFlush 상당 실패는 업로드를 정리하지만 proxy commit 실패는 원문처럼 별도 보상하지 않는다. soft-delete에서 사진을 지우거나 새 Outbox를 만들지 않는다. JPA preflush 응답의 이전 updatedAt을 보존한다. 이런 원문 동작을 새로운 보상 정책으로 대체하지 않았다.
 

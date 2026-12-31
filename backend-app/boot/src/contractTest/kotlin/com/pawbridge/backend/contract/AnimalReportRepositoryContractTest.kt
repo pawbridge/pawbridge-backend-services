@@ -13,6 +13,7 @@ import com.pawbridge.backend.community.internal.report.application.AnimalReports
 import com.pawbridge.backend.community.internal.report.infrastructure.JdbcAnimalReports
 import com.pawbridge.backend.user.api.UserNicknameQuery
 import io.mockk.clearMocks
+import io.mockk.clearMocks
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
@@ -21,7 +22,6 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
-import java.util.Optional
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.BeforeEach
@@ -66,7 +66,7 @@ class AnimalReportRepositoryContractTest : ApiContractTestBase() {
 
     @BeforeEach
     fun build() {
-        every { users.findNickname(any()) } answers { Optional.of("닉네임 ${firstArg<Long>()}") }
+        every { users.findNicknames(any()) } answers { firstArg<Collection<Long>>().associateWith { "닉네임 $it" } }
         every { uploads.upload(any()) } returns listOf("https://fixture.invalid/p1.png")
         reports = JdbcAnimalReports(read, write, readTx, writeTx, users, uploads, remover, mapper, clock, WriteRateLimit(clock))
     }
@@ -181,6 +181,10 @@ class AnimalReportRepositoryContractTest : ApiContractTestBase() {
         assertThat(ids(filter(size = 2, page = 1))).isEqualTo(listOf(2L, 1L))
         assertThat(reports.list(filter(size = 2, page = 9)).let { it.content.size to it.total }).isEqualTo(0 to 4L)
         assertThat(reports.list(filter(size = 2)).total).isEqualTo(4)
+        clearMocks(users, answers = false)
+        assertThat(reports.list(filter()).content.map { it.authorNickname })
+            .isEqualTo(listOf(OTHER, OTHER, AUTHOR, AUTHOR).map { "닉네임 $it" })
+        verify(exactly = 1) { users.findNicknames(any()) }
         assertThat(ids(filter(kind = Kind.MISSING, province = "서울특별시", district = "강남구"))).isEqualTo(listOf(4L, 1L))
         assertThat(ids(filter(type = AnimalType.DOG))).isEqualTo(listOf(4L, 3L, 1L))
         assertThat(ids(filter(from = "2026-02-25", to = "2026-03-01"))).isEqualTo(listOf(3L, 2L))
@@ -206,22 +210,35 @@ class AnimalReportRepositoryContractTest : ApiContractTestBase() {
     }
 
     @Test
-    fun `활성 제보와 삭제된 제보일 때__단건을 읽으면__활성 제보만 주고 닉네임을 못 읽으면 대체 이름이다`() {
+    fun `활성 제보와 삭제된 제보일 때__단건을 읽으면__활성 제보만 작성자 이름과 함께 준다`() {
         // given
         seedReport(1, description = "상세 설명")
         seedReport(2, deletedAt = "2026-03-05 00:00:00")
 
         // when
         val found = reports.get(REPORT_BASE + 1)
-        every { users.findNickname(any()) } throws IllegalStateException("down")
-        val fallback = reports.get(REPORT_BASE + 1)
 
         // then
         assertThat(found.description).isEqualTo("상세 설명")
         assertThat(found.authorNickname).isEqualTo("닉네임 $AUTHOR")
-        assertThat(fallback.authorNickname).isEqualTo("사용자$AUTHOR")
         assertThatThrownBy { reports.get(REPORT_BASE + 2) }.isStatus(HttpStatus.NOT_FOUND)
         assertThatThrownBy { reports.get(REPORT_BASE + 99) }.isStatus(HttpStatus.NOT_FOUND)
+    }
+
+    @Test
+    fun `작성자 이름을 읽지 못할 때__제보를 작성하거나 수정하면__사진도 행도 남기지 않고 실패한다`() {
+        // given
+        seedReport(1, description = "수정 전")
+        val failure = IllegalStateException("down")
+        every { users.findNicknames(any()) } throws failure
+
+        // when
+        // then
+        assertNoSideEffects {
+            assertThatThrownBy { reports.create(draft(), null, AUTHOR) }.isSameAs(failure)
+            assertThatThrownBy { reports.update(REPORT_BASE + 1, draft(description = "수정 후"), null, AUTHOR) }.isSameAs(failure)
+        }
+        verify(exactly = 0) { uploads.upload(any()) }
     }
 
     @Test

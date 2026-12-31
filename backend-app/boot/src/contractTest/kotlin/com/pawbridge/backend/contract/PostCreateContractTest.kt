@@ -226,17 +226,18 @@ class PostCreateContractTest : ApiContractTestBase() {
     }
 
     @Test
-    fun `닉네임을 읽을 수 없을 때__글을 작성하면__대체 이름으로 만들어지고 복구되면 실제 닉네임이다`() {
+    fun `이름을 읽을 수 없을 때__사진과 함께 글을 작성하면__사진도 글도 남기지 않고 500이며 복구되면 작성된다`() {
         // given
         val token = accessToken(AUTHOR)
 
         // when
-        val fallback = ContractPostgres.withRevoked("SELECT(nickname)", "pawbridge_user.users") { create(token) }
+        val failed = ContractPostgres.withRevoked("SELECT(nickname)", "pawbridge_user.users") {
+            assertNoSideEffects { create(token, files = listOf(Upload("one.jpg", "image/jpeg", jpeg("one")))) }
+        }
         val recovered = create(token)
 
         // then
-        assertThat(fallback.status).isEqualTo(200)
-        assertThat(fallback.data.get("authorNickname").asText()).isEqualTo("사용자$AUTHOR")
+        assertThat(failed.status).isEqualTo(500)
         assertThat(recovered.data.get("authorNickname").asText()).isEqualTo(NICKNAME)
     }
 

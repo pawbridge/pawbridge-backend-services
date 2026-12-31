@@ -4,6 +4,8 @@ import com.fasterxml.jackson.core.type.TypeReference
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.pawbridge.backend.community.internal.application.WriteKind
 import com.pawbridge.backend.community.internal.application.WriteRateLimit
+import com.pawbridge.backend.community.internal.application.authorName
+import com.pawbridge.backend.community.internal.application.authorNames
 import com.pawbridge.backend.community.internal.post.application.PostMediaRemover
 import com.pawbridge.backend.community.internal.post.application.PostMediaUploader
 import com.pawbridge.backend.community.internal.post.application.PostUpload
@@ -117,128 +119,133 @@ class JdbcAnimalReports(
             Slice(content, total)
         }!!
         // Keep the User call independent of the Community reader transaction, as in the HTTP boundary.
-        return Slice(raw.content.map { details -> nickname(details) }, raw.total)
+        val names = users.authorNames(raw.content.map { it.authorId!! })
+        return Slice(raw.content.map { it.copy(authorNickname = names[it.authorId]) }, raw.total)
     }
 
     override fun get(reportId: Long): Details =
-        nickname(readTransaction.execute { find(reader, reportId) }!!)
+        readTransaction.execute { find(reader, reportId) }!!
+            .let { details -> details.copy(authorNickname = users.authorName(details.authorId!!)) }
 
-    // The User nickname read runs after the writer transaction: on the shared pool a failing read inside
-    // it would mark the report transaction rollback-only instead of falling back to the placeholder name.
-    override fun create(request: Draft?, photos: List<PostUpload?>?, authorId: Long?): Details =
-        nickname(
-            writeTransaction.execute {
-                validate(request, photos)
-                if (authorId == null || authorId <= 0) {
-                    throw ResponseStatusException(HttpStatus.UNAUTHORIZED)
-                }
-                // 입력을 고치면 받을 수 있는 요청은 세지 않고, 저장소에 사진이 쌓이지 않도록 업로드 전에 센다.
-                writeRateLimit.count(WriteKind.REPORT, authorId)
-                // validate() has already rejected null elements, so the unchecked cast is safe.
-                @Suppress("UNCHECKED_CAST")
-                val images = uploads.upload(photos as List<PostUpload>?)
-                try {
-                    val draft = request!!
-                    val next = normalized(
-                        draft,
-                        optional(draft.province),
-                        optional(draft.district),
-                        draft.animalType,
-                    )
-                    val now = now()
-                    val id = writer.queryForObject(
-                        "INSERT INTO " + TABLE + " (author_id,report_kind,description,image_urls,occurred_on," +
-                            "approximate_time,region,landmark,species,animal_name,coat_color,animal_size," +
-                            "distinguishing_features,direction,province,district,animal_type,created_at,updated_at) " +
-                            "VALUES (?,?,?,CAST(? AS json),?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) RETURNING report_id",
-                        Long::class.javaObjectType,
-                        authorId,
-                        next.kind!!.name,
-                        next.description,
-                        json(images),
-                        next.occurredOn,
-                        next.approximateTime,
-                        next.region,
-                        next.landmark,
-                        next.species,
-                        next.animalName,
-                        next.coatColor,
-                        next.animalSize,
-                        next.distinguishingFeatures,
-                        next.direction,
-                        next.province,
-                        next.district,
-                        next.animalType?.name,
-                        now,
-                        now,
-                    )
-                    if (id == null) {
-                        throw IllegalStateException("Report insert returned no identity")
-                    }
-                    details(id, authorId, next, images, now, now)
-                } catch (failure: RuntimeException) {
-                    // Original saveAndFlush/body failures clean uploads; proxy commit failures do not.
-                    media.remove(images)
-                    throw failure
-                }
-            }!!,
-        )
-
-    override fun update(reportId: Long, request: Draft?, photos: List<PostUpload?>?, authorId: Long?): Details =
-        nickname(
-            writeTransaction.execute {
-                validate(request, photos)
-                if (photos != null && photos.isNotEmpty()) {
-                    throw ResponseStatusException(HttpStatus.BAD_REQUEST, "등록 후 사진 교체는 아직 지원하지 않습니다.")
-                }
+    override fun create(request: Draft?, photos: List<PostUpload?>?, authorId: Long?): Details {
+        validate(request, photos)
+        if (authorId == null || authorId <= 0) {
+            throw ResponseStatusException(HttpStatus.UNAUTHORIZED)
+        }
+        // 입력을 고치면 받을 수 있는 요청은 세지 않고, 저장소에 사진이 쌓이지 않도록 업로드 전에 센다.
+        writeRateLimit.count(WriteKind.REPORT, authorId)
+        // 저장한 뒤에 이름을 읽다가 실패하면, 저장됐는데도 실패로 보여 같은 제보를 또 올리게 된다.
+        // 회원 조회는 다른 트랜잭션이라 제보 트랜잭션 안에서는 열 수 없다.
+        val authorName = users.authorName(authorId)
+        val saved = writeTransaction.execute {
+            // validate() has already rejected null elements, so the unchecked cast is safe.
+            @Suppress("UNCHECKED_CAST")
+            val images = uploads.upload(photos as List<PostUpload>?)
+            try {
                 val draft = request!!
-                val current = find(writer, reportId)
-                requireAuthor(current, authorId)
-                if (current.kind != draft.kind) {
-                    throw ResponseStatusException(HttpStatus.BAD_REQUEST, "제보 종류는 변경할 수 없습니다.")
-                }
-                val classify = draft.province != null || draft.district != null || draft.animalType != null
                 val next = normalized(
                     draft,
-                    if (classify) optional(draft.province) else current.province,
-                    if (classify) optional(draft.district) else current.district,
-                    if (classify) draft.animalType else current.animalType,
+                    optional(draft.province),
+                    optional(draft.district),
+                    draft.animalType,
                 )
-                val result = details(
-                    reportId,
-                    current.authorId!!,
-                    next,
-                    current.imageUrls!!,
-                    current.createdAt,
-                    current.updatedAt,
+                val now = now()
+                val id = writer.queryForObject(
+                    "INSERT INTO " + TABLE + " (author_id,report_kind,description,image_urls,occurred_on," +
+                        "approximate_time,region,landmark,species,animal_name,coat_color,animal_size," +
+                        "distinguishing_features,direction,province,district,animal_type,created_at,updated_at) " +
+                        "VALUES (?,?,?,CAST(? AS json),?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) RETURNING report_id",
+                    Long::class.javaObjectType,
+                    authorId,
+                    next.kind!!.name,
+                    next.description,
+                    json(images),
+                    next.occurredOn,
+                    next.approximateTime,
+                    next.region,
+                    next.landmark,
+                    next.species,
+                    next.animalName,
+                    next.coatColor,
+                    next.animalSize,
+                    next.distinguishingFeatures,
+                    next.direction,
+                    next.province,
+                    next.district,
+                    next.animalType?.name,
+                    now,
+                    now,
                 )
-                if (result != current) {
-                    writer.update(
-                        "UPDATE " + TABLE + " SET description=?,occurred_on=?,approximate_time=?,region=?," +
-                            "landmark=?,species=?,animal_name=?,coat_color=?,animal_size=?,distinguishing_features=?," +
-                            "direction=?,province=?,district=?,animal_type=?,updated_at=? WHERE report_id=?",
-                        next.description,
-                        next.occurredOn,
-                        next.approximateTime,
-                        next.region,
-                        next.landmark,
-                        next.species,
-                        next.animalName,
-                        next.coatColor,
-                        next.animalSize,
-                        next.distinguishingFeatures,
-                        next.direction,
-                        next.province,
-                        next.district,
-                        next.animalType?.name,
-                        now(),
-                        reportId,
-                    )
+                if (id == null) {
+                    throw IllegalStateException("Report insert returned no identity")
                 }
-                // JPA auditing flush occurs after the original response is built: retain its prior updatedAt.
-                result
-            }!!,
-        )
+                details(id, authorId, next, images, now, now)
+            } catch (failure: RuntimeException) {
+                // Original saveAndFlush/body failures clean uploads; proxy commit failures do not.
+                media.remove(images)
+                throw failure
+            }
+        }!!
+        return saved.copy(authorNickname = authorName)
+    }
+
+    override fun update(reportId: Long, request: Draft?, photos: List<PostUpload?>?, authorId: Long?): Details {
+        validate(request, photos)
+        // 저장하기 전에 읽는다. 작성자 본인만 고칠 수 있으므로 요청한 회원의 이름이 곧 작성자 이름이다.
+        val authorName = authorId?.let { users.authorName(it) }
+        val saved = writeTransaction.execute {
+            if (photos != null && photos.isNotEmpty()) {
+                throw ResponseStatusException(HttpStatus.BAD_REQUEST, "등록 후 사진 교체는 아직 지원하지 않습니다.")
+            }
+            val draft = request!!
+            val current = find(writer, reportId)
+            requireAuthor(current, authorId)
+            if (current.kind != draft.kind) {
+                throw ResponseStatusException(HttpStatus.BAD_REQUEST, "제보 종류는 변경할 수 없습니다.")
+            }
+            val classify = draft.province != null || draft.district != null || draft.animalType != null
+            val next = normalized(
+                draft,
+                if (classify) optional(draft.province) else current.province,
+                if (classify) optional(draft.district) else current.district,
+                if (classify) draft.animalType else current.animalType,
+            )
+            val result = details(
+                reportId,
+                current.authorId!!,
+                next,
+                current.imageUrls!!,
+                current.createdAt,
+                current.updatedAt,
+            )
+            if (result != current) {
+                writer.update(
+                    "UPDATE " + TABLE + " SET description=?,occurred_on=?,approximate_time=?,region=?," +
+                        "landmark=?,species=?,animal_name=?,coat_color=?,animal_size=?,distinguishing_features=?," +
+                        "direction=?,province=?,district=?,animal_type=?,updated_at=? WHERE report_id=?",
+                    next.description,
+                    next.occurredOn,
+                    next.approximateTime,
+                    next.region,
+                    next.landmark,
+                    next.species,
+                    next.animalName,
+                    next.coatColor,
+                    next.animalSize,
+                    next.distinguishingFeatures,
+                    next.direction,
+                    next.province,
+                    next.district,
+                    next.animalType?.name,
+                    now(),
+                    reportId,
+                )
+            }
+            // JPA auditing flush occurs after the original response is built: retain its prior updatedAt.
+            result
+        }!!
+        return saved.copy(authorNickname = authorName)
+    }
 
     override fun delete(reportId: Long, authorId: Long?) {
         writeTransaction.executeWithoutResult {
@@ -295,38 +302,6 @@ class JdbcAnimalReports(
         } catch (failure: IOException) {
             throw IllegalStateException("Stored report media cannot be decoded")
         }
-    }
-
-    private fun nickname(details: Details): Details {
-        val name = try {
-            users.findNickname(details.authorId!!).orElse("사용자" + details.authorId)
-        } catch (unavailable: RuntimeException) {
-            "사용자" + details.authorId
-        }
-        return Details(
-            details.reportId,
-            details.authorId,
-            name,
-            details.title,
-            details.description,
-            details.imageUrls,
-            details.kind,
-            details.occurredOn,
-            details.approximateTime,
-            details.region,
-            details.landmark,
-            details.species,
-            details.animalName,
-            details.coatColor,
-            details.animalSize,
-            details.distinguishingFeatures,
-            details.direction,
-            details.createdAt,
-            details.updatedAt,
-            details.province,
-            details.district,
-            details.animalType,
-        )
     }
 
     private fun json(values: List<String>): String {

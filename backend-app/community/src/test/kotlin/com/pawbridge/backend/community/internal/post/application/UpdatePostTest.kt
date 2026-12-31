@@ -7,7 +7,6 @@ import com.pawbridge.backend.community.internal.application.WriteRateLimitExceed
 import com.pawbridge.backend.community.internal.post.domain.PostNotOwnedException
 import com.pawbridge.backend.community.support.PhotoBytes
 import com.pawbridge.backend.user.api.UserNicknameQuery
-import com.pawbridge.backend.user.api.UserNicknameUnavailableException
 import io.mockk.confirmVerified
 import io.mockk.every
 import io.mockk.justRun
@@ -37,7 +36,7 @@ class UpdatePostTest {
     fun `다른 작성자의 게시글일 때__관리자로 수정하면__원작성자를 유지하고 같은 저장 경로를 미디어 없이 재사용한다`() {
         // given
         every { reader.findById(any()) } returns Optional.of(previous)
-        every { users.findNickname(any()) } returns Optional.of("작성자")
+        every { users.findNicknames(any()) } returns mapOf(7L to "작성자")
         every { writer.update(any(), any(), any(), any(), any()) } returns previous
 
         // when
@@ -48,7 +47,7 @@ class UpdatePostTest {
         assertThat(result.authorNickname).isEqualTo("작성자")
         verifyOrder {
             reader.findById(42)
-            users.findNickname(7)
+            users.findNicknames(listOf(7L))
             writer.update(42, 7, "admin edit", null, null)
         }
         confirmVerified(reader, users, writer, remover, uploader)
@@ -58,7 +57,7 @@ class UpdatePostTest {
     fun `파일이 생략되고 필드가 null일 때__수정하면__미디어 없이 null 패치를 넘기고 실종 게시판을 유지한다`() {
         // given
         every { reader.findById(any()) } returns Optional.of(previous)
-        every { users.findNickname(any()) } returns Optional.of("작성자")
+        every { users.findNicknames(any()) } returns mapOf(7L to "작성자")
         every { writer.update(any(), any(), any(), any(), any()) } returns previous
 
         // when
@@ -72,7 +71,7 @@ class UpdatePostTest {
     }
 
     @Test
-    fun `빈 파일 하나와 명시적 빈 문자열이 있을 때__수정하면__업로드와 조회와 저장과 삭제를 순서대로 한다`() {
+    fun `빈 파일 하나와 명시적 빈 문자열이 있을 때__수정하면__이름 조회와 업로드와 저장과 삭제를 순서대로 한다`() {
         // given
         // 파일을 고르지 않은 HTML 폼을 그대로 제출하면 브라우저가 보내는 모양. 기존 첨부를 모두 비우는 요청이다.
         val file = PostUpload("", "application/octet-stream", 0, PostUpload.Content { ByteArrayInputStream(ByteArray(0)) })
@@ -80,7 +79,7 @@ class UpdatePostTest {
         every { reader.findById(any()) } returns Optional.of(previous)
         justRun { remover.remove(any()) }
         every { uploader.upload(any()) } returns listOf()
-        every { users.findNickname(any()) } returns Optional.of("작성자")
+        every { users.findNicknames(any()) } returns mapOf(7L to "작성자")
         every { writer.update(any(), any(), any(), any(), any()) } returns
             PostSnapshot(42, 7, "", "", "MISSING", listOf(), time, time)
 
@@ -91,8 +90,8 @@ class UpdatePostTest {
         assertThat(result.imageUrls).isEmpty()
         verifyOrder {
             reader.findById(42)
+            users.findNicknames(listOf(7L))
             uploader.upload(listOf(file))
-            users.findNickname(7)
             writer.update(42, 7, "", "", listOf())
             remover.remove(previous.imageUrls())
         }
@@ -132,6 +131,7 @@ class UpdatePostTest {
 
         every { reader.findById(any()) } returns Optional.of(previous)
         justRun { remover.remove(any()) }
+        every { users.findNicknames(any()) } returns mapOf(7L to "작성자")
         every { uploader.upload(any()) } throws failure
 
         // when
@@ -140,7 +140,7 @@ class UpdatePostTest {
         // then
         thrown.isSameAs(failure)
         verify(exactly = 0) { remover.remove(any()) }
-        confirmVerified(users, writer)
+        confirmVerified(writer)
     }
 
     @Test
@@ -152,7 +152,7 @@ class UpdatePostTest {
         every { reader.findById(any()) } returns Optional.of(previous)
         justRun { remover.remove(any()) }
         every { uploader.upload(any()) } returns listOf("https://fixture.invalid/new")
-        every { users.findNickname(any()) } returns Optional.of("작성자")
+        every { users.findNicknames(any()) } returns mapOf(7L to "작성자")
         every { writer.update(any(), any(), any(), any(), any()) } throws failure
 
         // when
@@ -184,7 +184,7 @@ class UpdatePostTest {
         // given
         repeat(5) { writeRateLimit.count(WriteKind.POST, 7) }
         every { reader.findById(any()) } returns Optional.of(previous)
-        every { users.findNickname(any()) } returns Optional.of("작성자")
+        every { users.findNicknames(any()) } returns mapOf(7L to "작성자")
         every { writer.update(any(), any(), any(), any(), any()) } returns previous
 
         // when
@@ -202,7 +202,7 @@ class UpdatePostTest {
         // given
         every { reader.findById(any()) } returns Optional.of(previous)
         every { uploader.upload(any()) } returns listOf("https://fixture.invalid/new")
-        every { users.findNickname(any()) } returns Optional.of("작성자")
+        every { users.findNicknames(any()) } returns mapOf(7L to "작성자")
         every { writer.update(any(), any(), any(), any(), any()) } returns previous
         justRun { remover.remove(any()) }
         repeat(5) { update.update(42, 7, null, null, listOf(photo())) }
@@ -217,45 +217,19 @@ class UpdatePostTest {
     }
 
     @Test
-    fun `닉네임이 없을 때__수정하면__미디어 처리 뒤 저장 전에 기존 대체 이름을 쓴다`() {
+    fun `이름을 읽지 못할 때__사진을 바꾸면__업로드와 저장 없이 예외를 전파한다`() {
         // given
+        val failure = IllegalStateException("synthetic")
+
         every { reader.findById(any()) } returns Optional.of(previous)
-        every { users.findNickname(any()) } returns Optional.empty()
-        every { writer.update(any(), any(), any(), any(), any()) } returns previous
+        every { users.findNicknames(any()) } throws failure
 
         // when
-        val result = update.update(42, 7, null, null, listOf())
+        val thrown = assertThatThrownBy { update.update(42, 7, null, null, listOf(photo())) }
 
         // then
-        assertThat(result.authorNickname).isEqualTo("사용자7")
-    }
-
-    @Test
-    fun `닉네임이 빈 문자열일 때__수정하면__기존 동작대로 null 닉네임을 유지한다`() {
-        // given
-        every { reader.findById(any()) } returns Optional.of(previous)
-        every { users.findNickname(any()) } returns Optional.of("")
-        every { writer.update(any(), any(), any(), any(), any()) } returns previous
-
-        // when
-        val result = update.update(42, 7, null, null, listOf())
-
-        // then
-        assertThat(result.authorNickname).isNull()
-    }
-
-    @Test
-    fun `닉네임 조회 통신이 불가능할 때__수정하면__기존 대체 이름을 쓴다`() {
-        // given
-        every { reader.findById(any()) } returns Optional.of(previous)
-        every { users.findNickname(any()) } throws UserNicknameUnavailableException(IllegalStateException("synthetic"))
-        every { writer.update(any(), any(), any(), any(), any()) } returns previous
-
-        // when
-        val result = update.update(42, 7, null, null, listOf())
-
-        // then
-        assertThat(result.authorNickname).isEqualTo("사용자7")
+        thrown.isSameAs(failure)
+        confirmVerified(remover, uploader, writer)
     }
 
     private fun photo(): PostUpload =

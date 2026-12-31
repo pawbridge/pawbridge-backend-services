@@ -1,0 +1,59 @@
+package com.pawbridge.backend.community.internal.application
+
+import com.pawbridge.backend.community.support.userNicknameQuery
+import org.assertj.core.api.Assertions.assertThat
+import org.assertj.core.api.Assertions.assertThatThrownBy
+import org.junit.jupiter.api.Test
+
+class AuthorNamesTest {
+    @Test
+    fun `이름이 있거나 비었거나 없는 회원일 때__작성자 이름을 찾으면__없는 회원만 탈퇴한 회원이고 빈 이름은 null이다`() {
+        // given
+        val users = userNicknameQuery { mapOf(7L to "초코맘", 8L to "", 9L to "  \t ") }
+
+        // when
+        val names = users.authorNames(listOf(7L, 8L, 9L, 10L))
+
+        // then
+        assertThat(names).isEqualTo(mapOf(7L to "초코맘", 8L to null, 9L to "  \t ", 10L to "탈퇴한 회원"))
+        assertThat(users.authorName(8L)).isNull()
+        assertThat(users.authorName(10L)).isEqualTo("탈퇴한 회원")
+    }
+
+    @Test
+    fun `한 사람이 여러 개를 썼을 때__작성자 이름을 찾으면__중복 없이 한 번만 묻는다`() {
+        // given
+        val asked = ArrayList<Collection<Long>>()
+        val users = userNicknameQuery { ids ->
+            asked.add(ids)
+            mapOf(7L to "초코맘", 12L to "보리아빠")
+        }
+
+        // when
+        users.authorNames(listOf(7L, 12L, 7L))
+
+        // then
+        assertThat(asked).containsExactly(listOf(7L, 12L))
+    }
+
+    @Test
+    fun `작성자가 없을 때__작성자 이름을 찾으면__회원 모듈에 묻지 않는다`() {
+        // given
+        val users = userNicknameQuery { throw AssertionError("No nickname read") }
+
+        // when
+        // then
+        assertThat(users.authorNames(listOf())).isEmpty()
+    }
+
+    @Test
+    fun `이름을 읽지 못할 때__작성자 이름을 찾으면__기본 이름으로 가리지 않고 같은 예외를 던진다`() {
+        // given
+        val failure = IllegalStateException("synthetic")
+        val users = userNicknameQuery { throw failure }
+
+        // when
+        // then
+        assertThatThrownBy { users.authorNames(listOf(7L)) }.isSameAs(failure)
+    }
+}
