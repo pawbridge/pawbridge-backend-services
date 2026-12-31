@@ -161,12 +161,12 @@ class SimilarAnimalsTest(unittest.TestCase):
         body = self.post(model).json()
         self.assertEqual(body["answer"], "비슷한 아이들이에요.\n\n" + "\n".join(LISTED))
 
-    def test_empty_result_tells_model_there_is_none(self):
+    def test_empty_result_tells_model_none_was_found(self):
         self.backend_body = []
-        model = ScriptedChatModel(turns=[similar_call(), reply("지금은 비슷한 아이가 없어요.")])
+        model = ScriptedChatModel(turns=[similar_call(), reply("지금은 비슷한 아이를 찾지 못했어요.")])
         body = self.post(model).json()
         self.assertEqual(self.tool_result(model), similar.NOTHING_SIMILAR)
-        self.assertEqual(body["answer"], "지금은 비슷한 아이가 없어요.")
+        self.assertEqual(body["answer"], "지금은 비슷한 아이를 찾지 못했어요.")
 
     def test_backend_failure_is_a_tool_message_not_an_error(self):
         for status, body in ((503, {"message": "unavailable"}), (200, {"not": "a list"})):
