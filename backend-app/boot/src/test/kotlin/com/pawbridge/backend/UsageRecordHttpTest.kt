@@ -122,6 +122,21 @@ class UsageRecordHttpTest {
     }
 
     @Test
+    fun `줄 자리에 빈 값이 있을 때__기록하면__그 자리만 빼고 넘긴다`() {
+        // given
+        justRun { recorder.record(any(), any(), any()) }
+        val request = post("/api/v1/usage-records").header("Origin", ORIGIN).contentType(MediaType.APPLICATION_JSON)
+            .content("""{"items":[null,{"action":"CLICK","page":"/animals","pageId":"p"}]}""")
+
+        // when
+        val result = mvc.perform(request)
+
+        // then
+        result.andExpect(status().isNoContent())
+        verify(exactly = 1) { recorder.record(null, any(), listOf(UsageItem(action = "CLICK", page = "/animals", pageId = "p"))) }
+    }
+
+    @Test
     fun `쿠키가 없거나 줄이 너무 많을 때__기록하면__쿠키는 409로 알리고 줄은 50개까지만 넘긴다`() {
         // given
         every { recorder.record(null, any(), any()) } throws

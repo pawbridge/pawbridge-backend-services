@@ -1,5 +1,6 @@
 package com.pawbridge.backend.community.internal.usage.application
 
+import java.text.Normalizer
 import java.time.Duration
 import java.time.Instant
 import java.util.UUID
@@ -7,25 +8,29 @@ import java.util.UUID
 /**
  * 브라우저가 보낸 한 줄에서 정해 둔 것만 골라낸다. 모으고 나서 가리는 대신, 정하지 않은 값은 처음부터 받지 않는다.
  *
- * 화면 글자, 입력 중인 글자, 회원 번호가 들어올 칸이 없다. 자유롭게 적은 글자는 검색어 하나뿐이고 연락처 모양만 가린다.
+ * 화면 글자, 입력 중인 글자, 회원 번호가 들어올 칸이 없다. 자유롭게 적은 글자는 검색어와 검색 지역뿐이고 연락처 모양만 가린다.
  * 이름이나 주소는 모양으로 가려내지 못한다.
  */
 object UsageRecordPolicy {
+    private const val MAX_PAGE = 80
     private const val MAX_TEXT = 100
     private const val MAX_DETAIL_TEXT = 60
     private const val MAX_LIST = 10
     private const val MAX_SECONDS = 1_800L
     private val MAX_DELAY: Duration = Duration.ofHours(1)
 
-    private val PAGE = Regex("/[A-Za-z0-9:_/-]{0,79}")
-    private val NUMBER_SEGMENT = Regex("(?<=/)\\d+(?=/|$)")
+    private val PAGE = Regex("/[A-Za-z0-9:_/-]{0,199}")
+    private val SCREEN_NAME = Regex("[a-z-]+")
     private val NAME = Regex("[a-z0-9_]{1,40}")
     private val TARGET_ID = Regex("[A-Za-z0-9_-]{1,40}")
     private val TARGET_TYPES = setOf("animal", "shelter", "place", "post", "report", "product")
 
     /** 내용이 사적인 화면. 화면 종류와 누른 사실만 남긴다. */
     private val PRIVATE_PAGES =
-        setOf("notes", "chats", "orders", "order-complete", "checkout", "cart", "wishlist", "mypage", "login", "oauth")
+        setOf(
+            "notes", "chats", "orders", "order-complete", "checkout", "cart", "wishlist", "mypage", "login", "oauth",
+            "favorite-animals", "registered-animals",
+        )
 
     private val DETAIL_KEYS = mapOf(
         UsageAction.PAGE_VIEW to setOf("from"),
@@ -37,14 +42,19 @@ object UsageRecordPolicy {
         ),
     )
 
+    /** 번호 사이에 흔히 넣는 띄어쓰기, 괄호, 점, 빗금, 여러 모양의 줄표. */
+    private const val GAP = """[\s()./\-\u2010-\u2015\u2212]"""
+
     // 위에서부터 차례로 가린다. 주민등록번호와 카드번호를 먼저 가려야 그 일부가 전화번호로 보이지 않는다.
     private val MASKS = listOf(
-        Regex("(?<!\\d)\\d{6}[-\\s]?[1-8]\\d{6}(?!\\d)") to "[주민등록번호]",
-        Regex("(?<!\\d)\\d{4}[-\\s]?\\d{4}[-\\s]?\\d{4}[-\\s]?\\d{4}(?!\\d)") to "[카드번호]",
-        Regex("(?<!\\d)01[016789][-\\s.]?\\d{3,4}[-\\s.]?\\d{4}(?!\\d)") to "[전화번호]",
+        Regex("""(?<!\d)\d{6}$GAP{0,3}[1-8]\d{6}(?!\d)""") to "[주민등록번호]",
+        Regex("""(?<!\d)\d{4}$GAP{0,3}\d{4}$GAP{0,3}\d{4}$GAP{0,3}\d{4}(?!\d)""") to "[카드번호]",
+        Regex("""\+82$GAP{0,3}0?\d{1,3}$GAP{0,3}\d{3,4}$GAP{0,3}\d{4}(?!\d)""") to "[전화번호]",
+        // 휴대전화와 안심번호(050x)
+        Regex("""(?<!\d)0(?:1[016789]|50\d)$GAP{0,3}\d{3,4}$GAP{0,3}\d{4}(?!\d)""") to "[전화번호]",
         // 지역번호는 구분 기호가 있을 때만 본다. 숫자만 이어진 보호소 등록번호와 헷갈리지 않게 한다.
-        Regex("(?<!\\d)0\\d{1,2}[-\\s.]\\d{3,4}[-\\s.]\\d{4}(?!\\d)") to "[전화번호]",
-        Regex("[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}") to "[이메일]",
+        Regex("""(?<!\d)0\d{1,2}$GAP{1,3}\d{3,4}$GAP{1,3}\d{4}(?!\d)""") to "[전화번호]",
+        Regex("""[\p{L}\p{N}._%+-]+@[\p{L}\p{N}.-]+\.\p{L}{2,}""") to "[이메일]",
     )
 
     /** 저장할 수 있는 줄로 바꾼다. 무슨 일이 어느 화면에서 있었는지 알 수 없으면 null이다. */
@@ -71,11 +81,14 @@ object UsageRecordPolicy {
         )
     }
 
+    /** 우리가 정한 화면 이름(영문 소문자)만 남긴다. 번호, 채팅방 UUID, 없는 주소에 적힌 글자는 모두 :id가 된다. */
     private fun page(value: String?): String? {
         if (value == null || !PAGE.matches(value)) {
             return null
         }
-        return value.replace(NUMBER_SEGMENT, ":id").trimEnd('/').ifEmpty { "/" }
+        val kind = value.split("/").filter(String::isNotEmpty)
+            .joinToString("/", prefix = "/") { if (SCREEN_NAME.matches(it)) it else ":id" }
+        return kind.takeIf { it.length <= MAX_PAGE }
     }
 
     private fun uuid(value: String?): UUID? =
@@ -122,7 +135,8 @@ object UsageRecordPolicy {
         if (value == null || value.length > max * 2) {
             return null
         }
-        return MASKS.fold(value) { masked, (pattern, label) -> pattern.replace(masked, label) }
+        // 전각 숫자처럼 모양만 다른 글자를 먼저 맞춘다.
+        return MASKS.fold(Normalizer.normalize(value, Normalizer.Form.NFKC)) { masked, (pattern, label) -> pattern.replace(masked, label) }
             .trim()
             .takeIf { it.isNotEmpty() && it.length <= max }
     }

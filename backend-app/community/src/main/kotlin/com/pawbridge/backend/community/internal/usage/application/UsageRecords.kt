@@ -9,7 +9,7 @@ enum class UsageAction { PAGE_VIEW, PAGE_LEAVE, CLICK, SEARCH }
 /** 누가 보냈는가. 이름을 밝힌 로봇과 자동 조종 브라우저도 버리지 않고 표시해, 규칙이 틀렸을 때 확인할 수 있게 한다. */
 enum class UsageTraffic { NORMAL, BOT, AUTOMATION }
 
-/** 기기 종류만 남기고 User-Agent 원문은 남기지 않는다. 태블릿은 휴대기기로 본다. */
+/** 기기 종류만 남기고 User-Agent 원문은 남기지 않는다. 태블릿은 휴대기기로 보지만, 컴퓨터라고 알리는 iPad Safari는 가려내지 못한다. */
 enum class UsageDevice {
     MOBILE,
     DESKTOP,

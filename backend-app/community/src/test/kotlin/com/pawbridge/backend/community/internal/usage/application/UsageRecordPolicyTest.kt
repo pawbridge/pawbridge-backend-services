@@ -35,6 +35,7 @@ class UsageRecordPolicyTest {
         "CLICK, https://outside.invalid/, 123e4567-e89b-12d3-a456-426614174000",
         "CLICK, /animals?keyword=secret, 123e4567-e89b-12d3-a456-426614174000",
         "CLICK, /admin/users, 123e4567-e89b-12d3-a456-426614174000",
+        "CLICK, //admin/users, 123e4567-e89b-12d3-a456-426614174000",
         "CLICK, /animals, not-a-uuid",
     )
     fun `모르는 행동, 주소가 아닌 화면, 관리자 화면, 잘못된 번호일 때__받으면__버린다`(action: String, page: String, id: String) {
@@ -48,20 +49,39 @@ class UsageRecordPolicyTest {
         assertThat(record).isNull()
     }
 
-    @Test
-    fun `화면 주소에 번호가 섞여 왔을 때__받으면__번호를 가린 화면 종류로 남긴다`() {
+    @ParameterizedTest
+    @CsvSource(
+        "/community/8841/, /community/:id",
+        "/chats/3f2b8c1e-5d4a-4b6c-9e7f-0a1b2c3d4e5f, /chats/:id",
+        "/animals/010-1234-5678, /animals/:id",
+        "/order-complete, /order-complete",
+        "/, /",
+    )
+    fun `화면 주소에 번호가 섞여 왔을 때__받으면__번호를 가린 화면 종류로 남긴다`(sent: String, stored: String) {
         // given
-        val raw = item(page = "/community/8841/")
+        val raw = item(page = sent)
 
         // when
         val record = UsageRecordPolicy.accept(raw, now)!!
 
         // then
-        assertThat(record.page).isEqualTo("/community/:id")
+        assertThat(record.page).isEqualTo(stored)
+    }
+
+    @Test
+    fun `번호를 가린 뒤 칸 길이를 넘는 주소일 때__받으면__버린다`() {
+        // given
+        val long = item(page = "/1".repeat(40))
+
+        // when
+        val record = UsageRecordPolicy.accept(long, now)
+
+        // then
+        assertThat(record).isNull()
     }
 
     @ParameterizedTest
-    @CsvSource("/notes/:id", "/chats/:id", "/orders/:id", "/checkout", "/cart", "/mypage", "/login")
+    @CsvSource("/notes/:id", "/chats/:id", "/orders/:id", "/checkout", "/cart", "/mypage", "/login", "/favorite-animals", "/registered-animals")
     fun `쪽지, 채팅, 주문, 내 정보 화면일 때__받으면__누른 사실만 남기고 대상과 내용은 버린다`(page: String) {
         // given
         val pressed = item(page = page).copy(
@@ -88,6 +108,19 @@ class UsageRecordPolicyTest {
         "푸들 010-1234-5678, 푸들 [전화번호]",
         "01012345678 갈색, [전화번호] 갈색",
         "02-123-4567, [전화번호]",
+        "02)123-4567, [전화번호]",
+        "+82 10-1234-5678, [전화번호]",
+        "+821012345678, [전화번호]",
+        "0507-1234-5678, [전화번호]",
+        "050712345678, [전화번호]",
+        "010 - 1234 - 5678, [전화번호]",
+        "010–1234–5678, [전화번호]",
+        "０１０-１２３４-５６７８, [전화번호]",
+        "010/1234/5678, [전화번호]",
+        "홍길동@mail.example, [이메일]",
+        "900101 - 1234567, [주민등록번호]",
+        "2026-12-31 접수, 2026-12-31 접수",
+        "서울 2026-01-01 2026-01-31, 서울 2026-01-01 2026-01-31",
         "a.b+c@mail.example, [이메일]",
         "900101-1234567, [주민등록번호]",
         "1234-5678-9012-3456, [카드번호]",

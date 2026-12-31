@@ -23,7 +23,7 @@ import org.springframework.web.server.ResponseStatusException
  */
 @RestController
 class UsageRecordController(private val recorder: UsageRecorder, origins: String) {
-    data class Batch(val automation: Boolean? = null, val items: List<UsageItem>? = null)
+    data class Batch(val automation: Boolean? = null, val items: List<UsageItem?>? = null)
 
     private val origins: Set<String> = origins.split(",").map(String::trim).filter(String::isNotEmpty).toSet()
 
@@ -39,7 +39,7 @@ class UsageRecordController(private val recorder: UsageRecorder, origins: String
         recorder.record(
             request.cookies?.filter { it.name == VisitIdentity.NAME }?.singleOrNull()?.value,
             UsageClient(traffic, UsageDevice.fromUserAgent(userAgent)),
-            batch.items.orEmpty().take(MAX_ITEMS),
+            batch.items.orEmpty().filterNotNull().take(MAX_ITEMS),
         )
         return ResponseEntity.status(HttpStatus.NO_CONTENT).cacheControl(CacheControl.noStore()).build()
     }

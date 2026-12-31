@@ -27,12 +27,15 @@ class JdbcUsageRecorder(
     private val transactions: TransactionOperations,
     private val limits: Limits = Limits(),
 ) : UsageRecorder {
-    /** 하루 한도는 누군가 이 공개 주소로 디스크를 채우는 것을 막는다. 전체 한도는 서버 한 대가 켜진 동안의 값이다. */
-    data class Limits(val concurrent: Int = 2, val visitorDaily: Int = 2_000, val totalDaily: Int = 100_000)
+    /**
+     * 하루 한도는 누군가 이 공개 주소로 디스크를 채우는 것을 막는다. 전체 한도와 로봇 한도는 서버 한 대가 켜진 동안의 값이다.
+     * 로봇이라고 밝히면 쿠키가 없어도 되므로 몫을 따로 둬서, 로봇이 몰려도 사람의 기록은 남는다.
+     */
+    data class Limits(val concurrent: Int = 2, val visitorDaily: Int = 2_000, val totalDaily: Int = 100_000, val botDaily: Int = 20_000)
 
     private val permits = Semaphore(limits.concurrent)
-    private var countedDay: LocalDate? = null
-    private var counted = 0
+    private val people = Quota(limits.totalDaily)
+    private val bots = Quota(limits.botDaily)
 
     override fun record(cookie: String?, client: UsageClient, items: List<UsageItem>) {
         val visitor = if (client.traffic == UsageTraffic.BOT) null else hash(cookie) ?: throw cookieRequired()
@@ -56,28 +59,53 @@ class JdbcUsageRecorder(
 
     private fun save(visitor: String?, client: UsageClient, records: List<UsageRecord>) {
         val today = LocalDate.ofInstant(clock.instant(), VisitIdentity.ZONE)
-        if (!reserve(today, records.size)) {
+        val quota = if (visitor == null) bots else people
+        if (!quota.reserve(today, records.size)) {
             return
         }
-        transactions.executeWithoutResult {
-            val used = visitor?.let { store.countSince(it, today.atStartOfDay(VisitIdentity.ZONE).toInstant()) } ?: 0
-            if (used + records.size <= limits.visitorDaily) {
-                store.insert(visitor, client, records)
+        var saved = false
+        try {
+            transactions.executeWithoutResult {
+                val used = visitor?.let { store.countSince(it, today.atStartOfDay(VisitIdentity.ZONE).toInstant()) } ?: 0
+                if (used + records.size <= limits.visitorDaily) {
+                    store.insert(visitor, client, records)
+                    saved = true
+                }
+            }
+        } catch (failure: RuntimeException) {
+            saved = false
+            throw failure
+        } finally {
+            if (!saved) {
+                quota.release(today, records.size)
             }
         }
     }
 
-    @Synchronized
-    private fun reserve(today: LocalDate, size: Int): Boolean {
-        if (today != countedDay) {
-            countedDay = today
-            counted = 0
+    /** 하루에 저장한 줄 수. 저장하지 못한 줄은 돌려줘서, 버려지는 요청만으로 다른 사람의 몫이 닳지 않게 한다. */
+    private class Quota(private val limit: Int) {
+        private var day: LocalDate? = null
+        private var used = 0
+
+        @Synchronized
+        fun reserve(today: LocalDate, size: Int): Boolean {
+            if (today != day) {
+                day = today
+                used = 0
+            }
+            if (used + size > limit) {
+                return false
+            }
+            used += size
+            return true
         }
-        if (counted + size > limits.totalDaily) {
-            return false
+
+        @Synchronized
+        fun release(reservedOn: LocalDate, size: Int) {
+            if (reservedOn == day) {
+                used -= size
+            }
         }
-        counted += size
-        return true
     }
 
     private fun hash(cookie: String?): String? =

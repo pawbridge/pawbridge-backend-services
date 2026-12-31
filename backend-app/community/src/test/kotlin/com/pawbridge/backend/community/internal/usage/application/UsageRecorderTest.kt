@@ -130,6 +130,35 @@ class UsageRecorderTest {
     }
 
     @Test
+    fun `방문자 한도를 넘었거나 저장에 실패했을 때__기록하면__하루 전체 한도를 쓰지 않는다`() {
+        // given
+        val limited = recorder(limits = JdbcUsageRecorder.Limits(visitorDaily = 10, totalDaily = 2))
+        every { store.countSince(any(), any()) } returnsMany listOf(10, 0, 0)
+        every { store.insert(any(), any(), any()) } throws DataAccessResourceFailureException("down") andThen Unit
+
+        // when
+        repeat(3) { limited.record(cookie, person, items) }
+
+        // then
+        verify(exactly = 2) { store.insert(any(), any(), any()) }
+    }
+
+    @Test
+    fun `로봇이 로봇 몫을 다 썼을 때__사람이 기록하면__사람의 기록은 남는다`() {
+        // given
+        val robot = UsageClient(UsageTraffic.BOT, null)
+        val limited = recorder(limits = JdbcUsageRecorder.Limits(totalDaily = 2, botDaily = 2))
+
+        // when
+        repeat(3) { limited.record(null, robot, items) }
+        limited.record(cookie, person, items)
+
+        // then
+        verify(exactly = 1) { store.insert(null, robot, any()) }
+        verify(exactly = 1) { store.insert(any<String>(), person, any()) }
+    }
+
+    @Test
     fun `저장소가 고장났거나 이미 바쁠 때__기록하면__예외 없이 버린다`() {
         // given
         every { store.insert(any(), any(), any()) } throws DataAccessResourceFailureException("synthetic-private-sql")

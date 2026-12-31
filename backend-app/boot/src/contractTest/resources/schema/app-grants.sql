@@ -153,7 +153,7 @@ GRANT INSERT (visit_date, unique_visitors), UPDATE (unique_visitors) ON pawbridg
 GRANT SELECT (visit_date, visitor_hash), INSERT (visit_date, visitor_hash), DELETE ON pawbridge_community.daily_visitor TO pawbridge_app;
 GRANT SELECT (singleton, started_at), INSERT (singleton, started_at) ON pawbridge_community.visit_collection TO pawbridge_app;
 
--- 이용 기록: 묶음 저장, 방문자별 하루 줄 수, 검색어 비우기, 보관 기간과 끄기에 따른 삭제.
+-- 이용 기록: 묶음 저장, 방문자별 하루 줄 수, 보관 기간이 지난 기록 삭제.
 GRANT SELECT (occurred_at, visitor_hash),
       INSERT (occurred_at, visitor_hash, page_id, traffic, device, action, page, name, target_type, target_id, search_text, detail),
       DELETE ON pawbridge_community.usage_record TO pawbridge_app;

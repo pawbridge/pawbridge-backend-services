@@ -14,6 +14,7 @@ import org.junit.jupiter.params.provider.CsvSource
 import org.springframework.boot.test.context.runner.ApplicationContextRunner
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.jdbc.support.JdbcTransactionManager
+import org.springframework.scheduling.annotation.ScheduledAnnotationBeanPostProcessor
 import java.time.Clock
 import java.time.Instant
 import java.time.LocalDate
@@ -32,6 +33,8 @@ class UsageRecordConfigurationTest {
             assertThat(context).hasNotFailed()
             assertThat(context.getBeansOfType(UsageRecordController::class.java)).hasSize(if (enabled) 1 else 0)
             assertThat(context.getBeansOfType(UsageRecorder::class.java)).hasSize(if (enabled) 1 else 0)
+            val scheduled = context.getBean(ScheduledAnnotationBeanPostProcessor::class.java).scheduledTasks.map { it.toString() }
+            assertThat(scheduled.filter { it.contains("UsageRecordCleanup") }).hasSize(if (enabled) 1 else 0)
             val issued = context.getBean(VisitIdentity::class.java).initialize(null, midnight)!!
             assertThat(issued.maxAgeSeconds).isEqualTo(seconds)
             assertThat(LocalDate.parse(issued.value.split(".")[1])).isEqualTo(LocalDate.of(2026, 12, 31))
