@@ -1,0 +1,66 @@
+name: Dependency submission
+
+# GitHub does not run Gradle, so it cannot see the Java library versions that Spring Boot chooses.
+# Every push to main sends the resolved list, and Dependabot alerts on it when an advisory appears.
+# This is not a required check: a failure blocks nothing and leaves the last submitted list in place.
+
+on:
+  push:
+    branches: [main]
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}
+
+jobs:
+  # This job runs the build scripts and plugins, so it gets no write access to the repository.
+  generate:
+    name: Generate the Java dependency graph
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - name: Check out the source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Java 21
+        uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      # Libraries packaged in the production JAR are scoped runtime; build and test ones development.
+      - name: Generate the dependency graph
+        uses: gradle/actions/dependency-submission@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        env:
+          DEPENDENCY_GRAPH_RUNTIME_INCLUDE_PROJECTS: ':boot'
+          DEPENDENCY_GRAPH_RUNTIME_INCLUDE_CONFIGURATIONS: productionRuntimeClasspath
+        with:
+          build-root-directory: backend-app
+          dependency-graph: generate-and-upload
+          validate-wrappers: true
+          cache-disabled: true
+
+      # Renaming the module or configuration would silently scope everything development; stop here.
+      - name: Require runtime dependencies in the graph
+        run: >-
+          jq -es '[.[].manifests[].resolved[] | select(.scope == "runtime")] | length > 0'
+          dependency-graph-reports/*.json
+
+  submit:
+    name: Submit the graph to GitHub
+    needs: generate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: Submit the dependency graph
+        uses: gradle/actions/dependency-submission@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          dependency-graph: download-and-submit
+          cache-disabled: true
