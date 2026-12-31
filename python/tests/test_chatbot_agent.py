@@ -17,7 +17,7 @@ from langchain_core.outputs import ChatGeneration, ChatResult
 from pydantic import Field
 
 from app.chatbot.agent import graph, models
-from app.chatbot.health.answer import FALLBACK_ANSWER, NO_EVIDENCE_FALLBACK, unknown_phone_numbers
+from app.chatbot.health.answer import FALLBACK_ANSWER, MEDICINE_FALLBACK, NO_EVIDENCE_FALLBACK, unknown_phone_numbers
 from app.chatbot.health.knowledge import HealthEntry
 from app.chatbot.health.retriever import RuleHealthRetriever
 from app.chatbot.provider import (
@@ -372,13 +372,13 @@ class AgentServiceTest(unittest.TestCase):
 
     def test_no_evidence_answer_still_checks_medical_phrases(self):
         model = ScriptedChatModel(turns=[reply("약을 먹이면 곧 회복됩니다.")])
-        self.assertEqual(self.post(model).json()["answer"], NO_EVIDENCE_FALLBACK)
+        self.assertEqual(self.post(model).json()["answer"], MEDICINE_FALLBACK)
 
     def test_agent_logs_why_the_answer_was_replaced_without_the_answer(self):
         # 운영 경로(에이전트)에서도 어느 검사에 걸렸는지 남긴다. 답 문장은 넣지 않는다.
         model = ScriptedChatModel(turns=[reply("감기약을 먹이셔도 괜찮습니다.")])
         with self.assertLogs("uvicorn.error", level="INFO") as logs:
-            self.assertEqual(self.post(model).json()["answer"], NO_EVIDENCE_FALLBACK)
+            self.assertEqual(self.post(model).json()["answer"], MEDICINE_FALLBACK)
         line = next(message for message in logs.output if "Health RAG answer" in message)
         self.assertIn("fallback=true", line)
         self.assertIn("reason=약을 먹이라는 표현", line)
