@@ -40,7 +40,7 @@ abstract class CommentContractTestBase : ApiContractTestBase() {
     protected fun commentsOf(snapshot: Map<String, String>): Map<Long, JsonNode> =
         MAPPER.readTree(snapshot.getValue("pawbridge_community.comments")).associateBy { it.get("comment_id").asLong() }
 
-    /** Every table except the comments, and those named in [allowed], is identical in both snapshots. */
+    /** 댓글 표와 [allowed]에 적은 표를 뺀 모든 표가 앞뒤로 같다. */
     protected fun assertOnlyCommentsDiffer(before: Map<String, String>, after: Map<String, String>, vararg allowed: String) {
         val ignored = setOf("pawbridge_community.comments", *allowed)
         assertThat(after.filterKeys { it !in ignored })

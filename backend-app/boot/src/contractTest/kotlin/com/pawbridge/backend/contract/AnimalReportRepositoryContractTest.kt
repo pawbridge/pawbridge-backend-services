@@ -296,10 +296,10 @@ class AnimalReportRepositoryContractTest : ApiContractTestBase() {
         every { members.get(AUTHOR) } returns ContactMember(AUTHOR, "탈퇴한 회원", false, false)
 
         // when
+        val failure = assertNoSideEffects { catchThrowable { reports.create(draft(), null, AUTHOR) } }
+
         // then
-        assertNoSideEffects {
-            assertThatThrownBy { reports.create(draft(), null, AUTHOR) }.isInstanceOf(MemberInactiveException::class.java)
-        }
+        assertThat(failure).isInstanceOf(MemberInactiveException::class.java)
         verify(exactly = 0) { uploads.upload(any()) }
     }
 
@@ -309,10 +309,10 @@ class AnimalReportRepositoryContractTest : ApiContractTestBase() {
         every { activeMembers.require(AUTHOR) } throws MemberInactiveException()
 
         // when
+        val failure = assertNoSideEffects { catchThrowable { reports.create(draft(), null, AUTHOR) } }
+
         // then
-        assertNoSideEffects {
-            assertThatThrownBy { reports.create(draft(), null, AUTHOR) }.isInstanceOf(MemberInactiveException::class.java)
-        }
+        assertThat(failure).isInstanceOf(MemberInactiveException::class.java)
         verify(exactly = 1) { remover.remove(listOf("https://fixture.invalid/p1.png")) }
     }
 

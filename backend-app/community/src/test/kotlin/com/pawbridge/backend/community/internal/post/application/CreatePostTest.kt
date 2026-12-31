@@ -293,10 +293,11 @@ class CreatePostTest {
         )
 
         // when
-        // then
         assertThrows(MemberInactiveException::class.java) {
             create.create(7L, "제목", "본문", PostBoardType.COMMUNICATION, listOf(photo(1)))
         }
+
+        // then
         verify(exactly = 1) { media.remove(URLS) }
     }
 

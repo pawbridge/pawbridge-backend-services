@@ -65,10 +65,8 @@ class MemberCleanupConfiguration(
     }
 
     /**
-     * Starting a deletion revokes the member's refresh sessions together with the pending marker. The retryable
-     * cleanup step then withdraws notes and chats, deletes the member's posts, comments and animal reports, and
-     * clears the member id from chatbot conversations (the conversations stay until their retention ends, no longer
-     * linked to the member).
+     * 삭제를 시작하면 대기 표식과 함께 로그인 세션을 폐기한다. 이어지는 정리는 다시 시도할 수 있으며, 쪽지와 채팅을 정리하고
+     * 회원이 쓴 글, 댓글, 실종 제보를 지우고 AI 입양 도우미 대화에서 회원 번호를 지운다. 대화는 보관 기간까지 남는다.
      */
     @Bean
     fun userDeletion(

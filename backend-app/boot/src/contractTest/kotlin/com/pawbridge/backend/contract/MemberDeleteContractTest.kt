@@ -8,23 +8,19 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 
 /**
- * `DELETE /api/v1/admin/users/{id}` on the real application, PostgreSQL and real event streams (replaces the
- * packaged F31 member-cleanup smoke).
+ * 관리자가 회원을 삭제하는 API(`DELETE /api/v1/admin/users/{id}`)를 실제 앱, PostgreSQL, 이벤트 스트림으로 본다.
  *
- * The deletion runs in three committed steps: a pending marker (which also revokes the member's refresh sessions),
- * the note and chat withdrawal, and the account itself. A failure in a later step keeps the earlier committed steps
- * and rolls back only its own, and the same request can be repeated until it succeeds.
+ * 삭제는 세 번에 나눠 커밋한다. 대기 표식(로그인 세션 폐기 포함), 커뮤니티 정리, 계정 삭제 순서다. 뒤 단계가 실패하면 앞
+ * 단계는 남고 그 단계만 되돌아가며, 같은 요청을 끝날 때까지 다시 보낼 수 있다.
  *
- * Seeded for the member to delete ([caller]) and the member who stays ([peer]):
- * - an account, a favorite, a shelter application and a refresh session each;
- * - note A from the caller to the other member (both mailboxes, with a context link), note B from the other member
- *   to the caller (only the caller keeps it), three send requests, and a block in each direction;
- * - chat room 1 between both (two messages, one sent by the caller), a chat send request of the caller, and chat
- *   room 2 in which the caller is the only member;
- * - an AI adoption helper conversation each, started while logged in. Deleting the caller clears only the member id of
- *   the caller's conversation (the retryable cleanup step); the conversation itself stays until its retention ends;
- * - a post with one stored photo and an animal report of the caller, a post of the other member, and a comment of each
- *   on the other's post. Everything the caller wrote goes, and so do the comments below the caller's post.
+ * 삭제할 회원([caller])과 남는 회원([peer])에게 미리 넣는 것:
+ * - 계정, 찜, 보호소 신청, 로그인 세션을 하나씩
+ * - 삭제할 회원이 상대에게 보낸 쪽지 A(양쪽 쪽지함, 관련 글 있음), 상대가 보낸 쪽지 B(삭제할 회원만 보관), 발송 요청 셋,
+ *   서로 차단
+ * - 둘이 함께 있는 채팅방(메시지 둘), 삭제할 회원의 채팅 발송 요청, 삭제할 회원만 있는 채팅방
+ * - 로그인한 채 시작한 AI 입양 도우미 대화를 하나씩. 대화는 보관 기간까지 남고 삭제한 회원의 번호만 지워진다.
+ * - 삭제할 회원의 사진 있는 글과 실종 제보, 상대의 글, 서로 상대의 글에 단 댓글. 삭제할 회원이 쓴 것과 그 글에 달린
+ *   댓글이 지워진다.
  */
 class MemberDeleteContractTest : NoteContractBase() {
     override val ids = 9_986_000L..9_986_999L

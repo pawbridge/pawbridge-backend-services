@@ -6,6 +6,8 @@ import com.pawbridge.backend.user.api.ContactMember
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.catchThrowable
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.ValueSource
 
 class AuthorNamesTest {
     @Test
@@ -71,25 +73,27 @@ class AuthorNamesTest {
         val members = contactMemberQuery { id -> ContactMember(id, if (id == 7L) "초코맘" else "", true, false) }
 
         // when
+        val name = members.activeAuthorName(7L)
+        val nameless = members.activeAuthorName(8L)
+
         // then
-        assertThat(members.activeAuthorName(7L)).isEqualTo("초코맘")
-        assertThat(members.activeAuthorName(8L)).isNull()
+        assertThat(name).isEqualTo("초코맘")
+        assertThat(nameless).isNull()
     }
 
-    @Test
-    fun `탈퇴했거나 탈퇴 처리 중인 회원일 때__새로 쓸 이름을 찾으면__403으로 거부한다`() {
+    @ParameterizedTest
+    @ValueSource(booleans = [false, true])
+    fun `탈퇴했거나 탈퇴 처리 중인 회원일 때__새로 쓸 이름을 찾으면__403으로 거부한다`(deletionPending: Boolean) {
         // given
-        val withdrawn = contactMemberQuery { id -> ContactMember(id, "탈퇴한 회원", false, false) }
-        val withdrawing = contactMemberQuery { id -> ContactMember(id, "탈퇴한 회원", false, true) }
+        val members = contactMemberQuery { id -> ContactMember(id, "탈퇴한 회원", false, deletionPending) }
 
         // when
+        val failure = catchThrowable { members.activeAuthorName(7L) }
+
         // then
-        for (members in listOf(withdrawn, withdrawing)) {
-            assertThatThrownBy { members.activeAuthorName(7L) }
-                .isInstanceOfSatisfying(MemberInactiveException::class.java) { failure ->
-                    assertThat(failure.status).isEqualTo(403)
-                    assertThat(failure.errorCode).isEqualTo("MEMBER_INACTIVE")
-                }
+        assertThat(failure).isInstanceOfSatisfying(MemberInactiveException::class.java) {
+            assertThat(it.status).isEqualTo(403)
+            assertThat(it.errorCode).isEqualTo("MEMBER_INACTIVE")
         }
     }
 }

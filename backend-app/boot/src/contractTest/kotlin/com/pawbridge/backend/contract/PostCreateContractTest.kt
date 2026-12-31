@@ -163,28 +163,38 @@ class PostCreateContractTest : ApiContractTestBase() {
     }
 
     @Test
-    fun `1분에 글을 다섯 번 썼을 때__사진을 올리는 글이나 수정을 보내면__429이고 저장소와 DB가 그대로며 다른 회원은 쓴다`() {
+    fun `1분에 글을 다섯 번 썼을 때__사진을 올리는 글이나 수정을 보내면__429이고 저장소와 DB가 그대로다`() {
         // given
         val token = accessToken(AUTHOR)
         val photo = listOf(Upload("a.jpg", "image/jpeg", jpeg("over-limit")))
-        seedUser(OTHER_AUTHOR, "다른 작성자")
         // 제목 200자는 posts.title 열이 받는 최대 길이다.
         val posts = List(5) { create(token, title = "가".repeat(200)) }
         assertThat(posts.map { it.status }).containsOnly(200)
         val postId = posts.first().data.get("postId").asLong()
 
         // when
+        val another = assertNoSideEffects { create(token, files = photo) }
+        val replacement = assertNoSideEffects { multipart("PUT", "/api/v1/posts/$postId", emptyMap(), photo, token) }
+
         // then
-        assertNoSideEffects {
-            val another = create(token, files = photo)
-            val replacement = multipart("PUT", "/api/v1/posts/$postId", emptyMap(), photo, token)
-            for (refused in listOf(another, replacement)) {
-                assertThat(refused.status).isEqualTo(429)
-                assertThat(refused.message)
-                    .isEqualTo("글 작성과 사진 교체는 1분에 5번, 하루에 20번까지 할 수 있습니다. 잠시 후 다시 시도해 주세요.")
-            }
+        for (refused in listOf(another, replacement)) {
+            assertThat(refused.status).isEqualTo(429)
+            assertThat(refused.message)
+                .isEqualTo("글 작성과 사진 교체는 1분에 5번, 하루에 20번까지 할 수 있습니다. 잠시 후 다시 시도해 주세요.")
         }
-        assertThat(create(accessToken(OTHER_AUTHOR)).status).isEqualTo(200)
+    }
+
+    @Test
+    fun `다른 회원이 작성 한도를 채웠을 때__글을 작성하면__영향 없이 저장된다`() {
+        // given
+        seedUser(OTHER_AUTHOR, "다른 작성자")
+        repeat(5) { create(accessToken(AUTHOR)) }
+
+        // when
+        val reply = create(accessToken(OTHER_AUTHOR))
+
+        // then
+        assertThat(reply.status).isEqualTo(200)
     }
 
     @Test

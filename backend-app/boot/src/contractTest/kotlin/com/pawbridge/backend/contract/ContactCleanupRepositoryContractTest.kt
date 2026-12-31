@@ -25,7 +25,7 @@ import org.springframework.dao.DataAccessException
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.transaction.support.TransactionTemplate
 
-/** Removing a member from private notes and chats and deleting what the member wrote: what stays for the counterpart, what goes, and the rollback. */
+/** 탈퇴한 회원의 쪽지와 채팅을 정리하고 쓴 글을 지우는 DB 코드. 상대에게 남는 것, 지워지는 것, 실패할 때 되돌아오는 것을 본다. */
 class ContactCleanupRepositoryContractTest : ApiContractTestBase() {
     @Autowired
     @Qualifier("writeJdbc")
@@ -170,10 +170,12 @@ class ContactCleanupRepositoryContractTest : ApiContractTestBase() {
         seedPost(POST, GONE, imageUrls = "[\"p1\"]")
 
         // when
-        // then
-        ContractPostgres.withRevoked("DELETE", "pawbridge_community.posts") {
-            assertNoSideEffects { assertThatThrownBy { store.remove(GONE) {} }.isInstanceOf(DataAccessException::class.java) }
+        val failure = ContractPostgres.withRevoked("DELETE", "pawbridge_community.posts") {
+            assertNoSideEffects { catchThrowable { store.remove(GONE) {} } }
         }
+
+        // then
+        assertThat(failure).isInstanceOf(DataAccessException::class.java)
         assertThat(pushed).isEmpty()
         verify(exactly = 0) { media.remove(any()) }
     }
@@ -181,12 +183,13 @@ class ContactCleanupRepositoryContractTest : ApiContractTestBase() {
     @Test
     fun `삭제 대기 확인이 실패할 때__제거하면__아무것도 바뀌지 않고 알리지 않는다`() {
         // given
-        val before = ContractPostgres.snapshot()
+        val notPending = IllegalStateException("not pending")
 
         // when
+        val failure = assertNoSideEffects { catchThrowable { store.remove(GONE) { throw notPending } } }
+
         // then
-        assertThatThrownBy { store.remove(GONE) { throw IllegalStateException("not pending") } }.isInstanceOf(IllegalStateException::class.java)
-        assertThat(ContractPostgres.snapshot() == before).isTrue()
+        assertThat(failure).isSameAs(notPending)
         assertThat(pushed).isEmpty()
         verify(exactly = 0) { media.remove(any()) }
     }
