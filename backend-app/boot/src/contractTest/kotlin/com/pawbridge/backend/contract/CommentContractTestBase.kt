@@ -40,11 +40,12 @@ abstract class CommentContractTestBase : ApiContractTestBase() {
     protected fun commentsOf(snapshot: Map<String, String>): Map<Long, JsonNode> =
         MAPPER.readTree(snapshot.getValue("pawbridge_community.comments")).associateBy { it.get("comment_id").asLong() }
 
-    /** Every table except the comments is identical in both snapshots. */
-    protected fun assertOnlyCommentsDiffer(before: Map<String, String>, after: Map<String, String>) {
-        assertThat(after.filterKeys { it != "pawbridge_community.comments" })
+    /** Every table except the comments, and those named in [allowed], is identical in both snapshots. */
+    protected fun assertOnlyCommentsDiffer(before: Map<String, String>, after: Map<String, String>, vararg allowed: String) {
+        val ignored = setOf("pawbridge_community.comments", *allowed)
+        assertThat(after.filterKeys { it !in ignored })
             .`as`("No table other than the comments changed")
-            .isEqualTo(before.filterKeys { it != "pawbridge_community.comments" })
+            .isEqualTo(before.filterKeys { it !in ignored })
     }
 
     companion object {

@@ -231,7 +231,9 @@ class CommentCreateContractTest : CommentContractTestBase() {
         assertThat(stored.get("content").asText()).isEqualTo(content)
         assertJustNowInKorea(stored.get("created_at"))
         assertThat(stored.get("deleted_at").isNull).isTrue()
-        assertOnlyCommentsDiffer(before, after)
+        assertOnlyCommentsDiffer(before, after, MEMBERS)
+        assertThat(MAPPER.readTree(after.getValue(MEMBERS)).map { it.get("member_id").asLong() })
+            .`as`("탈퇴 정리와 겹치지 않게 잠그는 작성자의 행").containsExactly(AUTHOR)
         assertThat(storageState()).isEqualTo(storage)
         assertNoTransactionOpen()
         val fetched = byId(comments(postId)).getValue(id)
@@ -253,6 +255,7 @@ class CommentCreateContractTest : CommentContractTestBase() {
     }
 
     private companion object {
+        const val MEMBERS = "pawbridge_community.private_note_members"
         const val AUTHOR = 9_909_042L
         const val PARENT_AUTHOR = 9_909_043L
         const val POST = 9_909_001L

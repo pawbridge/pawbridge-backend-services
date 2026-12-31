@@ -205,7 +205,7 @@ class PostDeleteContractTest : PostContractTestBase() {
     private fun storageKey(publicUrl: String): String = ContractFakeS3.keyOf(publicUrl) ?: error("Not a storage URL")
 
     private fun seedPrivateNote(postId: Long) {
-        execute("INSERT INTO pawbridge_community.private_note_members(member_id) VALUES (?), (?)", OWNER, OTHER)
+        execute("INSERT INTO pawbridge_community.private_note_members(member_id) VALUES (?), (?) ON CONFLICT DO NOTHING", OWNER, OTHER)
         execute(
             "INSERT INTO pawbridge_community.private_notes(note_id,sender_id,recipient_id,body,context_type,context_id," +
                 "created_at,expires_at) VALUES (?::uuid,?,?,'F4 note','POST',?,now(),now() + interval '1 day')",
