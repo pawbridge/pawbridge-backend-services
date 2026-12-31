@@ -1,6 +1,7 @@
 package com.pawbridge.backend.community.internal.post.application
 
 import com.pawbridge.backend.community.internal.application.CommunityInvalidRequestException
+import com.pawbridge.backend.community.internal.application.MemberInactiveException
 import com.pawbridge.backend.community.internal.application.WriteRateLimit
 import com.pawbridge.backend.community.internal.application.WriteRateLimitExceededException
 import com.pawbridge.backend.community.internal.post.domain.PostBoardNotAllowedException
@@ -11,6 +12,9 @@ import com.pawbridge.backend.community.support.contactMemberQuery
 import com.pawbridge.backend.community.support.postMediaUploader
 import com.pawbridge.backend.community.support.postWriter
 import com.pawbridge.backend.user.api.ContactMember
+import io.mockk.confirmVerified
+import io.mockk.mockk
+import io.mockk.verify
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertThrows
@@ -26,6 +30,7 @@ import java.util.concurrent.atomic.AtomicInteger
 import java.util.stream.Stream
 
 class CreatePostTest {
+    private val media = mockk<PostMediaRemover>(relaxed = true)
     private val writeRateLimit = WriteRateLimit(Clock.systemUTC())
 
     @ParameterizedTest
@@ -43,6 +48,7 @@ class CreatePostTest {
                 calls.add("upload")
                 URLS
             },
+            media,
             contactMemberQuery { authorId ->
                 assertEquals(7L, authorId)
                 calls.add("nickname")
@@ -71,6 +77,7 @@ class CreatePostTest {
         // given
         val create = CreatePost(
             postMediaUploader { throw AssertionError("No media upload") },
+            media,
             contactMemberQuery { throw AssertionError("No nickname read") },
             postWriter { throw AssertionError("No post write") },
             writeRateLimit,
@@ -238,6 +245,7 @@ class CreatePostTest {
         val failure = IllegalArgumentException("programming failure")
         val create = CreatePost(
             postMediaUploader { throw AssertionError("No media upload") },
+            media,
             contactMemberQuery { throw failure },
             postWriter { throw AssertionError("No post write") },
             writeRateLimit,
@@ -258,6 +266,7 @@ class CreatePostTest {
         val failure = RuntimeException("partial upload")
         val create = CreatePost(
             postMediaUploader { throw failure },
+            media,
             contactMemberQuery { ContactMember(7L, "반려친구", true, false) },
             postWriter { throw AssertionError("No post write") },
             writeRateLimit,
@@ -273,6 +282,25 @@ class CreatePostTest {
     }
 
     @Test
+    fun `사진을 올리는 동안 탈퇴했을 때__생성하면__올린 사진을 지우고 거부한다`() {
+        // given
+        val create = CreatePost(
+            postMediaUploader { URLS },
+            media,
+            contactMemberQuery { ContactMember(7L, "반려친구", true, false) },
+            postWriter { throw MemberInactiveException() },
+            writeRateLimit,
+        )
+
+        // when
+        // then
+        assertThrows(MemberInactiveException::class.java) {
+            create.create(7L, "제목", "본문", PostBoardType.COMMUNICATION, listOf(photo(1)))
+        }
+        verify(exactly = 1) { media.remove(URLS) }
+    }
+
+    @Test
     fun `저장 커밋 결과를 알 수 없을 때__생성하면__업로드와 저장을 재시도하지 않고 예외를 전파한다`() {
         // given
         val uploads = AtomicInteger()
@@ -283,6 +311,7 @@ class CreatePostTest {
                 uploads.incrementAndGet()
                 URLS
             },
+            media,
             contactMemberQuery { ContactMember(7L, "반려친구", true, false) },
             postWriter {
                 writes.incrementAndGet()
@@ -300,6 +329,7 @@ class CreatePostTest {
         assertSame(failure, thrown)
         assertEquals(1, uploads.get())
         assertEquals(1, writes.get())
+        confirmVerified(media)
     }
 
     private fun creating(uploaded: MutableList<PostUpload>): CreatePost =
@@ -308,6 +338,7 @@ class CreatePostTest {
                 uploaded.addAll(files.orEmpty())
                 URLS
             },
+            media,
             contactMemberQuery { ContactMember(7L, "반려친구", true, false) },
             postWriter { post -> snapshot(post) },
             writeRateLimit,
@@ -316,6 +347,7 @@ class CreatePostTest {
     private fun rejecting(): CreatePost =
         CreatePost(
             postMediaUploader { throw AssertionError("No media upload") },
+            media,
             contactMemberQuery { throw AssertionError("No nickname read") },
             postWriter { throw AssertionError("No post write") },
             writeRateLimit,

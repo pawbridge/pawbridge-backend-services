@@ -1,5 +1,6 @@
 package com.pawbridge.backend.community.internal.post.application
 
+import com.pawbridge.backend.community.internal.application.MemberInactiveException
 import com.pawbridge.backend.community.internal.application.TextLimits
 import com.pawbridge.backend.community.internal.application.WriteKind
 import com.pawbridge.backend.community.internal.application.WriteRateLimit
@@ -10,6 +11,7 @@ import com.pawbridge.backend.user.api.ContactMemberQuery
 
 class CreatePost(
     private val mediaUploader: PostMediaUploader,
+    private val mediaRemover: PostMediaRemover,
     private val members: ContactMemberQuery,
     private val writer: PostWriter,
     private val writeRateLimit: WriteRateLimit,
@@ -31,7 +33,13 @@ class CreatePost(
         val nickname = members.activeAuthorName(authorId)
         val imageUrls = mediaUploader.upload(photos)
         // Each adapter owns its short transaction; uploads never hold a DB connection.
-        val post = writer.create(PostToCreate(authorId, title, content, boardType, imageUrls))
+        val post = try {
+            writer.create(PostToCreate(authorId, title, content, boardType, imageUrls))
+        } catch (withdrawn: MemberInactiveException) {
+            // 사진을 올리는 동안 탈퇴한 경우다. 저장되지 않은 것이 확실하므로 올린 사진도 지운다.
+            mediaRemover.remove(imageUrls)
+            throw withdrawn
+        }
         return post.details(nickname)
     }
 }

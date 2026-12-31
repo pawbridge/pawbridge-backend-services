@@ -1,6 +1,7 @@
 package com.pawbridge.backend.contract
 
 import com.fasterxml.jackson.databind.ObjectMapper
+import com.pawbridge.backend.community.internal.application.ActiveMemberLock
 import com.pawbridge.backend.community.internal.application.MemberInactiveException
 import com.pawbridge.backend.community.internal.application.WriteRateLimit
 import com.pawbridge.backend.community.internal.application.WriteRateLimitExceededException
@@ -66,6 +67,7 @@ class AnimalReportRepositoryContractTest : ApiContractTestBase() {
     private val clock: Clock = Clock.fixed(Instant.parse("2026-03-05T01:02:03.456789Z"), ZoneId.of("Asia/Seoul"))
     private val users = mockk<UserNicknameQuery>()
     private val members = mockk<ContactMemberQuery>()
+    private val activeMembers = mockk<ActiveMemberLock>(relaxed = true)
     private val uploads = mockk<PostMediaUploader>()
     private val remover = mockk<PostMediaRemover>(relaxed = true)
     private lateinit var reports: JdbcAnimalReports
@@ -75,7 +77,7 @@ class AnimalReportRepositoryContractTest : ApiContractTestBase() {
         every { users.findNicknames(any()) } answers { firstArg<Collection<Long>>().associateWith { "닉네임 $it" } }
         every { members.get(any()) } answers { ContactMember(firstArg(), "닉네임 ${firstArg<Long>()}", true, false) }
         every { uploads.upload(any()) } returns listOf("https://fixture.invalid/p1.png")
-        reports = JdbcAnimalReports(read, write, readTx, writeTx, users, members, uploads, remover, mapper, clock, WriteRateLimit(clock))
+        reports = JdbcAnimalReports(read, write, readTx, writeTx, users, members, activeMembers, uploads, remover, mapper, clock, WriteRateLimit(clock))
     }
 
     @Test
@@ -262,6 +264,19 @@ class AnimalReportRepositoryContractTest : ApiContractTestBase() {
             assertThatThrownBy { reports.create(draft(), null, AUTHOR) }.isInstanceOf(MemberInactiveException::class.java)
         }
         verify(exactly = 0) { uploads.upload(any()) }
+    }
+
+    @Test
+    fun `사진을 올리는 동안 탈퇴했을 때__작성하면__올린 사진을 지우고 거부하며 행을 남기지 않는다`() {
+        // given
+        every { activeMembers.require(AUTHOR) } throws MemberInactiveException()
+
+        // when
+        // then
+        assertNoSideEffects {
+            assertThatThrownBy { reports.create(draft(), null, AUTHOR) }.isInstanceOf(MemberInactiveException::class.java)
+        }
+        verify(exactly = 1) { remover.remove(listOf("https://fixture.invalid/p1.png")) }
     }
 
     @Test

@@ -2,7 +2,9 @@ package com.pawbridge.backend.boot.configuration
 
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.pawbridge.backend.boot.security.PostTokenAuthenticator
+import com.pawbridge.backend.community.internal.application.ActiveMemberLock
 import com.pawbridge.backend.community.internal.application.WriteRateLimit
+import com.pawbridge.backend.community.internal.infrastructure.JdbcActiveMemberLock
 import com.pawbridge.backend.community.internal.post.application.CreatePost
 import com.pawbridge.backend.community.internal.post.application.DeletePost
 import com.pawbridge.backend.community.internal.post.application.PostDeletion
@@ -93,8 +95,15 @@ class PostWriteConfiguration {
         @Qualifier("writeTransaction") transaction: TransactionTemplate,
         mapper: ObjectMapper,
         @Qualifier("serviceClock") clock: Clock,
+        activeMembers: ActiveMemberLock,
     ): JdbcPostWriter {
-        return JdbcPostWriter(jdbc, transaction, mapper, clock)
+        return JdbcPostWriter(jdbc, transaction, mapper, clock, activeMembers)
+    }
+
+    /** 글, 댓글, 제보의 저장이 함께 쓴다. */
+    @Bean
+    fun activeMemberLock(@Qualifier("writeJdbc") jdbc: JdbcTemplate, members: ContactMemberQuery): ActiveMemberLock {
+        return JdbcActiveMemberLock(jdbc, members)
     }
 
     /** 글 작성, 사진을 바꾸는 글 수정, 댓글 작성, 제보 작성이 같은 횟수 기록을 쓴다. */
@@ -106,11 +115,12 @@ class PostWriteConfiguration {
     @Bean
     fun createPost(
         uploads: PostMediaUploader,
+        remover: PostMediaRemover,
         members: ContactMemberQuery,
         writer: JdbcPostWriter,
         writeRateLimit: WriteRateLimit,
     ): CreatePost {
-        return CreatePost(uploads, members, writer, writeRateLimit)
+        return CreatePost(uploads, remover, members, writer, writeRateLimit)
     }
 
     @Bean

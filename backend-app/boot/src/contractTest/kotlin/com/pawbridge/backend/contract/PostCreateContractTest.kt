@@ -1,9 +1,22 @@
 package com.pawbridge.backend.contract
 
+import com.pawbridge.backend.community.internal.application.MemberInactiveException
+import com.pawbridge.backend.community.internal.application.WriteRateLimit
+import com.pawbridge.backend.community.internal.post.application.CreatePost
+import com.pawbridge.backend.community.internal.post.application.PostMediaRemover
+import com.pawbridge.backend.community.internal.post.application.PostMediaUploader
+import com.pawbridge.backend.community.internal.post.application.PostUpload
+import com.pawbridge.backend.community.internal.post.application.PostWriter
+import com.pawbridge.backend.community.internal.post.domain.PostBoardType
+import com.pawbridge.backend.user.api.ContactMemberQuery
+import com.pawbridge.backend.user.internal.deletion.application.UserDeletion
+import java.time.Clock
 import org.assertj.core.api.Assertions.assertThat
+import org.assertj.core.api.Assertions.catchThrowable
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
+import org.springframework.beans.factory.annotation.Autowired
 
 /**
  * Creating and reading a post through the whole application (replaces the packaged F3 smoke).
@@ -12,6 +25,21 @@ import org.junit.jupiter.api.Test
  * application role holds only the column privileges of `schema/app-grants.sql`.
  */
 class PostCreateContractTest : ApiContractTestBase() {
+    @Autowired
+    private lateinit var uploader: PostMediaUploader
+
+    @Autowired
+    private lateinit var remover: PostMediaRemover
+
+    @Autowired
+    private lateinit var members: ContactMemberQuery
+
+    @Autowired
+    private lateinit var writer: PostWriter
+
+    @Autowired
+    private lateinit var deletion: UserDeletion
+
     @BeforeEach
     fun seedAuthor() {
         seedUser(AUTHOR, NICKNAME)
@@ -259,6 +287,25 @@ class PostCreateContractTest : ApiContractTestBase() {
             assertThat(reply.status).isEqualTo(403)
             assertThat(reply.message).isEqualTo("이용할 수 없는 회원입니다.")
         }
+    }
+
+    @Test
+    fun `사진을 올리는 동안 회원이 삭제됐을 때__글을 작성하면__거부하고 글도 사진도 남기지 않는다`() {
+        // given
+        val interrupted = object : PostMediaUploader {
+            override fun upload(uploads: List<PostUpload>?): List<String> = uploader.upload(uploads).also { deletion.delete(AUTHOR) }
+        }
+        val create = CreatePost(interrupted, remover, members, writer, WriteRateLimit(Clock.systemUTC()))
+        val photo = PostUpload("one.jpg", "image/jpeg", jpeg("one").size.toLong(), PostUpload.Content { jpeg("one").inputStream() })
+
+        // when
+        val failure = catchThrowable { create.create(AUTHOR, "제목", "본문", PostBoardType.COMMUNICATION, listOf(photo)) }
+
+        // then
+        assertThat(failure).isInstanceOf(MemberInactiveException::class.java)
+        assertThat(ContractFakeS3.requestCount("PUT")).isOne()
+        assertThat(ContractFakeS3.objects()).isEmpty()
+        assertThat(count("SELECT count(*) FROM pawbridge_community.posts WHERE author_id = ?", AUTHOR)).isZero()
     }
 
     @Test

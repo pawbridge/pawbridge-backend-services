@@ -118,6 +118,21 @@ class ContactCleanupRepositoryContractTest : ApiContractTestBase() {
     }
 
     @Test
+    fun `다른 회원이 댓글을 저장하는 중일 때__제거하면__끝나기를 기다렸다가 그 댓글까지 지운다`() {
+        // given
+        seedPost(POST, GONE)
+
+        // when
+        whileUncommitted(
+            "SELECT 1 FROM pawbridge_community.posts WHERE post_id = $POST FOR KEY SHARE",
+            "INSERT INTO pawbridge_community.comments(post_id,author_id,content,created_at,updated_at) VALUES ($POST,$STAYS,'저장 중',now(),now())",
+        ) { store.remove(GONE) {} }
+
+        // then
+        assertThat(ids("comments", "comment_id")).isEmpty()
+    }
+
+    @Test
     fun `글을 지우지 못할 때__제거하면__쪽지와 채팅까지 그대로 두고 사진도 지우지 않는다`() {
         // given
         seedPost(POST, GONE, imageUrls = "[\"p1\"]")

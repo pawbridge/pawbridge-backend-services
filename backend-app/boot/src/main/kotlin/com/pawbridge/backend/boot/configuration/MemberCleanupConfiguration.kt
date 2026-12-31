@@ -8,8 +8,8 @@ import com.pawbridge.backend.community.internal.chat.application.MemberChatModel
 import com.pawbridge.backend.community.internal.note.application.CleanupContactMember
 import com.pawbridge.backend.community.internal.note.application.ContactMemberCleanupStore
 import com.pawbridge.backend.community.internal.note.infrastructure.JdbcContactMemberCleanupStore
-import com.pawbridge.backend.community.internal.post.application.PostMediaRemover
 import com.pawbridge.backend.community.internal.note.web.PrivateNoteStreamRegistry
+import com.pawbridge.backend.community.internal.post.application.PostMediaRemover
 import com.pawbridge.backend.user.api.ContactMemberQuery
 import com.pawbridge.backend.user.internal.deletion.application.UserDeletion
 import com.pawbridge.backend.user.internal.deletion.infrastructure.JdbcUserDeletion
@@ -66,8 +66,9 @@ class MemberCleanupConfiguration(
 
     /**
      * Starting a deletion revokes the member's refresh sessions together with the pending marker. The retryable
-     * cleanup step then withdraws notes and chats, deletes the member's posts, comments and animal reports, and clears the member id from chatbot conversations (the
-     * conversations stay until their retention ends, no longer linked to the member).
+     * cleanup step then withdraws notes and chats, deletes the member's posts, comments and animal reports, and
+     * clears the member id from chatbot conversations (the conversations stay until their retention ends, no longer
+     * linked to the member).
      */
     @Bean
     fun userDeletion(

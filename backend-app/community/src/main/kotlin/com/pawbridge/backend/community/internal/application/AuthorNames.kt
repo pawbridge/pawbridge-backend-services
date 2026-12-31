@@ -26,6 +26,7 @@ internal fun UserNicknameQuery.authorName(authorId: Long): String? = authorNames
  * 글, 댓글, 실종 제보를 새로 쓰는 회원의 이름. 탈퇴했거나 탈퇴를 처리하는 중이면 [MemberInactiveException]을 던진다.
  *
  * 회원을 지워도 이미 받은 로그인 토큰은 만료될 때까지 쓸 수 있어, 확인하지 않으면 지운 회원의 글이 다시 생긴다.
+ * 저장할 때는 [ActiveMemberLock]으로 한 번 더 확인한다.
  */
 internal fun ContactMemberQuery.activeAuthorName(authorId: Long): String? {
     val member = get(authorId)

@@ -1,5 +1,6 @@
 package com.pawbridge.backend.community.internal.comment.infrastructure
 
+import com.pawbridge.backend.community.internal.application.ActiveMemberLock
 import com.pawbridge.backend.community.internal.comment.application.CommentModification
 import com.pawbridge.backend.community.internal.comment.application.CommentNotFoundException
 import com.pawbridge.backend.community.internal.comment.application.CommentSnapshot
@@ -22,6 +23,7 @@ class JdbcCommentWriter(
     private val jdbc: JdbcOperations,
     private val transactions: TransactionOperations,
     private val clock: Clock,
+    private val activeMembers: ActiveMemberLock,
 ) : CommentWriter, CommentModification {
 
     override fun create(postId: Long, authorId: Long, content: String?): CommentSnapshot {
@@ -64,6 +66,7 @@ class JdbcCommentWriter(
     }
 
     private fun write(postId: Long, authorId: Long, content: String?): CommentSnapshot {
+        activeMembers.require(authorId)
         val now = LocalDateTime.now(clock)
         val commentId: Long? = jdbc.query(
             PreparedStatementCreator { connection -> prepare(connection, postId, authorId, content, now) },

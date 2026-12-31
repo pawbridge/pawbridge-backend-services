@@ -88,7 +88,7 @@ boot -> community.internal.post.web -> community.internal.post.application
 
 `api`는 업무 간 Java 계약이다. HTTP는 `internal.<기능>.web`, DB/JSON 변환은 infrastructure, 조회 조합은 application이 담당한다. 읽기 projection에 빈 domain 계층이나 회원 전체 aggregate를 만들지 않는다. F3의 domain은 일반 게시판 작성 가능 규칙과 저장 입력만 담당한다.
 
-Community는 User의 공개 API만 참조한다. 작성자 이름은 글, 댓글, 실종 제보가 모두 `AuthorNames.kt`로 한 번에 읽는다. 없는 회원은 `탈퇴한 회원`, 빈 이름은 null이고 공백은 그대로 둔다. 이름을 읽지 못하면 기본 이름으로 가리지 않고 500이며, 쓰기는 사진을 올리거나 저장하기 전에 읽어 아무것도 남기지 않는다. 탈퇴했거나 탈퇴 처리 중인 회원이 남은 토큰으로 새로 쓰면 403 `MEMBER_INACTIVE`다. 게시글 없음/soft-delete는 404다.
+Community는 User의 공개 API만 참조한다. 작성자 이름은 글, 댓글, 실종 제보가 모두 `AuthorNames.kt`로 한 번에 읽는다. 없는 회원은 `탈퇴한 회원`, 빈 이름은 null이고 공백은 그대로 둔다. 이름을 읽지 못하면 기본 이름으로 가리지 않고 500이며, 쓰기는 사진을 올리거나 저장하기 전에 읽어 아무것도 남기지 않는다. 탈퇴했거나 탈퇴 처리 중인 회원이 남은 토큰으로 새로 쓰면 403 `MEMBER_INACTIVE`다. 저장하는 트랜잭션이 쪽지와 같은 회원 행을 잠그고 다시 확인하므로, 사진을 올리는 동안 끝난 탈퇴도 거부하고 올린 사진을 지운다. 게시글 없음/soft-delete는 404다.
 
 공개 게시글 GET은 `/api/v1/posts/read/{postId}` 단건, `/api/v1/posts/read` 목록, `/api/v1/posts/search?keyword=...` 검색이다. 기존 envelope와 data 9필드, 이미지 null/순서/중복과 LocalDateTime 의미를 보존한다. 공개 댓글 GET `/api/v1/comments/posts/read/{postId}`는 아래 F8의 7필드 배열 계약을 따른다. 기존 malformed ID의 generic 500 동작은 유지하며 400 개선을 섞지 않는다. `/api/posts/...` alias rewrite는 기존 Gateway 책임이다. 작성자 닉네임 조회는 업무 간 Java 계약으로 연결한다. 본인 닉네임 수정 HTTP는 아래 F13의 정확한 PUT 경로만 제공하며 로그인·신규 토큰 발급 API는 없다. F3는 같은 기존 경로 `POST /api/v1/posts`의 multipart 작성만 추가한다.
 

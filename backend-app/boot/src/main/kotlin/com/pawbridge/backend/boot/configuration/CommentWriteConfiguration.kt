@@ -1,5 +1,6 @@
 package com.pawbridge.backend.boot.configuration
 
+import com.pawbridge.backend.community.internal.application.ActiveMemberLock
 import com.pawbridge.backend.community.internal.application.WriteRateLimit
 import com.pawbridge.backend.community.internal.comment.application.CommentDeletion
 import com.pawbridge.backend.community.internal.comment.application.CommentModification
@@ -31,8 +32,9 @@ class CommentWriteConfiguration {
         @Qualifier("writeJdbc") jdbc: JdbcTemplate,
         @Qualifier("writeTransaction") transaction: TransactionTemplate,
         @Qualifier("serviceClock") clock: Clock,
+        activeMembers: ActiveMemberLock,
     ): JdbcCommentWriter {
-        return JdbcCommentWriter(jdbc, transaction, clock)
+        return JdbcCommentWriter(jdbc, transaction, clock, activeMembers)
     }
 
     @Bean

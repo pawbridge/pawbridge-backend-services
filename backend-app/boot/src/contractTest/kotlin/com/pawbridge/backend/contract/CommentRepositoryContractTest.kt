@@ -1,6 +1,8 @@
 package com.pawbridge.backend.contract
 
 import com.fasterxml.jackson.databind.ObjectMapper
+import com.pawbridge.backend.community.internal.application.ActiveMemberLock
+import com.pawbridge.backend.community.internal.application.MemberInactiveException
 import com.pawbridge.backend.community.internal.comment.application.CommentNotFoundException
 import com.pawbridge.backend.community.internal.comment.application.UnsupportedCommentCharactersException
 import com.pawbridge.backend.community.internal.comment.domain.CommentNotOwnedException
@@ -42,6 +44,9 @@ class CommentRepositoryContractTest : CommentContractTestBase() {
     @Qualifier("readOnlyTransaction")
     private lateinit var readTx: TransactionTemplate
 
+    @Autowired
+    private lateinit var activeMembers: ActiveMemberLock
+
     /** 10:02 in Korea, 01:02 in UTC: what is stored must be the Korean wall clock in every JVM zone. */
     private val clock: Clock = Clock.fixed(Instant.parse("2026-03-05T01:02:03.456789Z"), ZoneId.of("Asia/Seoul"))
     private lateinit var writer: JdbcCommentWriter
@@ -53,7 +58,7 @@ class CommentRepositoryContractTest : CommentContractTestBase() {
         seedUser(OTHER, "댓글 타인")
         seedPost(POST, AUTHOR)
         seedPost(POST + 1, AUTHOR)
-        writer = JdbcCommentWriter(write, writeTx, clock)
+        writer = JdbcCommentWriter(write, writeTx, clock, activeMembers)
         reader = JdbcCommentReader(read, readTx)
     }
 
@@ -120,6 +125,22 @@ class CommentRepositoryContractTest : CommentContractTestBase() {
             assertThatThrownBy { writer.create(POST + 1, AUTHOR, "숨긴 글") }.isInstanceOf(PostNotFoundException::class.java)
             assertThatThrownBy { writer.create(POST + 99, AUTHOR, "없는 글") }.isInstanceOf(PostNotFoundException::class.java)
         }
+    }
+
+    @Test
+    fun `다른 곳에서 작성자를 정리하는 중일 때__작성하면__끝나기를 기다렸다가 거부하고 댓글을 남기지 않는다`() {
+        // given
+        execute("INSERT INTO pawbridge_community.private_note_members(member_id) VALUES (?)", AUTHOR)
+
+        // when
+        val failure = whileUncommitted(
+            "SELECT 1 FROM pawbridge_community.private_note_members WHERE member_id = $AUTHOR FOR UPDATE",
+            "INSERT INTO pawbridge_user.contact_deletions(user_id) VALUES ($AUTHOR)",
+        ) { catchThrowable { writer.create(POST, AUTHOR, "탈퇴 중에 저장되는 댓글") } }
+
+        // then
+        assertThat(failure).isInstanceOf(MemberInactiveException::class.java)
+        assertThat(ids()).isEmpty()
     }
 
     @Test

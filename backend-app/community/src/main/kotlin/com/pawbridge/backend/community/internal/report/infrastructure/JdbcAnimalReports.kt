@@ -2,6 +2,7 @@ package com.pawbridge.backend.community.internal.report.infrastructure
 
 import com.fasterxml.jackson.core.type.TypeReference
 import com.fasterxml.jackson.databind.ObjectMapper
+import com.pawbridge.backend.community.internal.application.ActiveMemberLock
 import com.pawbridge.backend.community.internal.application.WriteKind
 import com.pawbridge.backend.community.internal.application.WriteRateLimit
 import com.pawbridge.backend.community.internal.application.activeAuthorName
@@ -40,6 +41,7 @@ class JdbcAnimalReports(
     private val writeTransaction: TransactionOperations,
     private val users: UserNicknameQuery,
     private val members: ContactMemberQuery,
+    private val activeMembers: ActiveMemberLock,
     private val uploads: PostMediaUploader,
     private val media: PostMediaRemover,
     private val mapper: ObjectMapper,
@@ -145,6 +147,7 @@ class JdbcAnimalReports(
             @Suppress("UNCHECKED_CAST")
             val images = uploads.upload(photos as List<PostUpload>?)
             try {
+                activeMembers.require(authorId)
                 val draft = request!!
                 val next = normalized(
                     draft,
