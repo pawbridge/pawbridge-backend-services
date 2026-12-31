@@ -66,7 +66,10 @@ class VectorHealthRetriever:
         off_topic_examples: list[str] | None = None,
         off_topic_margin: float = 0.0,
     ):
-        self._entries = [entry for entry in entries if entry.match.context not in RULE_ONLY_CONTEXTS]
+        self._entries = [
+            entry for entry in entries
+            if entry.match.context not in RULE_ONLY_CONTEXTS and not entry.match.by_name_only
+        ]
         self._chunks = build_chunks(self._entries, mode)
         self._embedder = embedder
         self._threshold = threshold

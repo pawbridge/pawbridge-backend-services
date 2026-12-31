@@ -1,0 +1,107 @@
+{
+  "id": "toxic-foods",
+  "title": "개와 고양이에게 주면 안 되는 음식",
+  "species": [
+    "dog",
+    "cat"
+  ],
+  "match": {
+    "aliases": [
+      "먹으면 안 되는 음식",
+      "먹으면 안되는 음식",
+      "먹으면안되는음식",
+      "먹으면 안 되는 간식",
+      "먹으면 안되는 간식",
+      "먹으면 안 되는 사람 음식",
+      "먹이면 안 되는 음식",
+      "먹이면 안되는 음식",
+      "먹이면안되는음식",
+      "먹이면 안 되는 간식",
+      "먹이면 안되는 간식",
+      "먹이면 안 되는 사람 음식",
+      "주면 안 되는 음식",
+      "주면 안되는 음식",
+      "주면안되는음식",
+      "주면 안 되는 간식",
+      "주면 안되는 간식",
+      "주면 안 되는 사람 음식",
+      "위험한 음식",
+      "피해야 할 음식",
+      "못 먹는 음식",
+      "사람 음식",
+      "사람이 먹는 음식"
+    ],
+    "context": "any",
+    "by_name_only": true
+  },
+  "summary": [
+    {
+      "text": "초콜릿, 양파, 마늘, 포도, 건포도, 자일리톨은 반려동물에게 위험할 수 있어 주면 안 되는 음식입니다.",
+      "sources": [
+        "fda-items"
+      ]
+    },
+    {
+      "text": "자일리톨은 무설탕 껌과 사탕, 치약, 구강청결제, 일부 땅콩버터 등에 들어 있고 개에게 특히 위험합니다.",
+      "sources": [
+        "fda-xylitol",
+        "fda-items"
+      ]
+    },
+    {
+      "text": "음식은 아니지만 백합은 고양이가 꽃가루나 꽃병 물만 먹어도 목숨을 잃을 수 있어, 고양이가 있는 집에는 두지 마세요.",
+      "sources": [
+        "fda-lily"
+      ]
+    },
+    {
+      "text": "여기에 없는 음식이라고 해서 안전하다는 뜻은 아닙니다. 확실하지 않은 음식은 주기 전에 수의사에게 확인하세요.",
+      "sources": [
+        "fda-items"
+      ]
+    }
+  ],
+  "cautions": [
+    {
+      "text": "먹었다면 증상이 없어도 지금 바로 동물병원에 연락해 진료를 받으세요.",
+      "sources": [
+        "fda-items"
+      ]
+    },
+    {
+      "text": "집에서 해결하려 하지 말고 동물병원에 먼저 연락하세요.",
+      "sources": [
+        "fda-items"
+      ]
+    }
+  ],
+  "sources": {
+    "fda-items": {
+      "org": "미국 식품의약국(FDA)",
+      "title": "Potentially Dangerous Items for Your Pet",
+      "url": "https://www.fda.gov/animal-veterinary/animal-health-literacy/potentially-dangerous-items-your-pet",
+      "tier": "A",
+      "language": "en",
+      "checked_at": "2026-12-31"
+    },
+    "fda-xylitol": {
+      "org": "미국 식품의약국(FDA)",
+      "title": "Paws Off Xylitol; It's Dangerous for Dogs",
+      "url": "https://www.fda.gov/consumers/consumer-updates/paws-xylitol-its-dangerous-dogs",
+      "tier": "A",
+      "language": "en",
+      "checked_at": "2026-12-31"
+    },
+    "fda-lily": {
+      "org": "미국 식품의약국(FDA)",
+      "title": "Lovely Lilies and Curious Cats: A Dangerous Combination",
+      "url": "https://www.fda.gov/animal-veterinary/animal-health-literacy/lovely-lilies-and-curious-cats-dangerous-combination",
+      "tier": "A",
+      "language": "en",
+      "checked_at": "2026-12-31"
+    }
+  },
+  "review": {
+    "status": "approved"
+  }
+}

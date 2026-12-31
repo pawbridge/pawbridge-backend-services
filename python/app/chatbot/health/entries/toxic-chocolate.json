@@ -1,0 +1,123 @@
+{
+  "id": "toxic-chocolate",
+  "title": "초콜릿",
+  "species": [
+    "dog",
+    "cat"
+  ],
+  "match": {
+    "aliases": [
+      "초콜릿",
+      "초콜렛",
+      "초코릿",
+      "초코렛",
+      "쵸콜릿",
+      "쵸콜렛",
+      "핫초코",
+      "카카오",
+      "코코아",
+      "브라우니",
+      "초코를 먹",
+      "초코 먹었",
+      "초코 먹음",
+      "초코우유",
+      "초코 우유",
+      "초코과자",
+      "초코 과자",
+      "초코파이",
+      "초코 파이",
+      "초코빵",
+      "초코 빵",
+      "초코케이크",
+      "초코 케이크",
+      "초코쿠키",
+      "초코 쿠키",
+      "초코칩",
+      "초코 칩",
+      "초코바",
+      "초코 바",
+      "초코아이스크림",
+      "초코 아이스크림"
+    ],
+    "context": "any",
+    "exclude": [
+      "초콜릿색",
+      "초콜릿 색",
+      "초콜릿 푸들",
+      "초콜릿 모색",
+      "초콜릿 컬러",
+      "초콜릿 털",
+      "코코아색"
+    ],
+    "by_name_only": true
+  },
+  "summary": [
+    {
+      "text": "초콜릿은 개와 고양이에게 주면 안 되는 음식입니다. 테오브로민과 카페인이 들어 있어 중독을 일으킬 수 있고, 보고된 중독은 대부분 개에게서 나왔습니다.",
+      "sources": [
+        "frontiers-food",
+        "fda-items"
+      ]
+    },
+    {
+      "text": "제과용 초콜릿과 코코아 가루, 색이 진한 초콜릿일수록 테오브로민이 많이 들어 있습니다.",
+      "sources": [
+        "frontiers-food"
+      ]
+    },
+    {
+      "text": "보통 먹은 지 2~4시간 안에 안절부절못하고 물을 많이 마시며, 구토나 설사를 할 수 있습니다.",
+      "sources": [
+        "frontiers-food"
+      ]
+    },
+    {
+      "text": "심하면 심장 박동 이상, 비틀거림, 뻣뻣해지는 근육, 발작으로 이어지고 목숨을 잃을 수 있습니다.",
+      "sources": [
+        "frontiers-food"
+      ]
+    }
+  ],
+  "cautions": [
+    {
+      "text": "먹었다면 증상이 없어도 지금 바로 동물병원에 연락해 진료를 받으세요.",
+      "sources": [
+        "fda-items"
+      ]
+    },
+    {
+      "text": "동물병원에는 초콜릿의 종류와 먹은 양, 먹은 시각을 알려 주세요. 종류에 따라 위험한 정도가 다릅니다.",
+      "sources": [
+        "frontiers-food",
+        "fda-items"
+      ]
+    },
+    {
+      "text": "집에서 해결하려 하지 말고 동물병원에 먼저 연락하세요.",
+      "sources": [
+        "fda-items"
+      ]
+    }
+  ],
+  "sources": {
+    "frontiers-food": {
+      "org": "Frontiers in Veterinary Science 3:26, Cortinovis & Caloni",
+      "title": "Household Food Items Toxic to Dogs and Cats",
+      "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC4801869/",
+      "tier": "A",
+      "language": "en",
+      "checked_at": "2026-12-31"
+    },
+    "fda-items": {
+      "org": "미국 식품의약국(FDA)",
+      "title": "Potentially Dangerous Items for Your Pet",
+      "url": "https://www.fda.gov/animal-veterinary/animal-health-literacy/potentially-dangerous-items-your-pet",
+      "tier": "A",
+      "language": "en",
+      "checked_at": "2026-12-31"
+    }
+  },
+  "review": {
+    "status": "approved"
+  }
+}

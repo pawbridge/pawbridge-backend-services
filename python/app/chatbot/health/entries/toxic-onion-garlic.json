@@ -1,0 +1,106 @@
+{
+  "id": "toxic-onion-garlic",
+  "title": "양파와 마늘",
+  "species": [
+    "dog",
+    "cat"
+  ],
+  "match": {
+    "aliases": [
+      "양파",
+      "마늘",
+      "대파",
+      "쪽파",
+      "실파",
+      "부추",
+      "파김치"
+    ],
+    "context": "any",
+    "exclude": [
+      "인대파",
+      "대파열",
+      "영양파",
+      "모양파",
+      "입양파",
+      "기관지양파",
+      "부추기"
+    ],
+    "by_name_only": true
+  },
+  "summary": [
+    {
+      "text": "양파와 마늘을 비롯한 파 종류는 개와 고양이에게 주면 안 되는 음식입니다. 적혈구를 망가뜨려 빈혈을 일으킬 수 있습니다.",
+      "sources": [
+        "frontiers-food",
+        "fda-items"
+      ]
+    },
+    {
+      "text": "익히거나 말리거나 가공해도 독성이 없어지지 않습니다.",
+      "sources": [
+        "frontiers-food"
+      ]
+    },
+    {
+      "text": "증상은 먹은 지 하루 뒤나 며칠 뒤에 나타날 수 있어, 지금 멀쩡해 보여도 안전하다고 볼 수 없습니다.",
+      "sources": [
+        "frontiers-food"
+      ]
+    },
+    {
+      "text": "처음에는 구토, 설사, 복통, 식욕 저하, 무기력이 보일 수 있고, 잇몸이 창백해지거나 소변이 갈색으로 변할 수 있습니다.",
+      "sources": [
+        "frontiers-food"
+      ]
+    }
+  ],
+  "cautions": [
+    {
+      "text": "먹었다면 증상이 없어도 지금 바로 동물병원에 연락해 진료를 받으세요.",
+      "sources": [
+        "fda-items",
+        "frontiers-food"
+      ]
+    },
+    {
+      "text": "양파나 마늘이 들어간 익힌 음식과 가공식품도 주지 마세요.",
+      "sources": [
+        "frontiers-food"
+      ]
+    },
+    {
+      "text": "동물병원에는 무엇을 얼마나, 언제 먹었는지 알려 주세요.",
+      "sources": [
+        "fda-items",
+        "frontiers-food"
+      ]
+    },
+    {
+      "text": "집에서 해결하려 하지 말고 동물병원에 먼저 연락하세요.",
+      "sources": [
+        "fda-items"
+      ]
+    }
+  ],
+  "sources": {
+    "frontiers-food": {
+      "org": "Frontiers in Veterinary Science 3:26, Cortinovis & Caloni",
+      "title": "Household Food Items Toxic to Dogs and Cats",
+      "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC4801869/",
+      "tier": "A",
+      "language": "en",
+      "checked_at": "2026-12-31"
+    },
+    "fda-items": {
+      "org": "미국 식품의약국(FDA)",
+      "title": "Potentially Dangerous Items for Your Pet",
+      "url": "https://www.fda.gov/animal-veterinary/animal-health-literacy/potentially-dangerous-items-your-pet",
+      "tier": "A",
+      "language": "en",
+      "checked_at": "2026-12-31"
+    }
+  },
+  "review": {
+    "status": "approved"
+  }
+}

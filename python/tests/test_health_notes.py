@@ -279,6 +279,17 @@ class RealDictionaryTest(unittest.TestCase):
             "상처(임신중)": [("상처", ["wound-trauma"])],
         })
 
+    def test_food_names_in_a_notice_are_not_poisoning(self):
+        """공고에는 털색, 발견 장소, 다른 낱말의 일부로만 나온다(운영 공고 83,055건 중 중독 이야기 0건, 12/31)."""
+        self.assert_notes({
+            "초콜릿 모색이 매력적임": [],
+            "포도농장에서 발견, 피부병": [("피부병", ["skin-disease"])],
+            "양파밭에서 구조": [],
+            "백합아파트 앞, 순함": [],
+            "사람 음식 주면 안 됨, 먹으면 안 되는 음식 많음": [],
+            "유선종양파열": [("유선종양", ["mammary-tumor"])],
+        })
+
     def test_other_words_containing_an_alias_are_not_that_condition(self):
         self.assert_notes({
             "두귀가 처짐, 순함": [],

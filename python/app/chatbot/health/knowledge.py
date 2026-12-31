@@ -62,6 +62,9 @@ class HealthMatchRule(BaseModel):
     # '새끼 3마리 있나요?'라는 질문에는 해설로 답해야 한다.
     # 괄호 묶음이 있으면 그 안의 글자만 무시한다('모견+자매들 입소, 피부병, 수유중'의 피부병은 남긴다).
     exclude_in_notice: list[str] = Field(default_factory=list)
+    # 독성 음식 해설에 쓴다. 참이면 질문에 별칭이 나올 때만 찾는다.
+    # 공고에서는 찾지 않고, 뜻이 비슷한 글을 찾는 벡터 검색에서도 뺀다("약 먹일 때 주의할 점"의 원래 근거를 밀어냈다).
+    by_name_only: bool = False
 
 
 class HealthReview(BaseModel):

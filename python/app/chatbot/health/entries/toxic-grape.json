@@ -1,0 +1,105 @@
+{
+  "id": "toxic-grape",
+  "title": "포도와 건포도",
+  "species": [
+    "dog",
+    "cat"
+  ],
+  "match": {
+    "aliases": [
+      "포도",
+      "샤인머스캣",
+      "샤인머스켓",
+      "머스캣",
+      "머스켓",
+      "거봉"
+    ],
+    "context": "any",
+    "exclude": [
+      "포도막",
+      "포도 막염",
+      "포도당",
+      "포도상구균",
+      "포도알균",
+      "포도구균",
+      "포도송이"
+    ],
+    "by_name_only": true
+  },
+  "summary": [
+    {
+      "text": "포도와 건포도는 개에게 주면 안 되는 음식입니다. 신장이 갑자기 망가지는 급성 신부전을 일으킬 수 있습니다.",
+      "sources": [
+        "frontiers-food",
+        "fda-items"
+      ]
+    },
+    {
+      "text": "한 줌 정도를 먹고 목숨을 잃은 개도 있고, 네다섯 알을 먹고 신부전이 온 개도 있습니다. 어느 정도까지는 안전하다고 말할 수 있는 양이 없습니다.",
+      "sources": [
+        "frontiers-food"
+      ]
+    },
+    {
+      "text": "먹은 지 24시간 안에 구토가 나타나는 일이 많고, 이어서 신부전이 생길 수 있습니다.",
+      "sources": [
+        "frontiers-food"
+      ]
+    },
+    {
+      "text": "고양이에게 어떤 피해를 주는지는 이 자료들에 나와 있지 않습니다. FDA는 포도와 건포도를 반려동물에게 위험할 수 있는 음식으로 들고 있으니 고양이에게도 주지 마세요.",
+      "sources": [
+        "fda-items"
+      ]
+    }
+  ],
+  "cautions": [
+    {
+      "text": "먹었다면 증상이 없어도 지금 바로 동물병원에 연락해 진료를 받으세요.",
+      "sources": [
+        "fda-items",
+        "frontiers-food"
+      ]
+    },
+    {
+      "text": "건포도가 든 빵이나 케이크도 주지 마세요.",
+      "sources": [
+        "frontiers-food"
+      ]
+    },
+    {
+      "text": "동물병원에는 무엇을 얼마나, 언제 먹었는지 알려 주세요.",
+      "sources": [
+        "fda-items",
+        "frontiers-food"
+      ]
+    },
+    {
+      "text": "집에서 해결하려 하지 말고 동물병원에 먼저 연락하세요.",
+      "sources": [
+        "fda-items"
+      ]
+    }
+  ],
+  "sources": {
+    "frontiers-food": {
+      "org": "Frontiers in Veterinary Science 3:26, Cortinovis & Caloni",
+      "title": "Household Food Items Toxic to Dogs and Cats",
+      "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC4801869/",
+      "tier": "A",
+      "language": "en",
+      "checked_at": "2026-12-31"
+    },
+    "fda-items": {
+      "org": "미국 식품의약국(FDA)",
+      "title": "Potentially Dangerous Items for Your Pet",
+      "url": "https://www.fda.gov/animal-veterinary/animal-health-literacy/potentially-dangerous-items-your-pet",
+      "tier": "A",
+      "language": "en",
+      "checked_at": "2026-12-31"
+    }
+  },
+  "review": {
+    "status": "approved"
+  }
+}
