@@ -219,7 +219,7 @@ class JdbcAnimalReports(
                 current.updatedAt,
             )
             if (result != current) {
-                writer.update(
+                val changed = writer.update(
                     "UPDATE " + TABLE + " SET description=?,occurred_on=?,approximate_time=?,region=?," +
                         "landmark=?,species=?,animal_name=?,coat_color=?,animal_size=?,distinguishing_features=?," +
                         "direction=?,province=?,district=?,animal_type=?,updated_at=? WHERE report_id=?",
@@ -240,6 +240,7 @@ class JdbcAnimalReports(
                     now(),
                     reportId,
                 )
+                requireChanged(changed)
             }
             // JPA auditing flush occurs after the original response is built: retain its prior updatedAt.
             result
@@ -248,15 +249,20 @@ class JdbcAnimalReports(
     }
 
     override fun delete(reportId: Long, authorId: Long?) {
-        writeTransaction.executeWithoutResult {
+        val imageUrls = writeTransaction.execute {
             val current = find(writer, reportId)
             requireAuthor(current, authorId)
-            writer.update(
-                "UPDATE " + TABLE + " SET deleted_at=?,updated_at=? WHERE report_id=?",
-                now(),
-                now(),
-                reportId,
-            )
+            requireChanged(writer.update("DELETE FROM " + TABLE + " WHERE report_id=?", reportId))
+            current.imageUrls
+        }
+        // 사진은 제보 삭제가 커밋된 뒤에만 지운다. 등록 후에는 사진을 바꿀 수 없어 먼저 읽은 주소가 마지막 주소다.
+        media.remove(imageUrls)
+    }
+
+    // 확인한 뒤 다른 요청이 제보를 지운 경우다.
+    private fun requireChanged(rows: Int) {
+        if (rows != 1) {
+            throw ResponseStatusException(HttpStatus.NOT_FOUND)
         }
     }
 

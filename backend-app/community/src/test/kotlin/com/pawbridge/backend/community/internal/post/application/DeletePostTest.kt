@@ -32,7 +32,7 @@ class DeletePostTest {
 
         every { reader.findById(any()) } returns Optional.of(post)
         justRun { media.remove(any()) }
-        justRun { deletion.delete(any(), any()) }
+        every { deletion.delete(any(), any()) } returns REMOVED
 
         // when
         useCase.deleteAsAdmin(42L)
@@ -41,13 +41,13 @@ class DeletePostTest {
         verifySequence {
             reader.findById(42L)
             deletion.delete(42L, 8L)
-            media.remove(post.imageUrls())
+            media.remove(REMOVED)
         }
     }
 
     @ParameterizedTest
     @EnumSource(PostBoardType::class)
-    fun `어느 게시판이든 본인의 활성 게시글일 때__삭제하면__조회와 저장과 미디어 삭제를 한 번씩 순서대로 한다`(
+    fun `어느 게시판이든 본인의 활성 게시글일 때__삭제하면__글을 지운 뒤 지운 순간의 사진을 한 번씩 순서대로 지운다`(
         board: PostBoardType,
     ) {
         // given
@@ -55,7 +55,7 @@ class DeletePostTest {
 
         every { reader.findById(any()) } returns Optional.of(post)
         justRun { media.remove(any()) }
-        justRun { deletion.delete(any(), any()) }
+        every { deletion.delete(any(), any()) } returns REMOVED
 
         // when
         useCase.delete(42L, 7L)
@@ -64,7 +64,7 @@ class DeletePostTest {
         verifySequence {
             reader.findById(42L)
             deletion.delete(42L, 7L)
-            media.remove(post.imageUrls())
+            media.remove(REMOVED)
         }
     }
 
@@ -116,17 +116,17 @@ class DeletePostTest {
 
         for (urls in mediaLists) {
             clearMocks(reader, media, deletion)
-            val post = post(7L, "MISSING", urls)
+            val post = post(7L, "MISSING", listOf("before"))
 
             every { reader.findById(any()) } returns Optional.of(post)
             justRun { media.remove(any()) }
-            justRun { deletion.delete(any(), any()) }
+            every { deletion.delete(any(), any()) } returns urls
 
             // when
             useCase.delete(42L, 7L)
 
             // then
-            verify(exactly = 1) { media.remove(post.imageUrls()) }
+            verify(exactly = 1) { media.remove(urls) }
             verify(exactly = 1) { deletion.delete(42L, 7L) }
         }
     }
@@ -158,6 +158,8 @@ class DeletePostTest {
     }
 
     private companion object {
+        private val REMOVED = listOf("https://fixture.invalid/posts/images/latest.png")
+
         @JvmStatic
         fun deletionFailures(): List<RuntimeException> = listOf(
             PostNotFoundException(),

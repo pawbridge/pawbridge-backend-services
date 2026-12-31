@@ -1,7 +1,5 @@
 package com.pawbridge.backend.community.internal.post.infrastructure
 
-import com.fasterxml.jackson.core.JsonProcessingException
-import com.fasterxml.jackson.core.type.TypeReference
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.pawbridge.backend.community.internal.application.CommunityInvalidRequestException
 import com.pawbridge.backend.community.internal.post.application.PostListReader
@@ -79,21 +77,10 @@ class JdbcPostReader(
             row.getString("title"),
             row.getString("content"),
             row.getString("board_type"),
-            readImageUrls(row.getString("image_urls")),
+            objectMapper.readPostImageUrls(row.getString("image_urls")),
             row.getObject("created_at", LocalDateTime::class.java),
             row.getObject("updated_at", LocalDateTime::class.java),
         )
-    }
-
-    private fun readImageUrls(value: String?): List<String>? {
-        if (value == null || value.isEmpty()) {
-            return emptyList()
-        }
-        try {
-            return objectMapper.readValue(value, IMAGE_URLS_TYPE)
-        } catch (failure: JsonProcessingException) {
-            throw IllegalStateException("Failed to read post image URLs", failure)
-        }
     }
 
     private companion object {
@@ -109,8 +96,6 @@ class JdbcPostReader(
             WHERE deleted_at IS NULL
             ORDER BY created_at DESC
         """.trimIndent() + "\n"
-
-        private val IMAGE_URLS_TYPE = object : TypeReference<List<String>>() {}
 
         private val SORT_COLUMNS = mapOf(
             "postId" to "post_id",

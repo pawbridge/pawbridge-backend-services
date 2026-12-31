@@ -80,7 +80,7 @@ class PostDeleteHttpTest {
         // given
         every { posts.findById(any()) } returns Optional.of(snapshot(7))
         justRun { media.remove(any()) }
-        justRun { deletion.delete(any(), any()) }
+        every { deletion.delete(any(), any()) } returns snapshot(7).imageUrls()
 
         // when
         val result = mvc.perform(
