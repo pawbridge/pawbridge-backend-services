@@ -15,11 +15,9 @@ import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertThrows
-import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.Arguments
-import org.junit.jupiter.params.provider.CsvSource
 import org.junit.jupiter.params.provider.MethodSource
 import org.junit.jupiter.params.provider.ValueSource
 import org.springframework.core.MethodParameter
@@ -27,9 +25,6 @@ import org.springframework.data.domain.Pageable
 import org.springframework.data.domain.Sort
 import org.springframework.data.web.PageableDefault
 import org.springframework.data.web.PageableHandlerMethodArgumentResolver
-import org.springframework.transaction.support.SimpleTransactionStatus
-import org.springframework.transaction.support.TransactionCallback
-import org.springframework.transaction.support.TransactionOperations
 import org.springframework.web.context.request.NativeWebRequest
 import java.time.LocalDateTime
 import java.util.Optional
@@ -38,43 +33,38 @@ import java.util.stream.Stream
 class ModuleStoreMyPageTest {
     @ParameterizedTest
     @ValueSource(strings = ["wishlists", "orders", "cart"])
-    fun `현재 회원이 있을 때__위시리스트와 주문과 장바구니를 읽으면__사용자 트랜잭션을 끝낸 뒤 그 회원 번호로 스토어를 호출한다`(
+    fun `현재 회원이 있을 때__위시리스트와 주문과 장바구니를 읽으면__회원을 확인한 뒤 그 회원 번호로 스토어를 호출한다`(
         operation: String,
     ) {
         // given
         val events = ArrayList<String>()
-        val read = Read(events)
         val profiles = mockk<UserProfileQuery>()
         val store = mockk<StoreMemberReads>()
 
         every { profiles.require(any()) } answers {
-            assertTrue(read.active)
             events.add("member")
             member()
         }
         when (operation) {
             "wishlists" -> every { store.wishlists(any(), any()) } answers {
-                assertFalse(read.active)
                 events.add("store")
                 StoreMemberReads.Page(listOf(), 0, 20, 0, listOf())
             }
             "orders" -> every { store.orders(any(), any()) } answers {
-                assertFalse(read.active)
                 events.add("store")
                 StoreMemberReads.Page(listOf(), 0, 20, 0, listOf())
             }
             else -> every { store.cart(any()) } answers {
-                assertFalse(read.active)
                 events.add("store")
                 Optional.empty()
             }
         }
 
         // when
-        call(ModuleStoreMyPage(profiles, read, store), operation)
+        call(ModuleStoreMyPage(profiles, store), operation)
 
         // then
-        assertEquals(listOf("begin", "member", "commit", "end", "store"), events)
+        assertEquals(listOf("member", "store"), events)
         verify(exactly = 1) { profiles.require(7L) }
         when (operation) {
             "wishlists" -> verify(exactly = 1) { store.wishlists(7L, StoreMemberReads.Request(0, 20, SORT)) }
@@ -96,43 +86,12 @@ class ModuleStoreMyPageTest {
 
         // when
         val thrown = assertThrows(UserNotFoundException::class.java) {
-            call(ModuleStoreMyPage(profiles, Read(ArrayList()), store), operation)
+            call(ModuleStoreMyPage(profiles, store), operation)
         }
 
         // then
         assertSame(failure, thrown)
         confirmVerified(store)
-    }
-
-    @ParameterizedTest
-    @CsvSource("begin,cart", "commit,orders")
-    fun `사용자 트랜잭션이 실패할 때__읽으면__스토어 작업 전에 그대로 전파한다`(phase: String, operation: String) {
-        // given
-        val profiles = mockk<UserProfileQuery>()
-        val store = mockk<StoreMemberReads>()
-        val read = Read(ArrayList())
-        val failure = IllegalStateException("synthetic user transaction failure")
-        read.failure = failure
-        read.phase = phase
-
-        if (phase == "commit") {
-            every { profiles.require(any()) } returns member()
-        }
-
-        // when
-        val thrown = assertThrows(IllegalStateException::class.java) {
-            call(ModuleStoreMyPage(profiles, read, store), operation)
-        }
-
-        // then
-        assertSame(failure, thrown)
-        if (phase == "begin") {
-            confirmVerified(profiles)
-        } else {
-            verify(exactly = 1) { profiles.require(7L) }
-        }
-        confirmVerified(store)
-        assertFalse(read.active)
     }
 
     @ParameterizedTest
@@ -154,7 +113,7 @@ class ModuleStoreMyPageTest {
 
         // when
         val caught = assertThrows(IllegalStateException::class.java) {
-            call(ModuleStoreMyPage(profiles, Read(ArrayList()), store), operation)
+            call(ModuleStoreMyPage(profiles, store), operation)
         }
 
         // then
@@ -183,7 +142,7 @@ class ModuleStoreMyPageTest {
         )
         val item = StoreMemberReads.OrderItem(3L, 4L, null, "snapshot", Long.MAX_VALUE, null)
         val cartItem = StoreMemberReads.CartItem(6L, 4L, null, null, 0L, 2, 0L)
-        val pages = ModuleStoreMyPage(profiles, Read(ArrayList()), store)
+        val pages = ModuleStoreMyPage(profiles, store)
 
         every { profiles.require(any()) } returns member()
         every { store.wishlists(any(), any()) } returns StoreMemberReads.Page(listOf(wish), 0, 20, 1, SORT)
@@ -236,7 +195,7 @@ class ModuleStoreMyPageTest {
             if (present) Optional.of(StoreMemberReads.Cart(8L, 7L, mutableListOf(), null)) else Optional.empty()
 
         // when
-        val result = ModuleStoreMyPage(profiles, Read(ArrayList()), store).cart(7L)
+        val result = ModuleStoreMyPage(profiles, store).cart(7L)
 
         // then
         if (present) {
@@ -254,7 +213,7 @@ class ModuleStoreMyPageTest {
         val store = mockk<StoreMemberReads>()
         val rich = listOf(StoreMemberReads.Order("sku.product.name", true, true))
         val item = StoreMemberReads.Wishlist(1L, 2L, "sku", 3L, null, null, null, null, 4L, mutableMapOf(), null, null, null)
-        val pages = ModuleStoreMyPage(profiles, Read(ArrayList()), store)
+        val pages = ModuleStoreMyPage(profiles, store)
 
         every { profiles.require(any()) } returns member()
         every { store.wishlists(any(), any()) } returnsMany listOf(
@@ -298,7 +257,7 @@ class ModuleStoreMyPageTest {
         val expected: Pageable = PageableHandlerMethodArgumentResolver().resolveArgument(parameter, null, web, null)
 
         // when
-        ModuleStoreMyPage(profiles, Read(ArrayList()), store).orders(7L, source)
+        ModuleStoreMyPage(profiles, store).orders(7L, source)
 
         // then
         val orders = expected.sort.stream()
@@ -323,7 +282,7 @@ class ModuleStoreMyPageTest {
         // given
         val profiles = mockk<UserProfileQuery>()
         val store = mockk<StoreMemberReads>()
-        val pages = ModuleStoreMyPage(profiles, Read(ArrayList()), store)
+        val pages = ModuleStoreMyPage(profiles, store)
 
         every { profiles.require(any()) } returns member()
         // The module contract is non-null, so a null page can only be simulated by returning null from the mock.
@@ -361,31 +320,6 @@ class ModuleStoreMyPageTest {
             "wishlists" -> pages.wishlists(7L, DEFAULT)
             "orders" -> pages.orders(7L, DEFAULT)
             else -> pages.cart(7L)
-        }
-    }
-
-    private class Read(private val events: MutableList<String>) : TransactionOperations {
-        var active = false
-        var phase: String? = null
-        var failure: RuntimeException? = null
-
-        override fun <T> execute(action: TransactionCallback<T>): T? {
-            events.add("begin")
-            if ("begin" == phase) {
-                throw failure!!
-            }
-            active = true
-            try {
-                val value = action.doInTransaction(SimpleTransactionStatus())
-                if ("commit" == phase) {
-                    throw failure!!
-                }
-                events.add("commit")
-                return value
-            } finally {
-                active = false
-                events.add("end")
-            }
         }
     }
 

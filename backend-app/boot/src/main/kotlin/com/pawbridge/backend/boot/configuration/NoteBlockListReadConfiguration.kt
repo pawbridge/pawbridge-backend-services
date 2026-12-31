@@ -6,7 +6,8 @@ import com.pawbridge.backend.community.internal.note.infrastructure.JdbcNoteBloc
 import com.pawbridge.backend.community.internal.note.web.NoteBlockListController
 import com.pawbridge.backend.user.api.ContactMemberQuery
 import com.pawbridge.backend.user.api.ContactMembersQuery
-import com.pawbridge.backend.user.internal.contact.infrastructure.JdbcContactMembersQuery
+import com.pawbridge.backend.user.internal.contact.infrastructure.JpaContactMembersQuery
+import jakarta.persistence.EntityManager
 import org.springframework.beans.factory.annotation.Qualifier
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
@@ -17,10 +18,10 @@ import org.springframework.transaction.support.TransactionTemplate
 class NoteBlockListReadConfiguration {
     @Bean
     fun contactMembersQuery(
-        @Qualifier("readJdbc") jdbc: JdbcTemplate,
-        @Qualifier("readOnlyTransaction") transaction: TransactionTemplate,
+        @Qualifier("sharedEntityManager") entities: EntityManager,
+        @Qualifier("sharedReadOnlyTransaction") transaction: TransactionTemplate,
     ): ContactMembersQuery {
-        return JdbcContactMembersQuery(jdbc, transaction)
+        return JpaContactMembersQuery(entities, transaction)
     }
 
     @Bean

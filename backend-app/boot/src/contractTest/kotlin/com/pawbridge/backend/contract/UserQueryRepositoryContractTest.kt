@@ -2,28 +2,32 @@ package com.pawbridge.backend.contract
 
 import com.pawbridge.backend.user.api.ContactMember
 import com.pawbridge.backend.user.api.ContactMemberUnavailableException
+import com.pawbridge.backend.user.api.ContactMembersQuery
+import com.pawbridge.backend.user.api.UserNicknameQuery
 import com.pawbridge.backend.user.api.UserNicknameUnavailableException
 import com.pawbridge.backend.user.internal.application.UserInvalidRequestException
 import com.pawbridge.backend.user.internal.contact.infrastructure.JdbcContactMemberQuery
-import com.pawbridge.backend.user.internal.contact.infrastructure.JdbcContactMembersQuery
+import com.pawbridge.backend.user.internal.directory.application.UserDirectoryQuery
 import com.pawbridge.backend.user.internal.directory.application.UserDirectoryQuery.Order
 import com.pawbridge.backend.user.internal.directory.application.UserDirectoryQuery.Request
-import com.pawbridge.backend.user.internal.directory.infrastructure.JdbcUserDirectoryQuery
-import com.pawbridge.backend.user.internal.favorite.infrastructure.JdbcFavoriteStatusQuery
-import com.pawbridge.backend.user.internal.nickname.infrastructure.JdbcUserNicknameQuery
+import com.pawbridge.backend.user.internal.favorite.application.FavoriteStatusQuery
 import com.pawbridge.backend.user.internal.nickname.infrastructure.JdbcUserNicknameStore
 import com.pawbridge.backend.user.internal.profile.application.UserNotFoundException
-import com.pawbridge.backend.user.internal.profile.infrastructure.JdbcUserProfileQuery
+import com.pawbridge.backend.user.internal.profile.application.UserProfileQuery
 import com.pawbridge.backend.user.internal.statistics.application.SignupStatisticsQuery.DailySignupStats
-import com.pawbridge.backend.user.internal.statistics.infrastructure.JdbcSignupStatisticsQuery
-import com.pawbridge.backend.user.internal.statistics.infrastructure.JdbcTotalUserCountQuery
+import com.pawbridge.backend.user.internal.statistics.application.TotalUserCountQuery
+import com.pawbridge.backend.user.internal.statistics.infrastructure.JpaSignupStatisticsQuery
+import jakarta.persistence.EntityManager
+import java.time.LocalDate
+import java.time.LocalDateTime
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
+import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.beans.factory.annotation.Qualifier
 import org.springframework.dao.InvalidDataAccessApiUsageException
-import java.time.LocalDate
-import java.time.LocalDateTime
+import org.springframework.transaction.support.TransactionTemplate
 
 /**
  * Read-side user repositories called directly: nickname and profile lookups, the contact projections, the favorite
@@ -31,6 +35,32 @@ import java.time.LocalDateTime
  */
 class UserQueryRepositoryContractTest : UserRepositoryContractBase() {
     private val modified: LocalDateTime = LocalDateTime.of(2026, 3, 5, 10, 11, 12, 345_678_000)
+
+    @Autowired
+    private lateinit var nicknames: UserNicknameQuery
+
+    @Autowired
+    private lateinit var profiles: UserProfileQuery
+
+    @Autowired
+    private lateinit var contacts: ContactMembersQuery
+
+    @Autowired
+    private lateinit var favorites: FavoriteStatusQuery
+
+    @Autowired
+    private lateinit var counts: TotalUserCountQuery
+
+    @Autowired
+    private lateinit var directory: UserDirectoryQuery
+
+    @Autowired
+    @Qualifier("sharedEntityManager")
+    private lateinit var entities: EntityManager
+
+    @Autowired
+    @Qualifier("sharedReadOnlyTransaction")
+    private lateinit var readOnly: TransactionTemplate
 
     // ---- Nickname ---------------------------------------------------------------------------------------------
 
@@ -75,16 +105,27 @@ class UserQueryRepositoryContractTest : UserRepositoryContractBase() {
     fun `닉네임 열을 읽을 수 없을 때__닉네임 질의로 조회하면__조회 불가 예외이고 복구되면 값을 준다`() {
         // given
         insertUser(9_941_004, nickname = "QueryName")
-        val query = JdbcUserNicknameQuery(write, readOnlyTransaction())
 
         // when
         // then
-        assertThat(query.findNickname(9_941_004).get()).isEqualTo("QueryName")
-        assertThat(query.findNickname(9_941_999)).isEmpty()
+        assertThat(nicknames.findNickname(9_941_004).get()).isEqualTo("QueryName")
+        assertThat(nicknames.findNickname(9_941_999)).isEmpty()
         ContractPostgres.withRevoked("SELECT (nickname)", "pawbridge_user.users") {
-            assertThatThrownBy { query.findNickname(9_941_004) }.isInstanceOf(UserNicknameUnavailableException::class.java)
+            assertThatThrownBy { nicknames.findNickname(9_941_004) }.isInstanceOf(UserNicknameUnavailableException::class.java)
         }
-        assertThat(query.findNickname(9_941_004).get()).isEqualTo("QueryName")
+        assertThat(nicknames.findNickname(9_941_004).get()).isEqualTo("QueryName")
+    }
+
+    @Test
+    fun `JDBC 트랜잭션이 열려 있을 때__닉네임 질의로 조회하면__조회 불가로 바꾸지 않고 잘못된 호출임을 드러낸다`() {
+        // given
+        insertUser(9_941_005, nickname = "InsideJdbc")
+
+        // when
+        // then
+        // 조회 불가로 바꾸면 글 목록이 닉네임 대신 기본 이름을 보여 주어, 잘못 부른 것을 알 수 없다.
+        assertThatThrownBy { writeTransaction().execute { nicknames.findNickname(9_941_005) } }
+            .isInstanceOf(IllegalStateException::class.java).hasMessageContaining("JDBC 트랜잭션 안에서는")
     }
 
     // ---- Profile ----------------------------------------------------------------------------------------------
@@ -95,7 +136,6 @@ class UserQueryRepositoryContractTest : UserRepositoryContractBase() {
         // given
         insertUser(9_942_001, email = "profile@fixture.invalid", provider = "GOOGLE", providerId = "g-profile", role = "ROLE_ADMIN")
         insertUser(9_942_002, createdAt = null)
-        val profiles = JdbcUserProfileQuery(write, readOnlyTransaction())
 
         // when
         val profile = profiles.require(9_942_001)
@@ -116,7 +156,6 @@ class UserQueryRepositoryContractTest : UserRepositoryContractBase() {
     fun `회원이 없을 때__필수 조회하면__찾을 수 없음 예외이고 다음 조회는 계속된다`() {
         // given
         insertUser(9_942_003)
-        val profiles = JdbcUserProfileQuery(write, readOnlyTransaction())
 
         // when
         // then
@@ -133,13 +172,13 @@ class UserQueryRepositoryContractTest : UserRepositoryContractBase() {
         insertUser(9_943_001, nickname = "ActiveContact")
         insertUser(9_943_002, nickname = "PendingContact")
         execute("INSERT INTO pawbridge_user.contact_deletions(user_id) VALUES (?)", 9_943_002)
-        val contacts = JdbcContactMemberQuery(write, readOnlyTransaction())
+        val contact = JdbcContactMemberQuery(write, readOnlyTransaction())
 
         // when
         // then
-        assertThat(contacts.get(9_943_001)).isEqualTo(ContactMember(9_943_001, "ActiveContact", true, false))
-        assertThat(contacts.get(9_943_002)).isEqualTo(ContactMember(9_943_002, "탈퇴한 회원", false, true))
-        assertThat(contacts.get(9_943_999)).isEqualTo(ContactMember(9_943_999, "탈퇴한 회원", false, false))
+        assertThat(contact.get(9_943_001)).isEqualTo(ContactMember(9_943_001, "ActiveContact", true, false))
+        assertThat(contact.get(9_943_002)).isEqualTo(ContactMember(9_943_002, "탈퇴한 회원", false, true))
+        assertThat(contact.get(9_943_999)).isEqualTo(ContactMember(9_943_999, "탈퇴한 회원", false, false))
     }
 
     @Test
@@ -149,7 +188,6 @@ class UserQueryRepositoryContractTest : UserRepositoryContractBase() {
         insertUser(9_943_004, nickname = "Second")
         insertUser(9_943_005, nickname = "Gone")
         execute("INSERT INTO pawbridge_user.contact_deletions(user_id) VALUES (?)", 9_943_005)
-        val contacts = JdbcContactMembersQuery(write, readOnlyTransaction())
 
         // when
         val members = contacts.getAll(listOf(9_943_004L, 9_943_999L, 9_943_003L, 9_943_004L, 9_943_005L))
@@ -166,7 +204,6 @@ class UserQueryRepositoryContractTest : UserRepositoryContractBase() {
     @Test
     fun `범위를 벗어난 아이디 목록일 때__연락처를 여럿 조회하면__데이터베이스 없이 거부하고 정확히 스물한 개는 받는다`() {
         // given
-        val contacts = JdbcContactMembersQuery(write, readOnlyTransaction())
         val twentyOne = (1L..21L).map { 9_944_000L + it }
 
         // when
@@ -184,16 +221,15 @@ class UserQueryRepositoryContractTest : UserRepositoryContractBase() {
         // given
         insertUser(9_943_006, nickname = "Recovering")
         val one = JdbcContactMemberQuery(write, readOnlyTransaction())
-        val many = JdbcContactMembersQuery(write, readOnlyTransaction())
 
         // when
         // then
         ContractPostgres.withRevoked("SELECT (user_id)", "pawbridge_user.contact_deletions") {
             assertThatThrownBy { one.get(9_943_006) }.isInstanceOf(ContactMemberUnavailableException::class.java)
-            assertThatThrownBy { many.getAll(listOf(9_943_006L)) }.isInstanceOf(ContactMemberUnavailableException::class.java)
+            assertThatThrownBy { contacts.getAll(listOf(9_943_006L)) }.isInstanceOf(ContactMemberUnavailableException::class.java)
         }
         assertThat(one.get(9_943_006).nickname).isEqualTo("Recovering")
-        assertThat(many.getAll(listOf(9_943_006L)).single().nickname).isEqualTo("Recovering")
+        assertThat(contacts.getAll(listOf(9_943_006L)).single().nickname).isEqualTo("Recovering")
     }
 
     // ---- Favorite status and counts ---------------------------------------------------------------------------
@@ -204,7 +240,6 @@ class UserQueryRepositoryContractTest : UserRepositoryContractBase() {
         insertUser(9_945_001)
         insertUser(9_945_002)
         execute("INSERT INTO pawbridge_user.favorites(user_id,animal_id,created_at) VALUES (?,?,now())", 9_945_001, 77)
-        val favorites = JdbcFavoriteStatusQuery(write, readOnlyTransaction())
 
         // when
         // then
@@ -218,7 +253,6 @@ class UserQueryRepositoryContractTest : UserRepositoryContractBase() {
     @Test
     fun `회원이 늘어날 때__전체 회원 수를 세면__행 수를 그대로 주고 int 범위를 가정하지 않는다`() {
         // given
-        val counts = JdbcTotalUserCountQuery(write, readOnlyTransaction())
         val before = counts.count()
         insertUser(9_946_001)
         insertUser(9_946_002)
@@ -238,7 +272,8 @@ class UserQueryRepositoryContractTest : UserRepositoryContractBase() {
     fun `키워드가 이메일 이름 닉네임에 걸릴 때__목록을 조회하면__대소문자를 무시하고 역할과 함께 걸러 일곱 필드를 준다`() {
         // given
         seedDirectory()
-        val directory = JdbcUserDirectoryQuery(write, readOnlyTransaction())
+        insertUser(9_947_006, name = "dirfx!lice")
+        insertUser(9_947_007, name = "dirfx\\_lice")
         val byId = Request(0, 10, listOf(Order("userId", true, false)))
 
         // when
@@ -247,6 +282,8 @@ class UserQueryRepositoryContractTest : UserRepositoryContractBase() {
         val byNickname = directory.page("catnick", null, byId)
         val withRole = directory.page("dirfx", "ROLE_SHELTER", byId)
         val wildcard = directory.page("dirfx-_lice", null, byId)
+        val exclamation = directory.page("dirfx!", null, byId)
+        val backslash = directory.page("dirfx\\", null, byId)
 
         // then
         assertThat(byEmail.content().map { it.userId }).containsExactly(9_947_001L)
@@ -262,13 +299,14 @@ class UserQueryRepositoryContractTest : UserRepositoryContractBase() {
         assertThat(byNickname.content().map { it.userId }).containsExactly(9_947_002L)
         assertThat(withRole.content().map { it.userId }).containsExactly(9_947_003L)
         assertThat(wildcard.content().map { it.userId }).`as`("An underscore is a wildcard, not escaped text").containsExactly(9_947_001L)
+        assertThat(exclamation.content().map { it.userId }).`as`("느낌표는 보통 글자다").containsExactly(9_947_006L)
+        assertThat(backslash.content().map { it.userId }).`as`("역슬래시는 보통 글자다").containsExactly(9_947_007L)
     }
 
     @Test
     fun `정렬 방향이 주어졌을 때__목록을 조회하면__지정한 열과 방향대로 준다`() {
         // given
         seedDirectory()
-        val directory = JdbcUserDirectoryQuery(write, readOnlyTransaction())
 
         // when
         val newestFirst = directory.page("dirfx", null, Request(0, 10, listOf(Order("createdAt", false, false))))
@@ -285,7 +323,6 @@ class UserQueryRepositoryContractTest : UserRepositoryContractBase() {
     fun `다섯 명의 목록일 때__쪽을 나눠 조회하면__꽉 찬 쪽과 마지막 쪽과 빈 쪽 모두 같은 전체 수를 준다`() {
         // given
         seedDirectory()
-        val directory = JdbcUserDirectoryQuery(write, readOnlyTransaction())
         val order = listOf(Order("userId", true, false))
 
         // when
@@ -308,7 +345,6 @@ class UserQueryRepositoryContractTest : UserRepositoryContractBase() {
     @Test
     fun `열람할 수 없는 열이나 너무 큰 쪽일 때__목록을 조회하면__데이터베이스에 묻기 전에 거부한다`() {
         // given
-        val directory = JdbcUserDirectoryQuery(write, readOnlyTransaction())
 
         // when
         // then
@@ -326,7 +362,7 @@ class UserQueryRepositoryContractTest : UserRepositoryContractBase() {
     fun `서울 날짜 경계의 가입 시각일 때__일별로 조회하면__서울 날짜로 묶은 행만 날짜순으로 주고 0을 채우지 않는다`() {
         // given
         seedSignups()
-        val statistics = JdbcSignupStatisticsQuery(write, readOnlyTransaction(), koreanClock(modified))
+        val statistics = JpaSignupStatisticsQuery(entities, readOnly, koreanClock(modified))
 
         // when
         val daily = statistics.daily(LocalDate.of(2026, 3, 1), LocalDate.of(2026, 3, 3))
@@ -345,7 +381,7 @@ class UserQueryRepositoryContractTest : UserRepositoryContractBase() {
         // given
         seedSignups()
         // 00:30 in Korea is still the day before in UTC.
-        val statistics = JdbcSignupStatisticsQuery(write, readOnlyTransaction(), koreanClock(LocalDateTime.of(2026, 3, 4, 0, 30)))
+        val statistics = JpaSignupStatisticsQuery(entities, readOnly, koreanClock(LocalDateTime.of(2026, 3, 4, 0, 30)))
 
         // when
         val periods = statistics.periods()

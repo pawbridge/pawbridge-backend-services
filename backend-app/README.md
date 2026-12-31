@@ -268,7 +268,7 @@ Outbox·검색 projection·S3는 호출하지 않는다. 기존 단일 pool·JDB
 
 성공은 HTTP/code200·`요청이 성공적으로 처리되었습니다.`·정확7필드 `userId,email,name,nickname,provider,role,createdAt`다. 전부 현재 DB 값이며 JWT의 email/name/role을 복사하지 않는다. 빈 nickname과 공백은 그대로 반환하고, nullable TIMESTAMP(6)의 createdAt은 명시적 JSON null을 유지한다. 댓글의 nickname fallback/empty→null이나 임의 현재 시각을 가져오지 않는다. 실제 User에는 deleted_at/status가 없으며 pending 탈퇴·로그아웃 blacklist 검사를 추가하지 않는다. 실제 행 부재는 404·`존재하지 않는 회원입니다.`·data:null이며 DB/연결/트랜잭션·예상 밖 오류는 안전한500이다. 인증 실패401은 조회보다 먼저 반환하며 SQL 실패를 회원 부재로 숨기지 않는다.
 
-User 내부 `UserProfileQuery.require(id)`가 같은 reader의 3초 read-only 트랜잭션 안에서7열을 schema-qualified 조회하고 부재 application 예외를 발생시킨다. 단순 위임 usecase·미사용 공개 profile API·빈 domain이나 전체 User aggregate는 없다. 기존 UserNicknameQuery와 Community production은 유지하며, 같은 단일 pool/JDBC/TM·writer/JWT/S3 필수 설정을 재사용한다. 새 runtime 환경 변수·쓰기 권한·Outbox·검색·S3 호출은 없다. 실제 NOT NULL·role CHECK가 보장하는 저장 문자열을 신뢰하며 제약을 제거한 손상 데이터의 legacy enum 처리까지 동등하다고 주장하지 않는다.
+User 내부 `UserProfileQuery.require(id)`가 공용 JPA의 3초 read-only 트랜잭션 안에서7열을 schema-qualified 조회하고 부재 application 예외를 발생시킨다. 단순 위임 usecase·미사용 공개 profile API·빈 domain이나 전체 User aggregate는 없다. 기존 UserNicknameQuery와 Community production은 유지하며, 같은 단일 pool·writer/JWT/S3 필수 설정을 재사용한다. 새 runtime 환경 변수·쓰기 권한·Outbox·검색·S3 호출은 없다. 실제 NOT NULL·role CHECK가 보장하는 저장 문자열을 신뢰하며 제약을 제거한 손상 데이터의 legacy enum 처리까지 동등하다고 주장하지 않는다.
 
 이 기능의 reader 권한은 기존2열에 email/name/provider/role/created_at만 더한 정확7열 SELECT이며 민감4열 SELECT·User 쓰기·schema CREATE는 필요하지 않다.
 
@@ -278,7 +278,7 @@ User 내부 `UserProfileQuery.require(id)`가 같은 reader의 3초 read-only �
 
 ## F14 본인 찜 여부 조회
 
-`GET /api/v1/favorites/{animalId}/check`는 검증된 JWT principal의 userId와 경로의 원문 Long animalId로 존재 여부만 조회한다. User/Animal 부재 확인이나 양수 검증·외부 호출을 추가하지 않는다. 성공은 HTTP/code200·기본 성공 문구·boolean data이며 찜이 없거나 회원이 없어도 false다. X-User-*·query·GET body로 식별자를 바꾸지 않는다. 기존 reader의 3초 read-only 트랜잭션에서 두 열만 조건으로 사용하며 SQL/연결/트랜잭션 오류를 false로 숨기지 않고 안전한500으로 반환한다. 원본 Controller/Advice의 실제 변환 오류도500을 유지하며 새400 개선을 섞지 않는다. 새 pool/TM·환경 변수·모듈 공개 API·Outbox·S3 호출은 없다. 찜 POST/DELETE와 운영 DB 권한·배포는 이 후보 범위가 아니다.
+`GET /api/v1/favorites/{animalId}/check`는 검증된 JWT principal의 userId와 경로의 원문 Long animalId로 존재 여부만 조회한다. User/Animal 부재 확인이나 양수 검증·외부 호출을 추가하지 않는다. 성공은 HTTP/code200·기본 성공 문구·boolean data이며 찜이 없거나 회원이 없어도 false다. X-User-*·query·GET body로 식별자를 바꾸지 않는다. 공용 JPA의 3초 read-only 트랜잭션에서 두 열만 조건으로 사용하며 SQL/연결/트랜잭션 오류를 false로 숨기지 않고 안전한500으로 반환한다. 원본 Controller/Advice의 실제 변환 오류도500을 유지하며 새400 개선을 섞지 않는다. 새 pool·환경 변수·모듈 공개 API·Outbox·S3 호출은 없다. 찜 POST/DELETE와 운영 DB 권한·배포는 이 후보 범위가 아니다.
 
 ## F15 공개 홈 영상 조회
 
@@ -312,7 +312,7 @@ User 내부 `UserProfileQuery.require(id)`가 같은 reader의 3초 read-only �
 - 루트 `build.gradle`이 모든 모듈에 Kotlin 1.9.25(Spring Boot 3.4.11 BOM의 `kotlin.version`), kotlin-spring(all-open), kotlin-jpa(no-arg)를 적용한다. JPA `@Entity`·`@MappedSuperclass`·`@Embeddable`도 all-open으로 Java처럼 non-final이다. JVM 대상은 21이고 `-Xjsr305=strict`와 `-Xemit-jvm-type-annotations`를 쓴다. 뒤쪽 옵션은 `List<@NotNull UUID>` 같은 type-use 애노테이션(Bean Validation 컨테이너 요소 제약)을 javac처럼 class 파일에 기록한다. `kotlin-reflect`와 `jackson-module-kotlin`은 common을 뺀 모든 모듈의 `implementation`에 있다. common은 Spring 버전표를 가져오지 않으므로 버전을 그 표에 기대는 의존(이 둘과 시험용 springmockk)을 넣지 않는다.
 - 모듈 `build.gradle`에는 Kotlin plugin을 쓰지 않는다. 구조 TestKit fixture가 실제 모듈 스크립트를 Kotlin plugin 없는 루트에 복사해 적용하기 때문이다.
 - QueryDSL 조회 클래스(Q클래스)는 kapt가 빌드 때 엔티티에서 만든다. 모듈을 더할 때는 루트 `build.gradle`의 `querydslModules`에 적는다.
-- JDBC에서 JPA로 옮기는 모듈은 `SharedJpaUnit`(boot의 `persistence` 패키지) 하나를 함께 쓴다. 아직 앱에 등록하지 않았고 쓰는 기능도 없다. 엔티티 이름은 앱 전체에서 겹칠 수 없으며 `verifyBusinessPackages`가 확인한다.
+- JDBC에서 JPA로 옮기는 모듈은 `SharedJpaUnit`(boot의 `persistence` 패키지) 하나를 함께 쓴다. 빈은 `SharedJpaConfiguration`에 있고 새 엔티티도 거기에 더한다. JDBC 트랜잭션 안에서는 이 설정의 트랜잭션을 열 수 없으므로 바깥 트랜잭션부터 옮긴다. 그 안에서 JDBC 트랜잭션을 여는 코드가 남으면 바깥 쓰기가 먼저 커밋되므로 함께 옮긴다. 엔티티 이름은 앱 전체에서 겹칠 수 없으며 `verifyBusinessPackages`가 확인한다.
 - `.kt`는 `src/main/kotlin` 또는 `src/main/java`에 둘 수 있다. Kotlin이 먼저 컴파일되고 Java가 그 class를 본다. 같은 모듈의 Java Lombok 생성 멤버는 Kotlin에서 보이지 않으므로 Lombok class는 함께 Kotlin으로 옮기거나 일반 Java 접근자로 바꾼다.
 
 ## 운영 배포
@@ -950,7 +950,7 @@ Boot는 `animal-search-projection-` 이름의 단일 daemon scheduler를 소유�
 
 ## 실제 Main 코어 조립 검증
 
-`PawBridgeCoreIntegrationTest`는 실제 `PawBridgeApplication`에서 User의 Animal/Store module 조회와 Animal 명령·Store 바로 주문 writer를 함께 활성화한다. 업무·actor·facade·DataSource 대역 없이 단일 pool1(`dataSource`·`writeDataSource` 같은 인스턴스), JPA factory3와 transaction manager5의 실제 소비자 연결, 인증·역할·메서드 거부7경로, 소유 writer TX 밖 actor 거부, DB borrow0과 정상 close를 검증한다.
+`PawBridgeCoreIntegrationTest`는 실제 `PawBridgeApplication`에서 User의 Animal/Store module 조회와 Animal 명령·Store 바로 주문 writer를 함께 활성화한다. 업무·actor·facade·DataSource 대역 없이 단일 pool1(`dataSource`·`writeDataSource` 같은 인스턴스), JPA factory4와 transaction manager6의 실제 소비자 연결, 인증·역할·메서드 거부7경로, 소유 writer TX 밖 actor 거부, DB borrow0과 정상 close를 검증한다.
 
 기존 각 기능의 별도 DB 검증은 보존한다. 이 코어 조합 시험은 정상 인증 DB 응답·실 Redis/OAuth/R2·외부 수집·예약 인수·운영 준비 완료를 의미하지 않는다. 외부 기능과 예약은 이 시험에서 비활성이다.
 

@@ -134,8 +134,8 @@ class ErrorLoggingContractTest {
         fun handlers(): List<Handler> = listOf(
             Handler(
                 "공통 어드바이스", CommonExceptionHandler::class.java, "처리하지 못한 오류(예외 문구 제외)",
-                "com.pawbridge.backend.user.internal.profile.infrastructure.JdbcUserProfileQuery", "require",
-                "JdbcUserProfileQuery.java", ErrorResponse(500, "INTERNAL_SERVER_ERROR", "서버 내부 오류가 발생했습니다."),
+                "com.pawbridge.backend.user.internal.profile.infrastructure.JpaUserProfileQuery", "require",
+                "JpaUserProfileQuery.java", ErrorResponse(500, "INTERNAL_SERVER_ERROR", "서버 내부 오류가 발생했습니다."),
             ) {
                 CommonExceptionHandler(DefaultListableBeanFactory().getBeanProvider(BusinessExceptionTranslator::class.java))
                     .unexpected(it, ServletWebRequest(MockHttpServletRequest()))!!

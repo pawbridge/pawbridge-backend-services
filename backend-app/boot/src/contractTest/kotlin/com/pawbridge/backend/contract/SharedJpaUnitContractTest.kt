@@ -24,6 +24,7 @@ import org.hibernate.Session
 import org.hibernate.annotations.DynamicUpdate
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.RepeatedTest
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
@@ -38,7 +39,7 @@ import org.springframework.transaction.support.TransactionTemplate
 
 /**
  * 모듈들이 함께 쓸 JPA 설정([SharedJpaUnit])이 실제 PostgreSQL에서 지금의 JDBC 코드와 같은 약속을 지키는지 본다.
- * 아직 이 설정으로 옮긴 엔티티가 없어, 이미 있는 표에 시험용 엔티티를 붙여 확인한다.
+ * 옮긴 모듈의 엔티티가 바뀌어도 흔들리지 않게, 이미 있는 표에 시험용 엔티티를 붙여 확인한다.
  */
 class SharedJpaUnitContractTest : UserRepositoryContractBase() {
     @Autowired
@@ -232,6 +233,27 @@ class SharedJpaUnitContractTest : UserRepositoryContractBase() {
 
         // then
         assertThat(limit).isBetween(1, 15)
+    }
+
+    // 시작한 지 1밀리초 안에 쿼리가 나가야 드러나는 오차라서 여러 번 잰다.
+    @RepeatedTest(5)
+    fun `1초 제한일 때__바로 잠긴 행을 기다리면__2초로 늘어나지 않고 1초에 끊긴다`() {
+        // given
+        insertUser(USER)
+        transaction.timeout = 1
+        var failure: Throwable? = null
+        var waited = Duration.ZERO
+
+        // when
+        finishesWhileAnotherHolds("FOR UPDATE", patience = 4_000) {
+            val start = System.nanoTime()
+            failure = catchThrowable { lockUser(LockPath.QUERYDSL, LockModeType.PESSIMISTIC_WRITE) }
+            waited = Duration.ofNanos(System.nanoTime() - start)
+        }
+
+        // then
+        assertThat(failure).hasStackTraceContaining("canceling statement due to user request")
+        assertThat(waited).isBetween(Duration.ofMillis(900), Duration.ofMillis(1_800))
     }
 
     @ParameterizedTest

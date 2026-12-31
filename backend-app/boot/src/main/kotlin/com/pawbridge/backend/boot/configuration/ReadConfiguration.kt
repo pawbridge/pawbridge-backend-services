@@ -16,7 +16,8 @@ import com.pawbridge.backend.community.internal.post.infrastructure.JdbcPostSear
 import com.pawbridge.backend.community.internal.post.web.PostReadController
 import com.pawbridge.backend.community.internal.post.web.PostSearchController
 import com.pawbridge.backend.user.api.UserNicknameQuery
-import com.pawbridge.backend.user.internal.nickname.infrastructure.JdbcUserNicknameQuery
+import com.pawbridge.backend.user.internal.infrastructure.jpa.UserRepository
+import com.pawbridge.backend.user.internal.nickname.infrastructure.JpaUserNicknameQuery
 import com.zaxxer.hikari.HikariConfig
 import com.zaxxer.hikari.HikariDataSource
 import org.springframework.beans.factory.annotation.Qualifier
@@ -96,10 +97,10 @@ class ReadConfiguration {
 
     @Bean
     fun userNicknameQuery(
-        @Qualifier("readJdbc") readJdbc: JdbcTemplate,
-        @Qualifier("readOnlyTransaction") readOnlyTransaction: TransactionTemplate,
+        users: UserRepository,
+        @Qualifier("sharedReadOnlyTransaction") transaction: TransactionTemplate,
     ): UserNicknameQuery {
-        return JdbcUserNicknameQuery(readJdbc, readOnlyTransaction)
+        return JpaUserNicknameQuery(users, transaction)
     }
 
     @Bean

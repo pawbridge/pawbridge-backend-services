@@ -170,10 +170,11 @@ class PaymentConfirmationConfigurationTest {
                 assertThat(context.getBeansOfType(DataSource::class.java)).containsOnlyKeys("dataSource")
                 // One Store writer unit and manager; no payment-only EMF/TM that could nest on the one-connection writer pool.
                 assertThat(context.getBeansOfType(EntityManagerFactory::class.java))
-                    .containsOnlyKeys("storeDirectOrderEntityManagerFactory")
+                    .containsOnlyKeys("sharedEntityManagerFactory", "storeDirectOrderEntityManagerFactory")
                 assertThat(context.getBeansOfType(PlatformTransactionManager::class.java)).containsOnlyKeys(
                     "transactionManager",
                     "writeTransactionManager",
+                    "sharedTransactionManager",
                     "storeDirectOrderJpaTransactionManager",
                 )
                 val factory = context.getBean("storeDirectOrderEntityManagerFactory", EntityManagerFactory::class.java)

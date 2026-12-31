@@ -46,6 +46,7 @@ class PawBridgeCoreIntegrationTest {
                 .containsOnlyKeys("postReadSecurity", "managementSecurity")
             assertThat(context.getBeansOfType(DataSource::class.java)).containsOnlyKeys("dataSource")
             assertThat(context.getBeansOfType(EntityManagerFactory::class.java)).containsOnlyKeys(
+                "sharedEntityManagerFactory",
                 "storeMemberEntityManagerFactory",
                 "animalCommandEntityManagerFactory",
                 "storeDirectOrderEntityManagerFactory",
@@ -53,6 +54,7 @@ class PawBridgeCoreIntegrationTest {
             assertThat(context.getBeansOfType(PlatformTransactionManager::class.java)).containsOnlyKeys(
                 "transactionManager",
                 "writeTransactionManager",
+                "sharedTransactionManager",
                 "storeMemberJpaTransactionManager",
                 "animalCommandJpaTransactionManager",
                 "storeDirectOrderJpaTransactionManager",
@@ -112,7 +114,7 @@ class PawBridgeCoreIntegrationTest {
 
         // then (after the context closes)
         assertThat(resources.pools).hasSize(1).allSatisfy { pool -> assertThat(pool.isClosed).isTrue() }
-        assertThat(resources.factories).hasSize(3).allSatisfy { factory -> assertThat(factory.isOpen).isFalse() }
+        assertThat(resources.factories).hasSize(4).allSatisfy { factory -> assertThat(factory.isOpen).isFalse() }
         assertThat(resources.animalAnalyzers).hasSize(1)
         assertThatThrownBy { resources.animalAnalyzers[0].tokens("진돗개") }
             .isInstanceOf(IllegalStateException::class.java)
