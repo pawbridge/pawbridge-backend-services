@@ -88,7 +88,7 @@ boot -> community.internal.post.web -> community.internal.post.application
 
 `api`는 업무 간 Java 계약이다. HTTP는 `internal.<기능>.web`, DB/JSON 변환은 infrastructure, 조회 조합은 application이 담당한다. 읽기 projection에 빈 domain 계층이나 회원 전체 aggregate를 만들지 않는다. F3의 domain은 일반 게시판 작성 가능 규칙과 저장 입력만 담당한다.
 
-Community는 User의 공개 API만 참조한다. 작성자 이름은 글, 댓글, 실종 제보가 모두 `AuthorNames.kt`로 한 번에 읽는다. 없는 회원은 `탈퇴한 회원`, 빈 이름은 null이고 공백은 그대로 둔다. 이름을 읽지 못하면 기본 이름으로 가리지 않고 500이며, 쓰기는 사진을 올리거나 저장하기 전에 읽어 아무것도 남기지 않는다. 게시글 없음/soft-delete는 404다.
+Community는 User의 공개 API만 참조한다. 작성자 이름은 글, 댓글, 실종 제보가 모두 `AuthorNames.kt`로 한 번에 읽는다. 없는 회원은 `탈퇴한 회원`, 빈 이름은 null이고 공백은 그대로 둔다. 이름을 읽지 못하면 기본 이름으로 가리지 않고 500이며, 쓰기는 사진을 올리거나 저장하기 전에 읽어 아무것도 남기지 않는다. 탈퇴했거나 탈퇴 처리 중인 회원이 남은 토큰으로 새로 쓰면 403 `MEMBER_INACTIVE`다. 게시글 없음/soft-delete는 404다.
 
 공개 게시글 GET은 `/api/v1/posts/read/{postId}` 단건, `/api/v1/posts/read` 목록, `/api/v1/posts/search?keyword=...` 검색이다. 기존 envelope와 data 9필드, 이미지 null/순서/중복과 LocalDateTime 의미를 보존한다. 공개 댓글 GET `/api/v1/comments/posts/read/{postId}`는 아래 F8의 7필드 배열 계약을 따른다. 기존 malformed ID의 generic 500 동작은 유지하며 400 개선을 섞지 않는다. `/api/posts/...` alias rewrite는 기존 Gateway 책임이다. 작성자 닉네임 조회는 업무 간 Java 계약으로 연결한다. 본인 닉네임 수정 HTTP는 아래 F13의 정확한 PUT 경로만 제공하며 로그인·신규 토큰 발급 API는 없다. F3는 같은 기존 경로 `POST /api/v1/posts`의 multipart 작성만 추가한다.
 
@@ -150,7 +150,7 @@ DB의 `TIMESTAMP(6)`에 저장된 한국 시각을 그대로 읽는다. 문자�
 
 `POST /api/v1/posts`는 기존 `title`, `content`, `boardType`, 선택 `files` multipart 계약과 HTTP 200 envelope·응답 9필드를 유지한다. 검증된 Bearer JWT의 양수 `userId`만 사용하며 클라이언트의 작성자 헤더·파라미터를 신뢰하지 않는다. 기존 발급기의 access token·역할을 수용하고 refresh·위조·만료·잘못된 identity는 업로드·DB 작업 전에 401로 거부한다. 신규 로그인·토큰 발급·갱신은 구현하지 않는다.
 
-일반 게시판 3종만 작성하고 MISSING/REPORT는 업로드 전에 전용 등록 안내로 거부한다. 제목은 200자, 본문은 10,000자까지 받으며(400 `INVALID_REQUEST`, 이모지도 한 글자), 기존에 적용되지 않던 NotBlank는 추가하지 않는다. 작성 순서는 게시판 검증 → 제목·본문 길이 확인 → 사진 확인(개수·크기·형식) → 작성 횟수 확인 → 독립된 짧은 User 닉네임 조회 → S3 업로드 → writer 트랜잭션 → 응답이다. 닉네임과 게시글의 동일 시점 snapshot을 보장하지 않는다.
+일반 게시판 3종만 작성하고 MISSING/REPORT는 업로드 전에 전용 등록 안내로 거부한다. 제목은 200자, 본문은 10,000자까지 받으며(400 `INVALID_REQUEST`, 이모지도 한 글자), 기존에 적용되지 않던 NotBlank는 추가하지 않는다. 작성 순서는 게시판 검증 → 제목·본문 길이 확인 → 사진 확인(개수·크기·형식) → 작성 횟수 확인 → 독립된 짧은 User 조회(이름과 탈퇴 여부) → S3 업로드 → writer 트랜잭션 → 응답이다. 닉네임과 게시글의 동일 시점 snapshot을 보장하지 않는다.
 
 쓰기 JDBC·TM은 위 단일 풀(`writeDataSource` 별칭)을 쓰며 qualifier로 조립한다. F3 게시글 작성 조합에는 application 외곽 트랜잭션·REQUIRES_NEW·XA를 추가하지 않는다. `posts`, `post_search_documents`의 2개 쓰기는 writer의 단일 트랜잭션에 참여한다. 구 시스템의 POST_CREATED `outbox_events` 쓰기는 의도적으로 제거했다(Debezium·Kafka·outbox를 모놀리스에서 제거하기로 결정했고 유일한 소비자였던 community-service ES 색인은 운영에서 쓰지 않았다. 이벤트 큐는 필요할 때 다시 도입한다). 후보 writer 역할에는 `outbox_events` 권한이 필요 없다. Nori 9.12.3·검색 가중치·UTC JDBC 바인딩 의미는 보존한다. F3 범위에는 검색 조회나 이벤트 소비자를 추가하지 않으며 검색 조회는 아래 F7 계약으로 구분한다.
 
@@ -232,7 +232,7 @@ exact 목록 GET만 보안 허용 목록에 추가한다. 공개 목록은 불�
 
 실제 기존 요청 DTO의 `@NotBlank`만 적용한다. 누락/null/빈 문자열/기존 ASCII blank는400·`content: 내용은 필수입니다`이며 잘못된 JSON·누락 본문은400·`요청 본문 형식이 올바르지 않습니다.`다. 검증 provider의 기존 trim 기반 의미를 유지하여 U+2003·전각 공백·앞뒤 공백·줄바꿈을 임의로 제거하지 않는다. 댓글은 1,000자까지 받는다(400 `INVALID_REQUEST`). malformed/long 초과 경로는 기존 안전한500이며0·음수는 부모 조회 결과를 따른다. 버전 관리된 V3 `ck_rollback_charset_comments` 위반만400·`일부 이모지 등 지원하지 않는 문자를 제외해 주세요.`로 구분하고, 다른 SQL 실패는 안전한500이다. NUL은 모든 API 공통으로 DB에 가기 전에400이다(`NulInputConfiguration`).
 
-댓글 길이 확인 → 활성 부모를 기존 `PostReader`로 확인하고 연결을 반환 → 작성 횟수 확인 → 작성자 `UserNicknameQuery` 연결을 반환 → 기존 writer의 짧은 트랜잭션으로 comments INSERT/RETURNING/commit → 응답 순서다. 부모 부재·삭제는 User 조회보다 먼저404·`게시글을 찾을 수 없습니다.`이며 모든 게시판·타인 글에 댓글을 허용한다. 새 회원 상태·부모 소유자·게시판 정책은 없다. INSERT는 부모 행을 `FOR KEY SHARE`로 잠그며 저장하므로, 확인한 뒤 글이 지워지면 저장하지 않고 같은404다.
+댓글 길이 확인 → 활성 부모를 기존 `PostReader`로 확인하고 연결을 반환 → 작성 횟수 확인 → 작성자 `ContactMemberQuery`(이름과 탈퇴 여부) 연결을 반환 → 기존 writer의 짧은 트랜잭션으로 comments INSERT/RETURNING/commit → 응답 순서다. 부모 부재·삭제는 User 조회보다 먼저404·`게시글을 찾을 수 없습니다.`이며 모든 게시판·타인 글에 댓글을 허용한다. 부모 소유자·게시판 정책은 없다. INSERT는 부모 행을 `FOR KEY SHARE`로 잠그며 저장하므로, 확인한 뒤 글이 지워지면 저장하지 않고 같은404다.
 
 닉네임 조회 오류는 쓰기 전500으로 닫는다. 확정 SQL/commit rollback은 댓글 행을 남기지 않으며 sequence gap은 허용한다. commit 결과 불명·응답 전송 실패를 확정 rollback으로 표현하거나 서버가 POST를 자동 재시도하지 않는다. 즉시 응답 시각의 정밀도와 DB `TIMESTAMP(6)`를 재조회한 정밀도를 억지로 같게 만들지 않는다.
 
@@ -435,7 +435,7 @@ F29가 추가로 쓰는 writer 권한은 notes의 sender SELECT/발송9열 INSER
 
 기존 ADMIN DELETE `/api/v1/admin/users/{userId}`를 User의 pending 커밋 → TX 밖 Community 공개 호출 → User의 별도 최종 TX로 연결한다. Boot가 콜백을 주입하며 User에서 Community 모듈을 역참조하지 않는다. 기존 단일 pool과 writer TM을 재사용하고 각 작업의 TT15 및 기존 관리자 JWT 인가를 유지한다.
 
-Community 정리는 쪽지 member 잠금과 pending 재검증 뒤 본인 mailbox·차단·발신 요청의 FK 효과, 원본 context/요청 hash 익명화, 영향받은 고아 note 삭제를 수행한다. 설치된 채팅 표의 membership·발신 요청 삭제와 메시지/room 회원 ID 익명화도 같은 TX에서 처리한다. 실패하면 이 Community TX 전체를 원복한다. 커밋 후에만 같은 쪽지 registry의 본인 연결을 닫고 나머지 연결에 resync한다.
+Community 정리는 쪽지 member 잠금과 pending 재검증 뒤 본인 mailbox·차단·발신 요청의 FK 효과, 원본 context/요청 hash 익명화, 영향받은 고아 note 삭제를 수행한다. 설치된 채팅 표의 membership·발신 요청 삭제와 메시지/room 회원 ID 익명화, 회원이 쓴 글(다른 회원의 댓글 포함)·댓글·실종 제보의 실제 삭제도 같은 TX에서 처리한다. 예전에 숨긴 것도 지운다. 글과 제보의 사진은 이 TX가 커밋된 뒤 저장소에서 지우며, 실패한 파일은 남을 수 있다. 실패하면 이 Community TX 전체를 원복한다. 커밋 후에만 같은 쪽지 registry의 본인 연결을 닫고 나머지 연결에 resync한다.
 
 첫 인계는 명시적 `pawbridge.chat.enabled=false` 모드다. 미지정 시 기존 `MEMBER_CHAT_ENABLED` 별칭과 false 기본값을 따르며 canonical 속성이 우선한다. false라도 설치된 채팅 데이터 정리는 생략하지 않는다. 후속 회원 채팅 편입에서는 true의 Redis WITHDRAWN 생산·소비와 연결 종료 배선도 조립했다. 실제 Redis·WebSocket과 회원 삭제 연계의 통합 검증 전까지 운영 삭제 인계 완료를 뜻하지 않는다.
 
@@ -485,7 +485,7 @@ refresh는 쿠키만 읽는다(본문 무시). 한 UPDATE로 `token_hash=:old`�
 
 `./gradlew :boot:contractTest`는 JVM 시간대 UTC로 전체(`contractTestUtc`)를, 이어서 `@Tag("timezone-sensitive")` 시험만 Asia/Seoul로(`contractTestSeoul`) 실행한다. `check`에 포함되지 않으며(Docker 필요) 시험이 없거나 건너뛴 시험이 있으면 실패한다. 로컬 Docker Desktop은 `DOCKER_HOST=unix://$HOME/.docker/run/docker.sock`과 `TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock`이 필요하다. Testcontainers 1.20은 Docker Engine 29가 거부하는 API 1.32를 요청하므로 시험 JVM에 `api.version=1.44`를 주며 `-PdockerApiVersion=...`으로 바꿀 수 있다.
 
-관리자 회원 삭제(`MemberDeleteContractTest`, 옛 F31 스모크)는 대기 표식·세션 폐기 → 쪽지·채팅 정리와 AI 입양 도우미 대화의 회원 번호 제거 → 계정 삭제의 세 커밋을 실제 DB에서 확인한다. 관리자 전용 접근과 인증 거부의 무부작용, 연쇄 정리와 상대 데이터 보존, 채팅 정리 권한 회수(503)·계정 삭제 권한 회수(500) 뒤 부분 커밋 상태와 복구 후 재시도, 스트림 종료·resync, S3 무접촉을 단언한다.
+관리자 회원 삭제(`MemberDeleteContractTest`, 옛 F31 스모크)는 대기 표식·세션 폐기 → 쪽지·채팅 정리·글과 댓글과 제보 삭제와 AI 입양 도우미 대화의 회원 번호 제거 → 계정 삭제의 세 커밋을 실제 DB에서 확인한다. 관리자 전용 접근과 인증 거부의 무부작용, 연쇄 정리와 상대 데이터 보존, 채팅 정리 권한 회수(503)·계정 삭제 권한 회수(500) 뒤 부분 커밋 상태와 복구 후 재시도, 스트림 종료·resync, 커밋된 뒤 한 번만 사진을 지우는 것을 단언한다.
 
 refresh 세션 계약(`AuthSessionContractTest`)은 원문과 비교하지 않는다. 회전·이력 기록·유실 응답 복구·동시 grace 요청·두 세대 전 토큰 재사용·만료·5개 제한·logout·전체 폐기·정리·권한 회수·회원 삭제 연쇄를 실제 DB에서 확인하고, 쿠키 refresh HTTP 요청 한 건으로 Tomcat 경로를 확인한다.
 

@@ -3,14 +3,14 @@ package com.pawbridge.backend.community.internal.comment.application
 import com.pawbridge.backend.community.internal.application.TextLimits
 import com.pawbridge.backend.community.internal.application.WriteKind
 import com.pawbridge.backend.community.internal.application.WriteRateLimit
-import com.pawbridge.backend.community.internal.application.authorName
+import com.pawbridge.backend.community.internal.application.activeAuthorName
 import com.pawbridge.backend.community.internal.post.application.PostNotFoundException
 import com.pawbridge.backend.community.internal.post.application.PostReader
-import com.pawbridge.backend.user.api.UserNicknameQuery
+import com.pawbridge.backend.user.api.ContactMemberQuery
 
 class CreateComment(
     private val posts: PostReader,
-    private val userNicknameQuery: UserNicknameQuery,
+    private val members: ContactMemberQuery,
     private val writer: CommentWriter,
     private val writeRateLimit: WriteRateLimit,
 ) {
@@ -19,7 +19,7 @@ class CreateComment(
         TextLimits.requireComment(content)
         posts.findById(postId).orElseThrow { PostNotFoundException() }
         writeRateLimit.count(WriteKind.COMMENT, authorId)
-        val nickname = userNicknameQuery.authorName(authorId)
+        val nickname = members.activeAuthorName(authorId)
         // Both reads have returned before the short comment write transaction starts.
         val comment = writer.create(postId, authorId, content)
         return CommentDetails(

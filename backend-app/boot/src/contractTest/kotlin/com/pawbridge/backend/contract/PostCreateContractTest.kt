@@ -139,6 +139,7 @@ class PostCreateContractTest : ApiContractTestBase() {
         // given
         val token = accessToken(AUTHOR)
         val photo = listOf(Upload("a.jpg", "image/jpeg", jpeg("over-limit")))
+        seedUser(OTHER_AUTHOR, "다른 작성자")
         // 제목 200자는 posts.title 열이 받는 최대 길이다.
         val posts = List(5) { create(token, title = "가".repeat(200)) }
         assertThat(posts.map { it.status }).containsOnly(200)
@@ -239,6 +240,25 @@ class PostCreateContractTest : ApiContractTestBase() {
         // then
         assertThat(failed.status).isEqualTo(500)
         assertThat(recovered.data.get("authorNickname").asText()).isEqualTo(NICKNAME)
+    }
+
+    @Test
+    fun `탈퇴 처리 중이거나 탈퇴한 회원일 때__남은 토큰으로 사진과 함께 글을 작성하면__403이고 사진도 글도 남기지 않는다`() {
+        // given
+        val token = accessToken(AUTHOR)
+        val photo = listOf(Upload("one.jpg", "image/jpeg", jpeg("one")))
+        execute("INSERT INTO pawbridge_user.contact_deletions(user_id) VALUES (?)", AUTHOR)
+
+        // when
+        val withdrawing = assertNoSideEffects { create(token, files = photo) }
+        execute("DELETE FROM pawbridge_user.users WHERE user_id = ?", AUTHOR)
+        val withdrawn = assertNoSideEffects { create(token, files = photo) }
+
+        // then
+        for (reply in listOf(withdrawing, withdrawn)) {
+            assertThat(reply.status).isEqualTo(403)
+            assertThat(reply.message).isEqualTo("이용할 수 없는 회원입니다.")
+        }
     }
 
     @Test

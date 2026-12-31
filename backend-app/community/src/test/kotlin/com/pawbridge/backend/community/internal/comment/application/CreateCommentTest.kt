@@ -6,7 +6,8 @@ import com.pawbridge.backend.community.internal.application.WriteRateLimitExceed
 import com.pawbridge.backend.community.internal.post.application.PostNotFoundException
 import com.pawbridge.backend.community.internal.post.application.PostReader
 import com.pawbridge.backend.community.internal.post.application.PostSnapshot
-import com.pawbridge.backend.user.api.UserNicknameQuery
+import com.pawbridge.backend.user.api.ContactMember
+import com.pawbridge.backend.user.api.ContactMemberQuery
 import io.mockk.confirmVerified
 import io.mockk.every
 import io.mockk.mockk
@@ -24,10 +25,10 @@ import java.util.Optional
 
 class CreateCommentTest {
     private val posts = mockk<PostReader>()
-    private val nicknames = mockk<UserNicknameQuery>()
+    private val members = mockk<ContactMemberQuery>()
     private val writer = mockk<CommentWriter>()
     private val writeRateLimit = WriteRateLimit(Clock.systemUTC())
-    private val create = CreateComment(posts, nicknames, writer, writeRateLimit)
+    private val create = CreateComment(posts, members, writer, writeRateLimit)
 
     @ParameterizedTest
     @ValueSource(strings = ["PROTECTION", "ADOPTION", "COMMUNICATION", "MISSING", "REPORT"])
@@ -39,7 +40,7 @@ class CreateCommentTest {
         val committed = saved()
 
         every { posts.findById(any()) } returns Optional.of(parent)
-        every { nicknames.findNicknames(any()) } returns mapOf(7L to "작성자")
+        every { members.get(any()) } returns ContactMember(7L, "작성자", true, false)
         every { writer.create(any(), any(), any()) } returns committed
 
         // when
@@ -49,7 +50,7 @@ class CreateCommentTest {
         assertEquals(CommentDetails(13L, 42L, 7L, "작성자", CONTENT, NOW, NOW), result)
         verifySequence {
             posts.findById(42L)
-            nicknames.findNicknames(listOf(7L))
+            members.get(7L)
             writer.create(42L, 7L, CONTENT)
         }
     }
@@ -64,7 +65,7 @@ class CreateCommentTest {
 
         // then
         assertEquals("댓글은 1,000자까지 쓸 수 있습니다.", failure.message)
-        confirmVerified(posts, nicknames, writer)
+        confirmVerified(posts, members, writer)
     }
 
     @Test
@@ -73,7 +74,7 @@ class CreateCommentTest {
         val content = "😀".repeat(1_000)
 
         every { posts.findById(any()) } returns Optional.of(post("COMMUNICATION"))
-        every { nicknames.findNicknames(any()) } returns mapOf(7L to "작성자")
+        every { members.get(any()) } returns ContactMember(7L, "작성자", true, false)
         every { writer.create(any(), any(), any()) } returns saved()
         repeat(10) { create.create(42L, 7L, content) }
 
@@ -81,7 +82,7 @@ class CreateCommentTest {
         assertThrows(WriteRateLimitExceededException::class.java) { create.create(42L, 7L, content) }
 
         // then
-        verify(exactly = 10) { nicknames.findNicknames(listOf(7L)) }
+        verify(exactly = 10) { members.get(7L) }
         verify(exactly = 10) { writer.create(42L, 7L, content) }
     }
 
@@ -90,7 +91,7 @@ class CreateCommentTest {
         // given
         every { posts.findById(41L) } returns Optional.empty()
         every { posts.findById(42L) } returns Optional.of(post("COMMUNICATION"))
-        every { nicknames.findNicknames(any()) } returns mapOf(7L to "작성자")
+        every { members.get(any()) } returns ContactMember(7L, "작성자", true, false)
         every { writer.create(any(), any(), any()) } returns saved()
         repeat(10) { assertThrows(PostNotFoundException::class.java) { create.create(41L, 7L, CONTENT) } }
 
@@ -111,7 +112,7 @@ class CreateCommentTest {
 
         // then
         verify(exactly = 1) { posts.findById(42L) }
-        confirmVerified(posts, nicknames, writer)
+        confirmVerified(posts, members, writer)
     }
 
     @Test
@@ -127,7 +128,7 @@ class CreateCommentTest {
         // then
         assertSame(failure, thrown)
         verify(exactly = 1) { posts.findById(42L) }
-        confirmVerified(posts, nicknames, writer)
+        confirmVerified(posts, members, writer)
     }
 
     @Test
@@ -137,7 +138,7 @@ class CreateCommentTest {
         val failure = IllegalArgumentException("programming failure")
 
         every { posts.findById(any()) } returns Optional.of(parent)
-        every { nicknames.findNicknames(any()) } throws failure
+        every { members.get(any()) } throws failure
 
         // when
         val thrown = assertThrows(IllegalArgumentException::class.java) { create.create(42L, 7L, CONTENT) }
@@ -145,8 +146,8 @@ class CreateCommentTest {
         // then
         assertSame(failure, thrown)
         verify(exactly = 1) { posts.findById(42L) }
-        verify(exactly = 1) { nicknames.findNicknames(listOf(7L)) }
-        confirmVerified(posts, nicknames, writer)
+        verify(exactly = 1) { members.get(7L) }
+        confirmVerified(posts, members, writer)
     }
 
     @Test
@@ -156,7 +157,7 @@ class CreateCommentTest {
         val failure = IllegalStateException("commit outcome unknown")
 
         every { posts.findById(any()) } returns Optional.of(parent)
-        every { nicknames.findNicknames(any()) } returns mapOf(7L to "작성자")
+        every { members.get(any()) } returns ContactMember(7L, "작성자", true, false)
         every { writer.create(any(), any(), any()) } throws failure
 
         // when
@@ -166,7 +167,7 @@ class CreateCommentTest {
         assertSame(failure, thrown)
         verifySequence {
             posts.findById(42L)
-            nicknames.findNicknames(listOf(7L))
+            members.get(7L)
             writer.create(42L, 7L, CONTENT)
         }
     }

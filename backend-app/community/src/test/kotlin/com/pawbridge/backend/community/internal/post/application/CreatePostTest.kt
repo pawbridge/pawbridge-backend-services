@@ -7,9 +7,10 @@ import com.pawbridge.backend.community.internal.post.domain.PostBoardNotAllowedE
 import com.pawbridge.backend.community.internal.post.domain.PostBoardType
 import com.pawbridge.backend.community.internal.post.domain.PostToCreate
 import com.pawbridge.backend.community.support.PhotoBytes
+import com.pawbridge.backend.community.support.contactMemberQuery
 import com.pawbridge.backend.community.support.postMediaUploader
 import com.pawbridge.backend.community.support.postWriter
-import com.pawbridge.backend.community.support.userNicknameQuery
+import com.pawbridge.backend.user.api.ContactMember
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertThrows
@@ -42,10 +43,10 @@ class CreatePostTest {
                 calls.add("upload")
                 URLS
             },
-            userNicknameQuery { authorIds ->
-                assertEquals(listOf(7L), authorIds)
+            contactMemberQuery { authorId ->
+                assertEquals(7L, authorId)
                 calls.add("nickname")
-                mapOf(7L to "반려친구")
+                ContactMember(7L, "반려친구", true, false)
             },
             postWriter { post ->
                 assertEquals(listOf("nickname", "upload"), calls)
@@ -70,7 +71,7 @@ class CreatePostTest {
         // given
         val create = CreatePost(
             postMediaUploader { throw AssertionError("No media upload") },
-            userNicknameQuery { throw AssertionError("No nickname read") },
+            contactMemberQuery { throw AssertionError("No nickname read") },
             postWriter { throw AssertionError("No post write") },
             writeRateLimit,
         )
@@ -237,7 +238,7 @@ class CreatePostTest {
         val failure = IllegalArgumentException("programming failure")
         val create = CreatePost(
             postMediaUploader { throw AssertionError("No media upload") },
-            userNicknameQuery { throw failure },
+            contactMemberQuery { throw failure },
             postWriter { throw AssertionError("No post write") },
             writeRateLimit,
         )
@@ -257,7 +258,7 @@ class CreatePostTest {
         val failure = RuntimeException("partial upload")
         val create = CreatePost(
             postMediaUploader { throw failure },
-            userNicknameQuery { mapOf(7L to "반려친구") },
+            contactMemberQuery { ContactMember(7L, "반려친구", true, false) },
             postWriter { throw AssertionError("No post write") },
             writeRateLimit,
         )
@@ -282,7 +283,7 @@ class CreatePostTest {
                 uploads.incrementAndGet()
                 URLS
             },
-            userNicknameQuery { mapOf(7L to "반려친구") },
+            contactMemberQuery { ContactMember(7L, "반려친구", true, false) },
             postWriter {
                 writes.incrementAndGet()
                 throw failure
@@ -307,7 +308,7 @@ class CreatePostTest {
                 uploaded.addAll(files.orEmpty())
                 URLS
             },
-            userNicknameQuery { mapOf(7L to "반려친구") },
+            contactMemberQuery { ContactMember(7L, "반려친구", true, false) },
             postWriter { post -> snapshot(post) },
             writeRateLimit,
         )
@@ -315,7 +316,7 @@ class CreatePostTest {
     private fun rejecting(): CreatePost =
         CreatePost(
             postMediaUploader { throw AssertionError("No media upload") },
-            userNicknameQuery { throw AssertionError("No nickname read") },
+            contactMemberQuery { throw AssertionError("No nickname read") },
             postWriter { throw AssertionError("No post write") },
             writeRateLimit,
         )

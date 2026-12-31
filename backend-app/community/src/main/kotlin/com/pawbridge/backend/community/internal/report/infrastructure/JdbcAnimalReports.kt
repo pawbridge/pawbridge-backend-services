@@ -4,6 +4,7 @@ import com.fasterxml.jackson.core.type.TypeReference
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.pawbridge.backend.community.internal.application.WriteKind
 import com.pawbridge.backend.community.internal.application.WriteRateLimit
+import com.pawbridge.backend.community.internal.application.activeAuthorName
 import com.pawbridge.backend.community.internal.application.authorName
 import com.pawbridge.backend.community.internal.application.authorNames
 import com.pawbridge.backend.community.internal.post.application.PostMediaRemover
@@ -16,6 +17,7 @@ import com.pawbridge.backend.community.internal.report.application.AnimalReports
 import com.pawbridge.backend.community.internal.report.application.AnimalReports.Filter
 import com.pawbridge.backend.community.internal.report.application.AnimalReports.Kind
 import com.pawbridge.backend.community.internal.report.application.AnimalReports.Slice
+import com.pawbridge.backend.user.api.ContactMemberQuery
 import com.pawbridge.backend.user.api.UserNicknameQuery
 import java.io.IOException
 import java.sql.ResultSet
@@ -37,6 +39,7 @@ class JdbcAnimalReports(
     private val readTransaction: TransactionOperations,
     private val writeTransaction: TransactionOperations,
     private val users: UserNicknameQuery,
+    private val members: ContactMemberQuery,
     private val uploads: PostMediaUploader,
     private val media: PostMediaRemover,
     private val mapper: ObjectMapper,
@@ -136,7 +139,7 @@ class JdbcAnimalReports(
         writeRateLimit.count(WriteKind.REPORT, authorId)
         // 저장한 뒤에 이름을 읽다가 실패하면, 저장됐는데도 실패로 보여 같은 제보를 또 올리게 된다.
         // 회원 조회는 다른 트랜잭션이라 제보 트랜잭션 안에서는 열 수 없다.
-        val authorName = users.authorName(authorId)
+        val authorName = members.activeAuthorName(authorId)
         val saved = writeTransaction.execute {
             // validate() has already rejected null elements, so the unchecked cast is safe.
             @Suppress("UNCHECKED_CAST")

@@ -22,7 +22,9 @@ import org.junit.jupiter.api.Test
  * - chat room 1 between both (two messages, one sent by the caller), a chat send request of the caller, and chat
  *   room 2 in which the caller is the only member;
  * - an AI adoption helper conversation each, started while logged in. Deleting the caller clears only the member id of
- *   the caller's conversation (the retryable cleanup step); the conversation itself stays until its retention ends.
+ *   the caller's conversation (the retryable cleanup step); the conversation itself stays until its retention ends;
+ * - a post with one stored photo and an animal report of the caller, a post of the other member, and a comment of each
+ *   on the other's post. Everything the caller wrote goes, and so do the comments below the caller's post.
  */
 class MemberDeleteContractTest : NoteContractBase() {
     override val ids = 9_986_000L..9_986_999L
@@ -61,6 +63,7 @@ class MemberDeleteContractTest : NoteContractBase() {
         seedNoteRows()
         seedChatRows()
         seedChatbotRows()
+        seedWrittenRows()
     }
 
     @AfterEach
@@ -68,6 +71,9 @@ class MemberDeleteContractTest : NoteContractBase() {
         val admin = ContractPostgres.admin
         admin.update("DELETE FROM pawbridge_community.member_chat_requests WHERE sender_id BETWEEN ? AND ?", ids.first, ids.last)
         admin.update("DELETE FROM pawbridge_community.member_chat_rooms WHERE room_id IN (?, ?)", sharedRoom, soloRoom)
+        for (table in listOf("comments", "posts", "animal_reports")) {
+            admin.update("DELETE FROM pawbridge_community.$table WHERE author_id BETWEEN ? AND ?", ids.first, ids.last)
+        }
         admin.update("DELETE FROM pawbridge_user.favorites WHERE user_id BETWEEN ? AND ?", ids.first, ids.last)
         admin.update("DELETE FROM pawbridge_user.shelter_applications WHERE user_id BETWEEN ? AND ?", ids.first, ids.last)
         admin.update("DELETE FROM pawbridge_animal.chatbot_sessions WHERE animal_id = ?", animal)
@@ -95,6 +101,39 @@ class MemberDeleteContractTest : NoteContractBase() {
                 chatbotSession(member), "f31-anonymous-$member", animal, member,
             )
         }
+    }
+
+    private val photoKey = "${ContractFakeS3.OBJECT_PREFIX}posts/images/f3100000-0000-4000-8000-000000000031.jpg"
+
+    /** 글 번호는 작성자 번호와 같다. 댓글은 서로 상대의 글에 하나씩 단다. */
+    private fun seedWrittenRows() {
+        val admin = ContractPostgres.admin
+        for ((author, images) in listOf(caller to "[\"${ContractFakeS3.PUBLIC_BASE_URL}/$photoKey\"]", peer to "[]")) {
+            admin.update(
+                "INSERT INTO pawbridge_community.posts(post_id, author_id, title, content, board_type, image_urls, created_at, updated_at) " +
+                    "VALUES (?, ?, 'F31 글', 'F31 본문', 'COMMUNICATION', ?::json, now(), now())",
+                author, author, images,
+            )
+        }
+        for ((author, post) in listOf(caller to peer, peer to caller)) {
+            admin.update(
+                "INSERT INTO pawbridge_community.comments(comment_id, post_id, author_id, content, created_at, updated_at) " +
+                    "VALUES (?, ?, ?, 'F31 댓글', now(), now())",
+                author, post, author,
+            )
+        }
+        admin.update(
+            "INSERT INTO pawbridge_community.animal_reports(report_id, author_id, report_kind, description, image_urls, occurred_on, " +
+                "region, species, created_at, updated_at) VALUES (?, ?, 'MISSING', 'F31 제보', '[]', '2026-01-01', '강남구', '개', now(), now())",
+            caller, caller,
+        )
+    }
+
+    private fun written(): Map<String, List<Long>> = listOf("posts", "comments", "animal_reports").associateWith { table ->
+        ContractPostgres.admin.queryForList(
+            "SELECT author_id FROM pawbridge_community.$table WHERE author_id BETWEEN ? AND ? ORDER BY author_id",
+            Long::class.java, ids.first, ids.last,
+        )
     }
 
     private fun chatbotSession(member: Long): String = "f31-chatbot-$member"
@@ -205,7 +244,8 @@ class MemberDeleteContractTest : NoteContractBase() {
             count("SELECT count(*) FROM pawbridge_community.member_chat_room_members WHERE member_id = ?", caller) == 2L &&
             count("SELECT count(*) FROM pawbridge_community.member_chat_requests WHERE sender_id = ?", caller) == 1L &&
             count("SELECT count(*) FROM pawbridge_community.member_chat_messages WHERE sender_id = ?", caller) == 2L &&
-            scalar("SELECT sender_id::text FROM pawbridge_community.private_notes WHERE note_id = ?", noteA) == caller.toString()
+            scalar("SELECT sender_id::text FROM pawbridge_community.private_notes WHERE note_id = ?", noteA) == caller.toString() &&
+            written() == mapOf("posts" to listOf(caller, peer), "comments" to listOf(caller, peer), "animal_reports" to listOf(caller))
 
     /** What deleting the caller leaves behind in the community schema: the other member's side only. */
     private fun assertCommunityWithdrawn() {
@@ -251,6 +291,11 @@ class MemberDeleteContractTest : NoteContractBase() {
             sharedRoom,
         )
         assertThat(messages.map { it["sender_id"] }).`as`("Messages stay, the caller is unlinked").containsExactly(null, peer)
+
+        assertThat(written()).`as`("상대의 글만 남고, 삭제한 회원의 글에 달린 상대의 댓글은 함께 지워진다")
+            .isEqualTo(mapOf("posts" to listOf(peer), "comments" to emptyList(), "animal_reports" to emptyList()))
+        assertThat(ContractFakeS3.requests().map { it.method to it.key }).`as`("사진은 한 번만 지운다")
+            .isEqualTo(listOf("DELETE" to photoKey))
     }
 
     private fun assertCallerGone() {
@@ -359,7 +404,6 @@ class MemberDeleteContractTest : NoteContractBase() {
         victim.awaitEnd()
         survivor.awaitExactly("resync", 1)
         assertOk(withoutWrites { get("$NOTES/$noteA", other) }, withdrawnView())
-        assertThat(ContractFakeS3.requests()).isEmpty()
     }
 
     @Test
@@ -377,6 +421,7 @@ class MemberDeleteContractTest : NoteContractBase() {
         }
         val pendingAfterFailure = pendingMarker()
         val communityUntouched = callerCommunityKept()
+        val storageUntouched = ContractFakeS3.requests().isEmpty()
         val sessionRevokedAfterFailure = sessionRevoked(caller)
         val accountKept = accountRows("users", caller) == 1L
         victim.awaitExactly("resync", 0)
@@ -384,11 +429,12 @@ class MemberDeleteContractTest : NoteContractBase() {
         val (recovered, recoveredChanges) = observingChanges { deleteMember(admin) }
 
         // then
-        assertError(failed, 503, "MEMBER_CLEANUP_UNAVAILABLE", "쪽지 정리가 완료되지 않았습니다. 회원 삭제를 다시 시도해 주세요.")
+        assertError(failed, 503, "MEMBER_CLEANUP_UNAVAILABLE", "회원이 남긴 글과 쪽지 정리가 완료되지 않았습니다. 회원 삭제를 다시 시도해 주세요.")
         assertThat(changed).containsExactlyInAnyOrder("pawbridge_user.contact_deletions", "pawbridge_user.auth_sessions")
         assertThat(pendingAfterFailure).isTrue()
         assertThat(sessionRevokedAfterFailure).`as`("A member pending deletion cannot refresh").isTrue()
         assertThat(communityUntouched).`as`("The failed community cleanup rolled back completely").isTrue()
+        assertThat(storageUntouched).`as`("되돌린 정리는 사진을 지우지 않는다").isTrue()
         assertThat(accountKept).isTrue()
         assertSecurity(recovered, 200, "회원이 삭제되었습니다.")
         assertThat(recoveredChanges).containsExactlyInAnyOrder(*DELETION_TABLES, "pawbridge_user.contact_deletions")
@@ -396,11 +442,10 @@ class MemberDeleteContractTest : NoteContractBase() {
         assertOtherKept()
         victim.awaitEnd()
         survivor.awaitExactly("resync", 1)
-        assertThat(ContractFakeS3.requests()).isEmpty()
     }
 
     @Test
-    fun `계정 삭제 권한이 없을 때__삭제하면__500이고 쪽지 정리만 남으며 재접속은 403이고 복구 후 재시도로 끝난다`() {
+    fun `계정 삭제 권한이 없을 때__삭제하면__500이고 커뮤니티 정리만 남으며 재접속은 403이고 복구 후 재시도로 끝난다`() {
         // given
         val admin = token(ADMIN, "ROLE_ADMIN")
         val victim = openStream(token(caller))
@@ -442,7 +487,6 @@ class MemberDeleteContractTest : NoteContractBase() {
         assertCallerGone()
         assertOtherKept()
         survivor.awaitExactly("resync", 2)
-        assertThat(ContractFakeS3.requests()).isEmpty()
     }
 
     private data class RequestRow(val sender: Long, val request: UUID, val note: UUID, val hash: String)
@@ -467,6 +511,9 @@ class MemberDeleteContractTest : NoteContractBase() {
             "pawbridge_community.member_chat_room_members",
             "pawbridge_community.member_chat_messages",
             "pawbridge_community.member_chat_requests",
+            "pawbridge_community.posts",
+            "pawbridge_community.comments",
+            "pawbridge_community.animal_reports",
         )
 
         /** The pending marker is added and removed again, so `contact_deletions` is unchanged in the end. */

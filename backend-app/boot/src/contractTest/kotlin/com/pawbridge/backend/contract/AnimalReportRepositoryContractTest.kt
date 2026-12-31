@@ -1,6 +1,7 @@
 package com.pawbridge.backend.contract
 
 import com.fasterxml.jackson.databind.ObjectMapper
+import com.pawbridge.backend.community.internal.application.MemberInactiveException
 import com.pawbridge.backend.community.internal.application.WriteRateLimit
 import com.pawbridge.backend.community.internal.application.WriteRateLimitExceededException
 import com.pawbridge.backend.community.internal.post.application.PostMediaRemover
@@ -11,6 +12,8 @@ import com.pawbridge.backend.community.internal.report.application.AnimalReports
 import com.pawbridge.backend.community.internal.report.application.AnimalReports.Filter
 import com.pawbridge.backend.community.internal.report.application.AnimalReports.Kind
 import com.pawbridge.backend.community.internal.report.infrastructure.JdbcAnimalReports
+import com.pawbridge.backend.user.api.ContactMember
+import com.pawbridge.backend.user.api.ContactMemberQuery
 import com.pawbridge.backend.user.api.UserNicknameQuery
 import io.mockk.clearMocks
 import io.mockk.every
@@ -62,6 +65,7 @@ class AnimalReportRepositoryContractTest : ApiContractTestBase() {
     /** 10:02 in Korea, 01:02 in UTC: what is stored must be the Korean wall clock in every JVM zone. */
     private val clock: Clock = Clock.fixed(Instant.parse("2026-03-05T01:02:03.456789Z"), ZoneId.of("Asia/Seoul"))
     private val users = mockk<UserNicknameQuery>()
+    private val members = mockk<ContactMemberQuery>()
     private val uploads = mockk<PostMediaUploader>()
     private val remover = mockk<PostMediaRemover>(relaxed = true)
     private lateinit var reports: JdbcAnimalReports
@@ -69,8 +73,9 @@ class AnimalReportRepositoryContractTest : ApiContractTestBase() {
     @BeforeEach
     fun build() {
         every { users.findNicknames(any()) } answers { firstArg<Collection<Long>>().associateWith { "닉네임 $it" } }
+        every { members.get(any()) } answers { ContactMember(firstArg(), "닉네임 ${firstArg<Long>()}", true, false) }
         every { uploads.upload(any()) } returns listOf("https://fixture.invalid/p1.png")
-        reports = JdbcAnimalReports(read, write, readTx, writeTx, users, uploads, remover, mapper, clock, WriteRateLimit(clock))
+        reports = JdbcAnimalReports(read, write, readTx, writeTx, users, members, uploads, remover, mapper, clock, WriteRateLimit(clock))
     }
 
     @Test
@@ -233,6 +238,7 @@ class AnimalReportRepositoryContractTest : ApiContractTestBase() {
         seedReport(1, description = "수정 전")
         val failure = IllegalStateException("down")
         every { users.findNicknames(any()) } throws failure
+        every { members.get(any()) } throws failure
 
         // when
         // then
@@ -241,6 +247,19 @@ class AnimalReportRepositoryContractTest : ApiContractTestBase() {
             assertThatThrownBy { reports.list(Filter(0, 12, null, null, null, null, null, null, null)) }.isSameAs(failure)
             assertThatThrownBy { reports.create(draft(), null, AUTHOR) }.isSameAs(failure)
             assertThatThrownBy { reports.update(REPORT_BASE + 1, draft(description = "수정 후"), null, AUTHOR) }.isSameAs(failure)
+        }
+        verify(exactly = 0) { uploads.upload(any()) }
+    }
+
+    @Test
+    fun `탈퇴한 회원일 때__남은 토큰으로 작성하면__거부하고 사진도 행도 남기지 않는다`() {
+        // given
+        every { members.get(AUTHOR) } returns ContactMember(AUTHOR, "탈퇴한 회원", false, false)
+
+        // when
+        // then
+        assertNoSideEffects {
+            assertThatThrownBy { reports.create(draft(), null, AUTHOR) }.isInstanceOf(MemberInactiveException::class.java)
         }
         verify(exactly = 0) { uploads.upload(any()) }
     }

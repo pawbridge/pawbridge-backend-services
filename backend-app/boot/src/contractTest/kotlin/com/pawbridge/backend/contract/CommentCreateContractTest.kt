@@ -150,6 +150,20 @@ class CommentCreateContractTest : CommentContractTestBase() {
     }
 
     @Test
+    fun `탈퇴한 회원일 때__남은 토큰으로 댓글을 작성하면__403이고 댓글을 남기지 않는다`() {
+        // given
+        val token = accessToken(AUTHOR)
+        execute("DELETE FROM pawbridge_user.users WHERE user_id = ?", AUTHOR)
+
+        // when
+        val reply = assertNoSideEffects { createComment(POST, "탈퇴한 회원의 댓글", token) }
+
+        // then
+        assertThat(reply.status).isEqualTo(403)
+        assertThat(reply.message).isEqualTo("이용할 수 없는 회원입니다.")
+    }
+
+    @Test
     fun `삽입 열 권한이 없을 때__댓글을 작성하면__안전한 500이고 본문이 로그에 없으며 복구되면 작성된다`() {
         // given
         val token = accessToken(AUTHOR)

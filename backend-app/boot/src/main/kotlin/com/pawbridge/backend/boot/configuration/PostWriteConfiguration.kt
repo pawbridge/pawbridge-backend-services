@@ -19,6 +19,7 @@ import com.pawbridge.backend.community.internal.post.web.AdminPostUpdateControll
 import com.pawbridge.backend.community.internal.post.web.PostCreateController
 import com.pawbridge.backend.community.internal.post.web.PostDeleteController
 import com.pawbridge.backend.community.internal.post.web.PostUpdateController
+import com.pawbridge.backend.user.api.ContactMemberQuery
 import com.pawbridge.backend.user.api.UserNicknameQuery
 import com.zaxxer.hikari.HikariDataSource
 import org.springframework.beans.factory.annotation.Qualifier
@@ -105,11 +106,11 @@ class PostWriteConfiguration {
     @Bean
     fun createPost(
         uploads: PostMediaUploader,
-        users: UserNicknameQuery,
+        members: ContactMemberQuery,
         writer: JdbcPostWriter,
         writeRateLimit: WriteRateLimit,
     ): CreatePost {
-        return CreatePost(uploads, users, writer, writeRateLimit)
+        return CreatePost(uploads, members, writer, writeRateLimit)
     }
 
     @Bean

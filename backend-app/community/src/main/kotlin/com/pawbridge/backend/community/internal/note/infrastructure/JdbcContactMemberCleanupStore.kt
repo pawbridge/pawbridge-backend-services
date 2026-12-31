@@ -1,6 +1,9 @@
 package com.pawbridge.backend.community.internal.note.infrastructure
 
+import com.fasterxml.jackson.databind.ObjectMapper
 import com.pawbridge.backend.community.internal.note.application.ContactMemberCleanupStore
+import com.pawbridge.backend.community.internal.post.application.PostMediaRemover
+import com.pawbridge.backend.community.internal.post.infrastructure.readPostImageUrls
 import java.util.Collections
 import java.util.UUID
 import java.util.function.LongConsumer
@@ -14,6 +17,8 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 class JdbcContactMemberCleanupStore(
     private val jdbc: JdbcOperations,
     private val transaction: TransactionOperations,
+    private val objectMapper: ObjectMapper,
+    private val media: PostMediaRemover,
     private val committedCleanup: LongConsumer,
 ) : ContactMemberCleanupStore {
 
@@ -21,7 +26,7 @@ class JdbcContactMemberCleanupStore(
         memberId: Long,
         requireDeletionPending: Runnable,
     ) {
-        transaction.executeWithoutResult {
+        val imageUrls = transaction.execute {
             jdbc.update(INSERT_MEMBER_SQL, memberId)
             jdbc.queryForObject(LOCK_MEMBER_SQL, Long::class.javaObjectType, memberId)
             requireDeletionPending.run()
@@ -29,6 +34,7 @@ class JdbcContactMemberCleanupStore(
             if (jdbc.queryForObject(CHAT_INSTALLED_SQL, Boolean::class.javaObjectType)!!) {
                 withdrawChat(memberId)
             }
+            val written = deleteWritten(memberId)
             TransactionSynchronizationManager.registerSynchronization(
                 object : TransactionSynchronization {
                     override fun afterCommit() {
@@ -43,6 +49,20 @@ class JdbcContactMemberCleanupStore(
                     }
                 },
             )
+            written
+        }
+        // 되돌릴 수 없는 사진 삭제는 커밋된 뒤에, DB 연결을 돌려준 다음 한다.
+        media.remove(imageUrls)
+    }
+
+    /** 회원이 쓴 글(다른 회원의 댓글까지), 댓글, 실종 제보를 지우고 거기 있던 사진 주소를 돌려준다. 예전에 숨긴 것도 지운다. */
+    private fun deleteWritten(memberId: Long): List<String?> {
+        // 글을 먼저 잠가, 저장 중인 댓글이 끝나기를 기다린 뒤 함께 지운다(JdbcPostDeletion과 같은 순서).
+        jdbc.query(LOCK_POSTS_SQL, RowMapper { row, _ -> row.getLong("post_id") }, memberId)
+        jdbc.update(DELETE_COMMENTS_SQL, memberId, memberId)
+        return listOf(DELETE_POSTS_SQL, DELETE_REPORTS_SQL).flatMap { sql ->
+            jdbc.query(sql, RowMapper { row, _ -> objectMapper.readPostImageUrls(row.getString("image_urls")).orEmpty() }, memberId)
+                .flatten()
         }
     }
 
@@ -137,5 +157,15 @@ class JdbcContactMemberCleanupStore(
             DELETE FROM pawbridge_community.member_chat_rooms r WHERE room_id=? AND NOT EXISTS(
               SELECT 1 FROM pawbridge_community.member_chat_room_members a WHERE a.room_id=r.room_id)
         """.trimIndent() + "\n"
+
+        private const val LOCK_POSTS_SQL =
+            "SELECT post_id FROM pawbridge_community.posts WHERE author_id=? ORDER BY post_id FOR UPDATE"
+        private val DELETE_COMMENTS_SQL = """
+            DELETE FROM pawbridge_community.comments
+            WHERE author_id=? OR post_id IN (SELECT post_id FROM pawbridge_community.posts WHERE author_id=?)
+        """.trimIndent()
+        private const val DELETE_POSTS_SQL = "DELETE FROM pawbridge_community.posts WHERE author_id=? RETURNING image_urls"
+        private const val DELETE_REPORTS_SQL =
+            "DELETE FROM pawbridge_community.animal_reports WHERE author_id=? RETURNING image_urls"
     }
 }

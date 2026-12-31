@@ -1,6 +1,8 @@
 package com.pawbridge.backend.community.internal.application
 
+import com.pawbridge.backend.community.support.contactMemberQuery
 import com.pawbridge.backend.community.support.userNicknameQuery
+import com.pawbridge.backend.user.api.ContactMember
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
@@ -55,5 +57,33 @@ class AuthorNamesTest {
         // when
         // then
         assertThatThrownBy { users.authorNames(listOf(7L)) }.isSameAs(failure)
+    }
+
+    @Test
+    fun `활동 중인 회원일 때__새로 쓸 이름을 찾으면__이름을 주고 빈 이름은 null이다`() {
+        // given
+        val members = contactMemberQuery { id -> ContactMember(id, if (id == 7L) "초코맘" else "", true, false) }
+
+        // when
+        // then
+        assertThat(members.activeAuthorName(7L)).isEqualTo("초코맘")
+        assertThat(members.activeAuthorName(8L)).isNull()
+    }
+
+    @Test
+    fun `탈퇴했거나 탈퇴 처리 중인 회원일 때__새로 쓸 이름을 찾으면__403으로 거부한다`() {
+        // given
+        val withdrawn = contactMemberQuery { id -> ContactMember(id, "탈퇴한 회원", false, false) }
+        val withdrawing = contactMemberQuery { id -> ContactMember(id, "탈퇴한 회원", false, true) }
+
+        // when
+        // then
+        for (members in listOf(withdrawn, withdrawing)) {
+            assertThatThrownBy { members.activeAuthorName(7L) }
+                .isInstanceOfSatisfying(MemberInactiveException::class.java) { failure ->
+                    assertThat(failure.status).isEqualTo(403)
+                    assertThat(failure.errorCode).isEqualTo("MEMBER_INACTIVE")
+                }
+        }
     }
 }
