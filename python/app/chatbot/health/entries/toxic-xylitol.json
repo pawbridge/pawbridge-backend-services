@@ -1,0 +1,104 @@
+{
+  "id": "toxic-xylitol",
+  "title": "자일리톨",
+  "species": [
+    "dog",
+    "cat"
+  ],
+  "match": {
+    "aliases": [
+      "자일리톨",
+      "자이리톨",
+      "크실리톨",
+      "xylitol",
+      "무설탕 껌",
+      "무설탕껌"
+    ],
+    "context": "any",
+    "by_name_only": true
+  },
+  "summary": [
+    {
+      "text": "자일리톨은 개에게 매우 위험합니다. 인슐린이 갑자기 많이 나와 혈당이 목숨이 위험할 만큼 떨어질 수 있습니다.",
+      "sources": [
+        "fda-xylitol",
+        "frontiers-food"
+      ]
+    },
+    {
+      "text": "저혈당은 먹은 지 10~60분 안에 나타날 수 있고, 길게는 12~24시간까지 늦어질 수 있습니다.",
+      "sources": [
+        "fda-xylitol"
+      ]
+    },
+    {
+      "text": "구토에 이어 무기력, 비틀거림, 쓰러짐, 발작이 나타날 수 있습니다. 간부전도 보고되어 있습니다.",
+      "sources": [
+        "fda-xylitol",
+        "frontiers-food"
+      ]
+    },
+    {
+      "text": "무설탕 껌과 사탕, 치약, 구강청결제, 일부 땅콩버터 등에 들어 있습니다.",
+      "sources": [
+        "fda-xylitol"
+      ]
+    },
+    {
+      "text": "고양이에게는 개만큼 위험하지 않은 것으로 보인다고 하지만, 주어도 되는 음식이라는 뜻은 아닙니다.",
+      "sources": [
+        "fda-xylitol"
+      ]
+    }
+  ],
+  "cautions": [
+    {
+      "text": "먹었다면 증상이 없어도 지금 바로 동물병원에 연락해 진료를 받으세요.",
+      "sources": [
+        "fda-xylitol"
+      ]
+    },
+    {
+      "text": "동물병원에는 제품 이름과 먹은 양, 먹은 시각을 알려 주세요.",
+      "sources": [
+        "frontiers-food",
+        "fda-items"
+      ]
+    },
+    {
+      "text": "집에서 해결하려 하지 말고 동물병원에 먼저 연락하세요.",
+      "sources": [
+        "fda-xylitol"
+      ]
+    }
+  ],
+  "sources": {
+    "fda-xylitol": {
+      "org": "미국 식품의약국(FDA)",
+      "title": "Paws Off Xylitol; It's Dangerous for Dogs",
+      "url": "https://www.fda.gov/consumers/consumer-updates/paws-xylitol-its-dangerous-dogs",
+      "tier": "A",
+      "language": "en",
+      "checked_at": "2026-12-31"
+    },
+    "frontiers-food": {
+      "org": "Frontiers in Veterinary Science 3:26, Cortinovis & Caloni",
+      "title": "Household Food Items Toxic to Dogs and Cats",
+      "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC4801869/",
+      "tier": "A",
+      "language": "en",
+      "checked_at": "2026-12-31"
+    },
+    "fda-items": {
+      "org": "미국 식품의약국(FDA)",
+      "title": "Potentially Dangerous Items for Your Pet",
+      "url": "https://www.fda.gov/animal-veterinary/animal-health-literacy/potentially-dangerous-items-your-pet",
+      "tier": "A",
+      "language": "en",
+      "checked_at": "2026-12-31"
+    }
+  },
+  "review": {
+    "status": "approved"
+  }
+}

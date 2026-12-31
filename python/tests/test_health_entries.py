@@ -7,9 +7,12 @@ import json
 import re
 import unittest
 
+import numpy as np
+
 from app.chatbot.health.answer import _forbidden_in
 from app.chatbot.health.knowledge import DEFAULT_ENTRIES_DIR, load_entries
 from app.chatbot.health.retriever import RuleHealthRetriever
+from app.chatbot.health.vector import VectorHealthRetriever
 
 # 검색기의 결과 낱말(retriever.py의 POSITIVE_WORDS, NEGATIVE_WORDS)
 RESULT_WORDS = re.compile(r"양성|음성|\(\+\)|\(-\)|감염|확진|의심|증상|소견|positive|negative")
@@ -56,12 +59,22 @@ class ShippedEntriesTest(unittest.TestCase):
     def test_vet_visit_comes_first(self):
         # 저희는 수의사가 아니다. 병이나 증상을 풀이하면 그 동물에게 보이는 첫 주의는 늘 동물병원 진료다.
         for entry in load_entries():
-            if entry.id in NOT_A_CONDITION:
+            if entry.id in NOT_A_CONDITION or entry.id.startswith("toxic-"):
                 continue
             for species in entry.species:
                 with self.subTest(entry=entry.id, species=species):
                     _, cautions = entry.facts_for(species)
                     self.assertRegex(cautions[0].text, r"^입양한다면 동물병원 진료부터 받아 [^.]+세요\.")
+
+    def test_eating_something_toxic_sends_to_the_vet_right_away(self):
+        # 집에 있는 동물이 이미 먹었을 때의 풀이라 "입양한다면"이 아니라 지금 병원에 연락하라는 말이 먼저다.
+        entries = [entry for entry in load_entries() if entry.id.startswith("toxic-")]
+        self.assertTrue(entries)
+        for entry in entries:
+            for species in entry.species:
+                with self.subTest(entry=entry.id, species=species):
+                    _, cautions = entry.facts_for(species)
+                    self.assertRegex(cautions[0].text, r"증상이 없어도 지금 바로 동물병원에 [^.]+세요\.$")
 
     def test_home_treatment_is_not_taught(self):
         for entry in load_entries():
@@ -144,6 +157,56 @@ class ShippedAliasRoutingTest(unittest.TestCase):
         for notice in ("꼬리절단, 손 잘타고 얌전함", "병원에서 탯줄 절단", "기립불가,혀일부절단"):
             with self.subTest(notice=notice):
                 self.assertNotIn("amputation", self.found("DOG", notice))
+
+    def test_toxic_food_in_a_question_is_found_for_either_species(self):
+        # 개 공고를 보면서 집의 고양이를 묻기도 하므로, 공고 동물의 종과 상관없이 찾는다(12/31 운영에 물은 말투).
+        for question, entry_id in (
+            ("양파 들어간 국물 줘도 돼요?", "toxic-onion-garlic"),
+            ("마늘 조금 먹었어요", "toxic-onion-garlic"),
+            ("포도 한 알은 괜찮죠?", "toxic-grape"),
+            ("건포도 든 빵을 먹었어요", "toxic-grape"),
+            ("초콜릿을 조금 먹었는데 괜찮겠죠?", "toxic-chocolate"),
+            ("자일리톨 껌을 먹었어요", "toxic-xylitol"),
+            ("백합 꽃잎을 고양이가 씹었어요", "toxic-lily"),
+            ("파김치 먹었어요", "toxic-onion-garlic"),
+            ("초코 먹었어요", "toxic-chocolate"),
+            ("샤인머스켓 먹음", "toxic-grape"),
+            ("초코칩 쿠키를 훔쳐 먹었어요", "toxic-chocolate"),
+            ("먹으면 안 되는 음식이 뭐예요?", "toxic-foods"),
+            ("사람 음식 줘도 돼요?", "toxic-foods"),
+            # 먹었는데 멀쩡하다고 물을 때가 가장 위험하다. 공고의 "피부병 없음"처럼 읽어 빼면 안 된다.
+            ("초콜릿 먹었는데 증상 없음. 괜찮나요?", "toxic-chocolate"),
+            ("포도 먹음 이상없음", "toxic-grape"),
+            ("포도 먹었는데 검사는 음성이래요", "toxic-grape"),
+        ):
+            for species in ("DOG", "CAT"):
+                with self.subTest(question=question, species=species):
+                    self.assertIn(entry_id, self.found(species, question=question))
+
+    def test_toxic_food_is_not_found_by_similar_meaning(self):
+        # 뜻이 비슷한 글을 찾는 검색에 넣었더니 "약 먹일 때 주의할 점 있어요?"의 근거 셋이 모두 음식 풀이로 바뀌었다(12/31).
+        class SameVector:
+            def embed(self, texts, kind):
+                return np.ones((len(texts), 1), dtype=np.float32)
+
+        vector = VectorHealthRetriever(load_entries(), SameVector(), mode="split", threshold=0.0)
+        found = {entry.id for entry, _ in vector.scores("약 먹일 때 주의할 점 있어요?", None)}
+        self.assertIn("skin-disease", found)
+        self.assertFalse({name for name in found if name.startswith("toxic-")})
+
+    def test_asking_about_food_keeps_the_disease_in_the_notice(self):
+        found = self.found("DOG", "심장사상충 양성, 피부병", "먹으면 안 되는 음식 있어요?")
+        self.assertLessEqual({"toxic-foods", "heartworm-positive", "skin-disease"}, found)
+
+    def test_eating_without_symptoms_does_not_stop_the_wider_search(self):
+        # 막힌 해설이 있으면 에이전트 도구가 벡터로 더 찾지 않는다.
+        self.assertEqual(self.retriever.blocked_entry_ids(None, "초콜릿 먹었는데 증상 없음", "DOG"), set())
+
+    def test_other_words_containing_a_food_are_not_poisoning(self):
+        for question in ("포도막염이 뭐예요?", "포도상구균에 감염됐대요", "유선종양파열이 뭐예요?", "종양파열은 위험해요?", "인대파열이면 못 걸어요?",
+                         "영양파우더 먹여도 돼요?", "이 아이 초콜릿색이에요?", "초콜릿 푸들이에요?", "약 먹으면 안 되는 거예요?", "겁 주면 안 되는 거죠?"):
+            with self.subTest(question=question):
+                self.assertFalse({name for name in self.found("DOG", question=question) if name.startswith("toxic-")})
 
 if __name__ == "__main__":
     unittest.main()

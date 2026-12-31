@@ -110,6 +110,8 @@ class RuleHealthRetriever:
         self._aliases_longest_first = [
             (alias, re.compile(re.escape(alias))) for alias in sorted(self._alias_map, key=len, reverse=True)
         ]
+        # 독성 음식 이름은 공고에 털색("초콜릿색")이나 발견 장소("포도밭")로 나온다. 질문에서만 찾는다.
+        self._question_only = {alias for alias, found in self._alias_map.items() if all(entry.match.by_name_only for entry in found)}
         # 별칭이 다른 낱말(지명 등)의 일부로 나오는 표현. 어느 해설에 적혀 있든
         # 이 표현이 차지한 자리에서는 아무 해설도 찾지 않는다.
         excludes = {normalize_text(phrase) for entry in entries for phrase in entry.match.exclude}
@@ -174,7 +176,7 @@ class RuleHealthRetriever:
                 if context not in {"absent", "negative", "vaccination"}:
                     continue
                 for entry in self._entries_for(alias):
-                    if wanted_species and wanted_species not in entry.species:
+                    if entry.match.by_name_only or wanted_species and wanted_species not in entry.species:
                         continue
                     if entry.match.context != context:
                         blocked.add(entry.id)
@@ -242,6 +244,8 @@ class RuleHealthRetriever:
                 for index in range(*found.span(phrase.groups)):
                     taken[index] = True
         for alias, pattern in self._aliases_longest_first:
+            if in_notice and alias in self._question_only:
+                continue
             for found in pattern.finditer(text):
                 start, end = found.span()
                 if any(taken[start:end]):
@@ -319,9 +323,13 @@ class RuleHealthRetriever:
         allow_positive_fallback: bool,
     ) -> list[HealthEntry]:
         """별칭과 문맥에 맞는 해설을 고른다. 같은 별칭에 같은 문맥의 해설이 여럿이면 모두 돌려준다."""
+        candidates = [entry for entry in self._entries_for(alias) if species is None or species in entry.species]
+        # "초콜릿 먹었는데 증상 없음"은 먹지 않았다는 말이 아니다. 음식 해설은 문맥을 보지 않고 붙인다.
+        named = [entry for entry in candidates if entry.match.by_name_only]
+        if named:
+            return named
         if context == "absent" or context in NOT_A_STATE:
             return []
-        candidates = [entry for entry in self._entries_for(alias) if species is None or species in entry.species]
         by_context: dict[str, list[HealthEntry]] = {}
         for entry in candidates:
             by_context.setdefault(entry.match.context, []).append(entry)

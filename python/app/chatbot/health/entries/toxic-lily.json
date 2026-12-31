@@ -1,0 +1,87 @@
+{
+  "id": "toxic-lily",
+  "title": "백합",
+  "species": [
+    "dog",
+    "cat"
+  ],
+  "match": {
+    "aliases": [
+      "백합",
+      "원추리",
+      "은방울꽃",
+      "나리꽃",
+      "참나리"
+    ],
+    "context": "any",
+    "exclude": [
+      "개나리"
+    ],
+    "by_name_only": true
+  },
+  "summary": [
+    {
+      "text": "백합은 고양이에게 매우 위험합니다. 잎이나 꽃잎을 조금 먹거나, 털에 묻은 꽃가루를 핥거나, 꽃병 물을 마셔도 3일 안에 목숨을 잃을 수 있는 신부전이 생길 수 있습니다.",
+      "sources": [
+        "fda-lily"
+      ]
+    },
+    {
+      "text": "줄기, 잎, 꽃, 꽃가루, 꽃병 물까지 모두 독성이 있습니다. 참나리와 원추리도 고양이에게 똑같이 매우 위험합니다.",
+      "sources": [
+        "fda-lily"
+      ]
+    },
+    {
+      "text": "처음 12시간 안에는 무기력, 침 흘림, 구토, 식욕 저하가 보일 수 있고, 24~72시간 안에 신부전이 생깁니다.",
+      "sources": [
+        "fda-lily"
+      ]
+    },
+    {
+      "text": "치료가 18시간 넘게 늦어지면 신부전을 되돌리기 어려워집니다.",
+      "sources": [
+        "fda-lily"
+      ]
+    },
+    {
+      "text": "개는 백합을 먹으면 가벼운 배탈이 날 수 있지만 신부전은 생기지 않습니다. 은방울꽃은 백합과 달리 개와 고양이 모두에게 목숨이 위험한 심장 이상을 일으킬 수 있습니다.",
+      "sources": [
+        "fda-lily"
+      ]
+    }
+  ],
+  "cautions": [
+    {
+      "text": "씹거나 핥았다면 증상이 없어도 지금 바로 동물병원에 연락해 진료를 받으세요.",
+      "sources": [
+        "fda-lily"
+      ]
+    },
+    {
+      "text": "식물을 가져가거나 사진을 찍어 가면 동물병원에서 종류를 확인하는 데 도움이 됩니다.",
+      "sources": [
+        "fda-lily"
+      ]
+    },
+    {
+      "text": "집에서 해결하려 하지 말고 동물병원에 먼저 연락하세요.",
+      "sources": [
+        "fda-lily"
+      ]
+    }
+  ],
+  "sources": {
+    "fda-lily": {
+      "org": "미국 식품의약국(FDA)",
+      "title": "Lovely Lilies and Curious Cats: A Dangerous Combination",
+      "url": "https://www.fda.gov/animal-veterinary/animal-health-literacy/lovely-lilies-and-curious-cats-dangerous-combination",
+      "tier": "A",
+      "language": "en",
+      "checked_at": "2026-12-31"
+    }
+  },
+  "review": {
+    "status": "approved"
+  }
+}
