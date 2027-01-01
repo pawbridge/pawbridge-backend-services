@@ -56,7 +56,7 @@ class UpdatePost(
             modification.update(previous.postId(), previous.authorId(), title, content, imageUrls)
         } catch (deleted: PostNotFoundException) {
             // 사진을 올리는 동안 글이 지워진 경우다. 저장되지 않은 것이 확실하므로 새로 올린 사진도 지운다.
-            // 다른 실패는 저장됐는지 알 수 없어 지우지 않는다. 저장됐다면 글의 사진이 깨진다.
+            // 다른 실패에는 저장됐는지 알 수 없는 경우가 섞여 있어 지우지 않는다. 저장됐다면 글의 사진이 깨진다.
             if (imageUrls != null) {
                 remover.remove(imageUrls)
             }
