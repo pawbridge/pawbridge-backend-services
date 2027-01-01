@@ -10,6 +10,7 @@ import com.pawbridge.backend.community.internal.note.application.ContactMemberCl
 import com.pawbridge.backend.community.internal.note.infrastructure.JdbcContactMemberCleanupStore
 import com.pawbridge.backend.community.internal.note.web.PrivateNoteStreamRegistry
 import com.pawbridge.backend.community.internal.post.application.PostMediaRemover
+import com.pawbridge.backend.community.internal.usage.infrastructure.JdbcUsageMemberCleanup
 import com.pawbridge.backend.user.api.ContactMemberQuery
 import com.pawbridge.backend.user.internal.deletion.application.UserDeletion
 import com.pawbridge.backend.user.internal.deletion.infrastructure.JdbcUserDeletion
@@ -66,7 +67,8 @@ class MemberCleanupConfiguration(
 
     /**
      * 삭제를 시작하면 대기 표식과 함께 로그인 세션을 폐기한다. 이어지는 정리는 다시 시도할 수 있으며, 쪽지와 채팅을 정리하고
-     * 회원이 쓴 글, 댓글, 실종 제보를 지우고 AI 입양 도우미 대화에서 회원 번호를 지운다. 대화는 보관 기간까지 남는다.
+     * 회원이 쓴 글, 댓글, 실종 제보를 지우고 AI 입양 도우미 대화와 이용 기록에서 회원 번호를 지운다.
+     * 대화와 기록은 보관 기간까지 남는다.
      */
     @Bean
     fun userDeletion(
@@ -79,12 +81,14 @@ class MemberCleanupConfiguration(
         transaction.timeout = 15
         val revoker: UserSessionRevoker = sessions.getIfAvailable { UserSessionRevoker.NONE }
         val chatbotMembers = JdbcChatbotMemberCleanup(jdbc)
+        val usageMembers = JdbcUsageMemberCleanup(jdbc)
         return JdbcUserDeletion(
             jdbc,
             transaction,
             { memberId ->
                 cleanup.remove(memberId)
                 chatbotMembers.forget(memberId)
+                usageMembers.forget(memberId)
             },
             revoker,
         )

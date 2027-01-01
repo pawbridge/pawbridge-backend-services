@@ -441,9 +441,9 @@ class ReadSecurityConfiguration {
                 PostBearerAuthenticationFilter(tokens, postWriting, noteStream, streamContexts),
                 AnonymousAuthenticationFilter::class.java,
             )
-            // The chatbot stays public: a valid bearer only labels the new conversation with the member id.
+            // These stay public: a valid bearer only labels the chatbot conversation or the usage record with the member id.
             .addFilterBefore(
-                OptionalBearerAuthenticationFilter(tokens, chatbotMessages),
+                OptionalBearerAuthenticationFilter(tokens, OrRequestMatcher(chatbotMessages, usageRecords)),
                 AnonymousAuthenticationFilter::class.java,
             )
             .exceptionHandling { errors ->

@@ -6,6 +6,7 @@ import com.pawbridge.backend.community.internal.usage.infrastructure.JdbcUsageRe
 import com.pawbridge.backend.community.internal.usage.infrastructure.JdbcUsageRecorder
 import com.pawbridge.backend.community.internal.usage.web.UsageRecordController
 import com.pawbridge.backend.community.internal.visit.application.VisitIdentity
+import com.pawbridge.backend.user.api.ContactMemberQuery
 import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.annotation.Qualifier
 import org.springframework.beans.factory.annotation.Value
@@ -39,11 +40,12 @@ class UsageRecordConfiguration(
         @Qualifier("writeTransactionManager") manager: JdbcTransactionManager,
         @Qualifier("serviceClock") clock: Clock,
         identity: VisitIdentity,
+        members: ContactMemberQuery,
         json: ObjectMapper,
     ): UsageRecorder {
         val transaction = TransactionTemplate(manager)
         transaction.timeout = 5
-        return JdbcUsageRecorder(JdbcUsageRecordStore(jdbc, json), identity, clock, transaction)
+        return JdbcUsageRecorder(JdbcUsageRecordStore(jdbc, json), identity, members, clock, transaction)
     }
 
     @Bean

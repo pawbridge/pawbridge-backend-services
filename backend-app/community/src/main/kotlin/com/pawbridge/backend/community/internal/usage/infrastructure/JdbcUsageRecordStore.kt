@@ -13,13 +13,14 @@ class JdbcUsageRecordStore(private val jdbc: JdbcOperations, private val json: O
         jdbc.batchUpdate(
             """
             INSERT INTO pawbridge_community.usage_record(
-              occurred_at,visitor_hash,page_id,traffic,device,action,page,name,target_type,target_id,search_text,detail
-            ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?::jsonb)
+              occurred_at,visitor_hash,member_id,page_id,traffic,device,action,page,name,target_type,target_id,search_text,detail
+            ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?::jsonb)
             """.trimIndent(),
             records.map { record ->
                 arrayOf<Any?>(
                     Timestamp.from(record.occurredAt),
                     visitorHash,
+                    client.memberId,
                     record.pageId,
                     client.traffic.name,
                     client.device?.name,

@@ -28,7 +28,8 @@ enum class UsageDevice {
     }
 }
 
-data class UsageClient(val traffic: UsageTraffic, val device: UsageDevice?)
+/** [memberId]는 로그인한 경우에만 있다. */
+data class UsageClient(val traffic: UsageTraffic, val device: UsageDevice?, val memberId: Long? = null)
 
 /** 브라우저가 보낸 그대로의 한 줄. 믿지 않는 값이라 [UsageRecordPolicy]를 거친 것만 저장한다. */
 data class UsageItem(

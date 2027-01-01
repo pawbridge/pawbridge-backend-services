@@ -15,6 +15,7 @@ import io.mockk.confirmVerified
 import io.mockk.every
 import io.mockk.justRun
 import io.mockk.verify
+import io.mockk.verifySequence
 import jakarta.servlet.http.Cookie
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
@@ -86,6 +87,23 @@ class UsageRecordHttpTest {
                 UsageClient(UsageTraffic.NORMAL, UsageDevice.MOBILE),
                 listOf(UsageItem(action = "CLICK", page = "/animals", pageId = "p", name = "search")),
             )
+        }
+    }
+
+    @Test
+    fun `로그인 토큰이 유효하거나 틀렸을 때__기록하면__유효할 때만 회원 번호를 넘기고 둘 다 받는다`() {
+        // given
+        justRun { recorder.record(any(), any(), any()) }
+        val tokens = listOf(F3TestInputs.token(7, "ROLE_USER"), "synthetic-invalid-token")
+
+        // when
+        val results = tokens.map { mvc.perform(batch().header("Authorization", "Bearer $it")) }
+
+        // then
+        results.forEach { it.andExpect(status().isNoContent()) }
+        verifySequence {
+            recorder.record(null, match { it.memberId == 7L }, any())
+            recorder.record(null, match { it.memberId == null }, any())
         }
     }
 

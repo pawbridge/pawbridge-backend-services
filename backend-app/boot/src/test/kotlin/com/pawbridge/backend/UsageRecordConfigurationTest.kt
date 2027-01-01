@@ -6,6 +6,7 @@ import com.pawbridge.backend.boot.configuration.VisitCollectionConfiguration
 import com.pawbridge.backend.community.internal.usage.application.UsageRecorder
 import com.pawbridge.backend.community.internal.usage.web.UsageRecordController
 import com.pawbridge.backend.community.internal.visit.application.VisitIdentity
+import com.pawbridge.backend.user.api.ContactMemberQuery
 import io.mockk.mockk
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
@@ -69,5 +70,6 @@ class UsageRecordConfigurationTest {
                 context.beanFactory.registerSingleton("readClock", Clock.systemUTC())
                 context.beanFactory.registerSingleton("serviceClock", Clock.systemUTC())
                 context.beanFactory.registerSingleton("objectMapper", ObjectMapper())
+                context.beanFactory.registerSingleton("contactMembers", mockk<ContactMemberQuery>())
             }
 }

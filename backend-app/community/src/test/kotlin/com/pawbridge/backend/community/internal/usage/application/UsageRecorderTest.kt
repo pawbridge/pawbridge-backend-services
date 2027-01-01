@@ -4,6 +4,8 @@ import com.pawbridge.backend.community.internal.usage.infrastructure.JdbcUsageRe
 import com.pawbridge.backend.community.internal.visit.application.VisitCollectionRejectedException
 import com.pawbridge.backend.community.internal.visit.application.VisitIdentity
 import com.pawbridge.backend.community.internal.visit.application.VisitIdentityTest
+import com.pawbridge.backend.user.api.ContactMember
+import com.pawbridge.backend.user.api.ContactMemberQuery
 import io.mockk.every
 import io.mockk.justRun
 import io.mockk.mockk
@@ -13,6 +15,8 @@ import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.CsvSource
 import org.springframework.dao.DataAccessResourceFailureException
 import org.springframework.transaction.support.TransactionOperations
 import java.time.Clock
@@ -25,6 +29,7 @@ class UsageRecorderTest {
     private val store = mockk<UsageRecordStore>()
     private val cookies = VisitIdentity(VisitIdentityTest.KEY, 180)
     private val person = UsageClient(UsageTraffic.NORMAL, UsageDevice.MOBILE)
+    private val members = mockk<ContactMemberQuery>()
     private val cookie = cookies.initialize(null, now)!!.value
     private val items = listOf(
         UsageItem("PAGE_VIEW", "/animals", "123e4567-e89b-12d3-a456-426614174000"),
@@ -35,10 +40,12 @@ class UsageRecorderTest {
     fun setup() {
         justRun { store.insert(any(), any(), any()) }
         every { store.countSince(any(), any()) } returns 0
+        every { members.get(7) } returns ContactMember(7, "synthetic", active = true, deletionPending = false)
+        every { members.get(8) } returns ContactMember(8, "synthetic", active = false, deletionPending = true)
     }
 
     private fun recorder(at: Instant = now, limits: JdbcUsageRecorder.Limits = JdbcUsageRecorder.Limits()): UsageRecorder =
-        JdbcUsageRecorder(store, cookies, Clock.fixed(at, ZoneId.of("Asia/Seoul")), TransactionOperations.withoutTransaction(), limits)
+        JdbcUsageRecorder(store, cookies, members, Clock.fixed(at, ZoneId.of("Asia/Seoul")), TransactionOperations.withoutTransaction(), limits)
 
     @Test
     fun `같은 쿠키로 다른 날 다시 왔을 때__기록하면__같은 방문자로 남고 쿠키의 번호는 저장하지 않는다`() {
@@ -83,6 +90,20 @@ class UsageRecorderTest {
         verify(exactly = 1) { store.insert(null, robot, match { it.size == 2 }) }
     }
 
+    @ParameterizedTest
+    @CsvSource(nullValues = ["-"], value = ["NORMAL, 7, 7", "NORMAL, 8, -", "NORMAL, -, -", "BOT, 7, -"])
+    fun `로그인한 회원, 탈퇴 중인 회원, 비회원, 로봇일 때__기록하면__활동 중인 회원의 번호만 남긴다`(traffic: UsageTraffic, sent: Long?, stored: Long?) {
+        // given
+        val saved = slot<UsageClient>()
+        justRun { store.insert(any(), capture(saved), any()) }
+
+        // when
+        recorder().record(cookie, UsageClient(traffic, UsageDevice.MOBILE, sent), items)
+
+        // then
+        assertThat(saved.captured.memberId).isEqualTo(stored)
+    }
+
     @Test
     fun `잘못된 줄이 섞여 있을 때__기록하면__그 줄만 빼고 저장하고 남는 것이 없으면 저장하지 않는다`() {
         // given
@@ -105,7 +126,7 @@ class UsageRecorderTest {
         val clock = mockk<Clock>()
         every { clock.zone } returns ZoneId.of("Asia/Seoul")
         every { clock.instant() } returns now
-        val total = JdbcUsageRecorder(store, cookies, clock, TransactionOperations.withoutTransaction(), JdbcUsageRecorder.Limits(totalDaily = 3))
+        val total = JdbcUsageRecorder(store, cookies, members, clock, TransactionOperations.withoutTransaction(), JdbcUsageRecorder.Limits(totalDaily = 3))
         every { store.countSince(any(), Instant.parse("2026-12-30T15:00:00Z")) } returns 9
 
         // when

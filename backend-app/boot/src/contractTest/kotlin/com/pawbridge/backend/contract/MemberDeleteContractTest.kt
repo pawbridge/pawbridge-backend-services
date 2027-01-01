@@ -58,6 +58,7 @@ class MemberDeleteContractTest : NoteContractBase() {
         seedAccountRows()
         seedNoteRows()
         seedChatRows()
+        seedUsageRows()
         seedChatbotRows()
         seedWrittenRows()
     }
@@ -73,6 +74,7 @@ class MemberDeleteContractTest : NoteContractBase() {
         admin.update("DELETE FROM pawbridge_user.favorites WHERE user_id BETWEEN ? AND ?", ids.first, ids.last)
         admin.update("DELETE FROM pawbridge_user.shelter_applications WHERE user_id BETWEEN ? AND ?", ids.first, ids.last)
         admin.update("DELETE FROM pawbridge_animal.chatbot_sessions WHERE animal_id = ?", animal)
+        admin.update("DELETE FROM pawbridge_community.usage_record WHERE name LIKE 'f31%'")
         admin.update("DELETE FROM pawbridge_animal.animals WHERE id = ?", animal)
         admin.update("DELETE FROM pawbridge_animal.shelters WHERE id = ?", animal)
     }
@@ -130,6 +132,23 @@ class MemberDeleteContractTest : NoteContractBase() {
             "SELECT author_id FROM pawbridge_community.$table WHERE author_id BETWEEN ? AND ? ORDER BY author_id",
             Long::class.java, ids.first, ids.last,
         )
+    }
+
+    private fun seedUsageRows() {
+        for (member in listOf(caller, peer)) {
+            ContractPostgres.admin.update(
+                "INSERT INTO pawbridge_community.usage_record(occurred_at, visitor_hash, member_id, page_id, traffic, action, page, name) " +
+                    "VALUES ('2026-12-31T00:00:00Z', ?, ?, gen_random_uuid(), 'NORMAL', 'PAGE_VIEW', '/animals', ?)",
+                "f".repeat(64), member, "f31_$member",
+            )
+        }
+    }
+
+    /** 이용 기록에 남은 회원 번호. 기록 자체는 남아 있어야 한다. */
+    private fun usageMember(member: Long): String? {
+        assertThat(count("SELECT count(*) FROM pawbridge_community.usage_record WHERE name = ?", "f31_$member"))
+            .`as`("The usage record is kept").isOne()
+        return scalar("SELECT member_id::text FROM pawbridge_community.usage_record WHERE name = ?", "f31_$member")
     }
 
     private fun chatbotSession(member: Long): String = "f31-chatbot-$member"
@@ -300,6 +319,7 @@ class MemberDeleteContractTest : NoteContractBase() {
             .containsOnly(0L)
         assertCommunityWithdrawn()
         assertThat(chatbotMember(caller)).`as`("The caller's chatbot conversation is no longer linked to the caller").isNull()
+        assertThat(usageMember(caller)).`as`("The caller's usage record is no longer linked to the caller").isNull()
     }
 
     private fun assertOtherKept() {
@@ -307,6 +327,7 @@ class MemberDeleteContractTest : NoteContractBase() {
         assertThat(sessionRevoked(peer)).`as`("The other member's session stays usable").isFalse()
         assertThat(count("SELECT count(*) FROM pawbridge_user.favorites WHERE user_id = ? AND animal_id = 2", peer)).isOne()
         assertThat(chatbotMember(peer)).isEqualTo(peer.toString())
+        assertThat(usageMember(peer)).isEqualTo(peer.toString())
     }
 
     private fun withdrawnView(): Map<String, Any?> = mapOf(
@@ -465,6 +486,7 @@ class MemberDeleteContractTest : NoteContractBase() {
         assertThat(changed).containsExactlyInAnyOrder(
             *COMMUNITY_TABLES,
             "pawbridge_animal.chatbot_sessions",
+            "pawbridge_community.usage_record",
             "pawbridge_user.contact_deletions",
             "pawbridge_user.auth_sessions",
         )
@@ -515,6 +537,7 @@ class MemberDeleteContractTest : NoteContractBase() {
         /** The pending marker is added and removed again, so `contact_deletions` is unchanged in the end. */
         val DELETION_TABLES = COMMUNITY_TABLES + arrayOf(
             "pawbridge_animal.chatbot_sessions",
+            "pawbridge_community.usage_record",
             "pawbridge_user.users",
             "pawbridge_user.favorites",
             "pawbridge_user.shelter_applications",

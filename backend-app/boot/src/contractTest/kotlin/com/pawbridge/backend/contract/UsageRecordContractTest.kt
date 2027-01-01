@@ -8,6 +8,7 @@ import com.pawbridge.backend.community.internal.usage.application.UsageTraffic
 import com.pawbridge.backend.community.internal.usage.infrastructure.JdbcUsageRecordStore
 import com.pawbridge.backend.community.internal.usage.infrastructure.JdbcUsageRecorder
 import com.pawbridge.backend.community.internal.visit.application.VisitIdentity
+import com.pawbridge.backend.user.api.ContactMemberQuery
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
@@ -30,6 +31,9 @@ class UsageRecordContractTest : ApiContractTestBase() {
     @Qualifier("writeTransactionManager")
     private lateinit var manager: JdbcTransactionManager
 
+    @Autowired
+    private lateinit var members: ContactMemberQuery
+
     private val now: Instant = Instant.parse("2026-12-31T05:00:00Z")
     private val identity = VisitIdentity("AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=", 180)
     private val person = UsageClient(UsageTraffic.NORMAL, UsageDevice.MOBILE)
@@ -39,6 +43,7 @@ class UsageRecordContractTest : ApiContractTestBase() {
     private fun recorderAt(at: Instant, limits: JdbcUsageRecorder.Limits = JdbcUsageRecorder.Limits()) = JdbcUsageRecorder(
         JdbcUsageRecordStore(write, ObjectMapper()),
         identity,
+        members,
         Clock.fixed(at, ZoneId.of("Asia/Seoul")),
         TransactionTemplate(manager),
         limits,
@@ -70,6 +75,23 @@ class UsageRecordContractTest : ApiContractTestBase() {
             ),
         ).isEqualTo("call_shelter|animal|1187|04:59:58")
         assertThat(count("SELECT count(DISTINCT visitor_hash) FROM pawbridge_community.usage_record")).isOne()
+    }
+
+    @Test
+    fun `로그인한 회원과 없는 회원이 보냈을 때__기록하면__있는 회원의 번호만 남는다`() {
+        // given
+        val member = 9_987_001L
+        seedUser(member, "usage-synthetic")
+        val cookie = identity.initialize(null, now)!!.value
+
+        // when
+        for (id in listOf(member, member + 1)) {
+            recorderAt(now).record(cookie, UsageClient(UsageTraffic.NORMAL, UsageDevice.MOBILE, id), listOf(search("푸들")))
+        }
+
+        // then
+        assertThat(scalar("SELECT string_agg(coalesce(member_id::text, '없음'), ',' ORDER BY id) FROM pawbridge_community.usage_record"))
+            .isEqualTo("$member,없음")
     }
 
     @Test

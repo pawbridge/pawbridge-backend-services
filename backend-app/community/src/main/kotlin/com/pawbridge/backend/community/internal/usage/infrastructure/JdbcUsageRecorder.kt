@@ -9,6 +9,7 @@ import com.pawbridge.backend.community.internal.usage.application.UsageRecorder
 import com.pawbridge.backend.community.internal.usage.application.UsageTraffic
 import com.pawbridge.backend.community.internal.visit.application.VisitCollectionRejectedException
 import com.pawbridge.backend.community.internal.visit.application.VisitIdentity
+import com.pawbridge.backend.user.api.ContactMemberQuery
 import org.slf4j.LoggerFactory
 import org.springframework.transaction.support.TransactionOperations
 import java.time.Clock
@@ -23,6 +24,7 @@ import java.util.concurrent.Semaphore
 class JdbcUsageRecorder(
     private val store: UsageRecordStore,
     private val cookies: VisitIdentity,
+    private val members: ContactMemberQuery,
     private val clock: Clock,
     private val transactions: TransactionOperations,
     private val limits: Limits = Limits(),
@@ -45,7 +47,7 @@ class JdbcUsageRecorder(
             return
         }
         try {
-            save(visitor, client, records)
+            save(visitor, client.copy(memberId = if (visitor == null) null else activeMember(client.memberId)), records)
         } catch (failure: RuntimeException) {
             log.warn("Usage records were not saved ({})", failure.javaClass.simpleName)
         } finally {
@@ -107,6 +109,9 @@ class JdbcUsageRecorder(
             }
         }
     }
+
+    /** 탈퇴 중이거나 없는 회원의 토큰으로 온 기록에는 번호를 남기지 않는다. 지운 번호가 뒤늦게 다시 생기지 않게 한다. */
+    private fun activeMember(memberId: Long?): Long? = memberId?.takeIf { members.get(it).active }
 
     private fun hash(cookie: String?): String? =
         cookies.identity(cookie, cookies.day(clock.instant()))?.let(cookies::visitorHash)
