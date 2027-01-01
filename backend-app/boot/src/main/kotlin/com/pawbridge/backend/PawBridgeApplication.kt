@@ -69,6 +69,7 @@ import com.pawbridge.backend.boot.configuration.StoreOrderAdministrationConfigur
 import com.pawbridge.backend.boot.configuration.StorePaymentEventsConfiguration
 import com.pawbridge.backend.boot.configuration.StoreWishlistConfiguration
 import com.pawbridge.backend.boot.configuration.TotalUserCountReadConfiguration
+import com.pawbridge.backend.boot.configuration.UsageRecordConfiguration
 import com.pawbridge.backend.boot.configuration.UserAnimalActivitiesConfiguration
 import com.pawbridge.backend.boot.configuration.UserNicknameConfiguration
 import com.pawbridge.backend.boot.configuration.UserProfileConfiguration
@@ -169,6 +170,7 @@ import org.springframework.context.annotation.Import
     HomeVideoReadConfiguration::class,
     VisitReadConfiguration::class,
     VisitCollectionConfiguration::class,
+    UsageRecordConfiguration::class,
     NoteRecipientReadConfiguration::class,
     NoteBlockStatusReadConfiguration::class,
     TotalUserCountReadConfiguration::class,

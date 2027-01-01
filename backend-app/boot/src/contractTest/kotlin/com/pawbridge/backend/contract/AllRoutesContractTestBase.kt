@@ -54,6 +54,7 @@ import org.testcontainers.utility.DockerImageName
         "pawbridge.store-payment-events.enabled=true",
         "pawbridge.store-wishlist.enabled=true",
         "pawbridge.visits.collection-enabled=true",
+        "pawbridge.usage-records.enabled=true",
         "pawbridge.shelter-membership.enabled=true",
         "pawbridge.user-animal-activities.enabled=true",
         "pawbridge.user-store-mypage.enabled=true",

@@ -469,6 +469,28 @@ ADMIN PUT `/api/v1/admin/users/{userId}`는 기존 writer의 한 TX에서 회원
 
 단일 Spring lifecycle이 준비 완료 때 수집 시작을 기록하고 60초 간격으로 정리한다. 서울00:05 이전에는 지우지 않으며 날짜별 배타 잠금·개별 커밋으로 오래된 식별자만 제거한다. 일별 합계와 수집 시작 시각은 보존한다. 기존 writer/Clock을 재사용하고 scheduler는 후보 내부에만 조립한다. 운영의 예약 작업을 인계하거나 실행한 변경이 아니다.
 
+## 이용 기록
+
+`pawbridge.usage-records.enabled`(환경 변수 `USAGE_RECORDS_ENABLED`)는 기본 false다. 켜려면 방문 집계(`pawbridge.visits.collection-enabled`)도 켜져 있어야 하며, 아니면 기동에 실패한다. 꺼져 있으면 아래 주소와 정리 작업이 없고 방문자 쿠키는 지금처럼 하루짜리다.
+
+켜면 화면에서 일어난 이동, 누름, 검색, 머문 시간을 `pawbridge_community.usage_record`(community V15)에 한 줄씩 남긴다.
+
+| 주소 | 하는 일 |
+| --- | --- |
+| POST `/api/v1/usage-records` | 최대 50줄을 받아 204. 방문자 쿠키가 없거나 맞지 않으면 409(`VISIT_COOKIE_RESET_REQUIRED`) |
+
+- **쿠키가 www에 있어야 한다.** 브라우저는 www로 보내고 화면 서버(Worker)가 넘긴다. Safari는 화면과 쿠키를 준 주소의 IP 대역이 다르면 쿠키를 7일로 줄이는데, www와 api는 대역이 다른 두 IP를 함께 쓴다.
+- **방문자 쿠키는 처음 준 날부터 180일**이고 다시 와도 늘어나지 않는다. 오늘 방문자 수도 같은 쿠키로 세지만, 날짜를 섞은 해시(`daily_visitor`)와 이용 기록의 해시는 서로 다른 값이라 두 테이블을 이을 수 없다.
+- **거부 방법은 브라우저의 쿠키 차단이다.** 방문자 쿠키가 없으면 로봇이 아닌 기록은 저장하지 않는다. 사이트 안에 끄는 버튼은 두지 않는다.
+- **정한 것만 받는다.** 화면 종류, 정한 모양의 버튼 이름, 동물·보호소 같은 공개 대상 번호, 정한 검색 조건만 남는다. 화면 주소는 영문 소문자로 된 이름만 남기고 번호와 채팅방 UUID는 `:id`로 바꾼다. 이름, 이메일, IP, User-Agent 원문, 버튼에 보이는 글자가 들어갈 칸은 없다. 쪽지, 채팅, 주문, 내 정보, 관심 동물, 내가 등록한 동물 화면은 누른 사실만 남기고, 관리자 화면은 받지 않는다.
+- **로그인한 경우 회원 번호(`member_id`)를 함께 남긴다.** 로그인 토큰에서만 읽고, 토큰이 없거나 틀리면 비로그인으로 받는다. 탈퇴 중이거나 없는 회원이면 비운다. 회원을 삭제하면 수집 설정과 상관없이 그 번호를 비우고 기록은 보관 기간까지 남긴다. 같은 브라우저에서 로그인 전에 남긴 기록은 `visitor_hash`로 이어 볼 수 있다.
+- **검색어**는 전화번호, 이메일, 주민등록번호, 카드번호 모양을 가린 뒤 저장한다. 이름이나 주소는 가려내지 못한다.
+- **로봇도 표시해서 남긴다**(`traffic`). 이름을 밝힌 로봇은 `BOT`(방문자 번호 없음), 자동 조종이라고 알린 브라우저는 `AUTOMATION`이다. 분석할 때는 `traffic = 'NORMAL'`만 본다. 움직임이 없었다는 것(`detail->>'moved'`)은 로봇이라는 뜻이 아니다.
+- **보관**: 사람과 로봇 모두 365일. 한 시간마다 지운다. 지운 기록도 그 전에 뜬 DB 백업에는 백업 보관 기간 동안 남는다.
+- **사이트를 멈추지 않는다.** 서비스와 같은 연결을 쓰므로 동시에 두 건만 저장한다. 바쁘거나, 한 방문자가 하루 2,000줄, 사람 전체가 하루 100,000줄, 이름을 밝힌 로봇 전체가 20,000줄을 넘거나, 저장에 실패하면 기록을 버리고 204로 답한다. 그래서 줄 수는 실제보다 조금 적을 수 있다.
+
+운영에 켤 때: DB 소유자로 V15와 앱 계정 권한(`boot/src/contractTest/resources/schema/app-grants.sql`의 "이용 기록")을 **한 트랜잭션으로** 실행한다. 테이블만 있고 권한이 없는 동안에는 회원 삭제가 실패한다. 그 뒤 `USAGE_RECORDS_ENABLED=true`로 다시 띄운다. 처리방침이 바뀐 화면이 먼저 배포돼 있어야 한다. 끌 때는 값을 false로 되돌린다. 테이블과 기록은 그대로 남고 정리도 멈추므로, 오래 끌 때는 남은 기록을 따로 지운다.
+
 ## refresh 회전과 logout
 
 `pawbridge.auth.sessions-enabled`는 기본 false다. true일 때만 POST `/api/v1/auth/refresh`와 POST `/api/v1/auth/logout`을 조립한다. 두 경로 모두 access token 없이 받으며(permitAll), 컨트롤러가 `Origin`이 CORS 설정 목록의 정확한 값(`*` 패턴은 제외)이고 `Content-Type`이 `application/json`일 때만 처리한다. 그 밖에는 403이다. 다른 사이트의 폼이나 단순 요청은 이 두 조건을 만들 수 없고, 쿠키도 SameSite=Lax라 다른 사이트의 POST에는 실리지 않는다. Strict 대신 Lax를 쓰는 이유는 일부 WebKit·인앱 브라우저가 다른 사이트에서 돌아오는 소셜 로그인 callback에서 Strict 쿠키를 버리기 때문이다. 입력 TTL은 `jwt.access-token-expiration`(access), `jwt.refresh-token-expiration`(세션 유휴 만료), `pawbridge.auth.session-absolute-days`(절대 만료, 기본 30일)다.
@@ -487,7 +509,7 @@ refresh는 쿠키만 읽는다(본문 무시). 한 UPDATE로 `token_hash=:old`�
 
 `./gradlew :boot:contractTest`는 JVM 시간대 UTC로 전체(`contractTestUtc`)를, 이어서 `@Tag("timezone-sensitive")` 시험만 Asia/Seoul로(`contractTestSeoul`) 실행한다. `check`에 포함되지 않으며(Docker 필요) 시험이 없거나 건너뛴 시험이 있으면 실패한다. 로컬 Docker Desktop은 `DOCKER_HOST=unix://$HOME/.docker/run/docker.sock`과 `TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock`이 필요하다. Testcontainers 1.20은 Docker Engine 29가 거부하는 API 1.32를 요청하므로 시험 JVM에 `api.version=1.44`를 주며 `-PdockerApiVersion=...`으로 바꿀 수 있다.
 
-관리자 회원 삭제(`MemberDeleteContractTest`, 옛 F31 스모크)는 대기 표식·세션 폐기 → 쪽지·채팅 정리·글과 댓글과 제보 삭제와 AI 입양 도우미 대화의 회원 번호 제거 → 계정 삭제의 세 커밋을 실제 DB에서 확인한다. 관리자 전용 접근과 인증 거부의 무부작용, 연쇄 정리와 상대 데이터 보존, 채팅 정리 권한 회수(503)·계정 삭제 권한 회수(500) 뒤 부분 커밋 상태와 복구 후 재시도, 스트림 종료·resync, 커밋된 뒤 한 번만 사진을 지우는 것을 단언한다.
+관리자 회원 삭제(`MemberDeleteContractTest`, 옛 F31 스모크)는 대기 표식·세션 폐기 → 쪽지·채팅 정리·글과 댓글과 제보 삭제와 AI 입양 도우미 대화와 이용 기록의 회원 번호 제거 → 계정 삭제의 세 커밋을 실제 DB에서 확인한다. 관리자 전용 접근과 인증 거부의 무부작용, 연쇄 정리와 상대 데이터 보존, 채팅 정리 권한 회수(503)·계정 삭제 권한 회수(500) 뒤 부분 커밋 상태와 복구 후 재시도, 스트림 종료·resync, 커밋된 뒤 한 번만 사진을 지우는 것을 단언한다.
 
 refresh 세션 계약(`AuthSessionContractTest`)은 원문과 비교하지 않는다. 회전·이력 기록·유실 응답 복구·동시 grace 요청·두 세대 전 토큰 재사용·만료·5개 제한·logout·전체 폐기·정리·권한 회수·회원 삭제 연쇄를 실제 DB에서 확인하고, 쿠키 refresh HTTP 요청 한 건으로 Tomcat 경로를 확인한다.
 

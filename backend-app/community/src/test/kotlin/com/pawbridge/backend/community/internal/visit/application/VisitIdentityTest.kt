@@ -60,6 +60,27 @@ class VisitIdentityTest {
     }
 
     @Test
+    fun `쿠키 기간이 180일일 때__날짜가 지나면__처음 준 날부터 180일까지 같은 신원이고 늘어나지 않는다`() {
+        // given
+        val long = VisitIdentity(KEY, 180)
+        val now = Instant.parse("2026-10-12T14:59:00Z")
+        val issued = LocalDate.of(2026, 10, 12)
+
+        // when
+        val created = long.initialize(null, now)!!
+
+        // then
+        assertThat(created.maxAgeSeconds).isEqualTo(60 + 179L * 86_400)
+        val id = long.identity(created.value, issued)
+        assertThat(id).isNotNull()
+        assertThat(long.identity(created.value, issued.plusDays(179))).isEqualTo(id)
+        assertThat(long.identity(created.value, issued.plusDays(180))).isNull()
+        assertThat(long.identity(created.value, issued.minusDays(1))).isNull()
+        assertThat(long.initialize(created.value, now.plusSeconds(100L * 86_400))).isNull()
+        assertThat(long.visitorHash(id!!)).matches("[0-9a-f]{64}").isNotEqualTo(long.hash(issued, id)).doesNotContain(id)
+    }
+
+    @Test
     fun `키가 없거나 약할 때__설정하면__닫힌 채로 실패한다`() {
         // given
         val missing = ""

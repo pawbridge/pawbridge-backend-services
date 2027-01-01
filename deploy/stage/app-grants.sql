@@ -56,6 +56,10 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON pawbridge_community.private_note_members
 GRANT SELECT, INSERT, UPDATE, DELETE ON pawbridge_community.private_note_requests TO pawbridge_app;
 GRANT SELECT, INSERT, UPDATE, DELETE ON pawbridge_community.private_notes TO pawbridge_app;
 GRANT SELECT, INSERT, UPDATE, DELETE ON pawbridge_community.visit_collection TO pawbridge_app;
+-- 이용 기록(V15)은 운영에 아직 없어 뽑지 못했다. 권한이 없으면 회원 삭제가 실패하므로 계약 시험과 같은 권한을 먼저 적는다.
+GRANT SELECT (occurred_at, visitor_hash, member_id),
+      INSERT (occurred_at, visitor_hash, member_id, page_id, traffic, device, action, page, name, target_type, target_id, search_text, detail),
+      UPDATE (member_id), DELETE ON pawbridge_community.usage_record TO pawbridge_app;
 GRANT SELECT, INSERT, UPDATE, DELETE ON pawbridge_store.cart_items TO pawbridge_app;
 GRANT SELECT, INSERT, UPDATE, DELETE ON pawbridge_store.carts TO pawbridge_app;
 GRANT SELECT, INSERT, UPDATE, DELETE ON pawbridge_store.categories TO pawbridge_app;

@@ -1,11 +1,11 @@
 package com.pawbridge.backend.community.internal.visit.web
 
+import com.pawbridge.backend.community.internal.visit.application.KnownBots
 import com.pawbridge.backend.community.internal.visit.application.VisitCollection
 import com.pawbridge.backend.community.internal.visit.application.VisitIdentity
 import jakarta.servlet.http.HttpServletRequest
 import java.time.Clock
 import java.time.LocalDate
-import java.util.regex.Pattern
 import org.springframework.format.annotation.DateTimeFormat
 import org.springframework.http.CacheControl
 import org.springframework.http.HttpHeaders
@@ -86,10 +86,7 @@ class VisitCollectionController(
         }
     }
 
-    private fun bot(request: HttpServletRequest): Boolean {
-        val userAgent = request.getHeader("User-Agent")
-        return userAgent != null && KNOWN_BOT.matcher(userAgent).find()
-    }
+    private fun bot(request: HttpServletRequest): Boolean = KnownBots.matches(request.getHeader("User-Agent"))
 
     private fun cookie(request: HttpServletRequest): String? {
         val requestCookies = request.cookies ?: return null
@@ -100,9 +97,4 @@ class VisitCollectionController(
 
     @JvmRecord
     data class Response<T>(val code: Int, val message: String?, val data: T?)
-
-    private companion object {
-        private val KNOWN_BOT: Pattern =
-            Pattern.compile("(?i)(bot|crawler|spider|slurp|headlesschrome|facebookexternalhit)")
-    }
 }

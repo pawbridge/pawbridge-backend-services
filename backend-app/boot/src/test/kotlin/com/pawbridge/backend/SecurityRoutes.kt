@@ -96,6 +96,7 @@ object SecurityRoutes {
         Requirement("pawbridge.visits.enabled", lenient = true),
         Requirement("pawbridge.visits.collection-enabled", lenient = true),
     )
+    private val usageRecords = visitCollection + flag("usage-records", lenient = true)
     private val chat = listOf(flag("chat", lenient = true))
     private val homeVideos = listOf(Requirement("pawbridge.home-videos.management-enabled", lenient = true))
     private val animalActivities = listOf(flag("user-animal-activities", lenient = true))
@@ -276,6 +277,7 @@ object SecurityRoutes {
         add("POST", "/api/v1/visits/identity", Access.PUBLIC, visitCollection)
         add("POST", "/api/v1/visits/today", Access.PUBLIC, visitCollection)
         add("GET", "/api/v1/admin/visits/stats/period", Access.ADMIN, visitCollection)
+        add("POST", "/api/v1/usage-records", Access.PUBLIC, usageRecords)
         // Flag: chat.
         add("GET", "/api/v1/chats/socket", Access.PUBLIC, chat)
         add("GET", "/api/v1/chats", Access.MEMBER, chat)
