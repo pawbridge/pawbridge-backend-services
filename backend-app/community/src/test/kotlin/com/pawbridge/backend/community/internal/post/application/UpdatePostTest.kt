@@ -144,9 +144,8 @@ class UpdatePostTest {
     }
 
     @Test
-    fun `업로드 뒤 저장이 늦게 거부될 때__수정하면__재시도나 기존 미디어 삭제 없이 예외를 전파한다`() {
+    fun `사진을 올리는 동안 글이 지워졌을 때__수정하면__새로 올린 사진만 지우고 404를 던진다`() {
         // given
-        val file = PostUpload("a.png", "image/png", 1, PostUpload.Content { PhotoBytes.PNG.inputStream() })
         val failure = PostNotFoundException()
 
         every { reader.findById(any()) } returns Optional.of(previous)
@@ -156,13 +155,32 @@ class UpdatePostTest {
         every { writer.update(any(), any(), any(), any(), any()) } throws failure
 
         // when
-        val thrown = assertThatThrownBy { update.update(42, 7, null, null, listOf(file)) }
+        val thrown = assertThatThrownBy { update.update(42, 7, null, null, listOf(photo())) }
 
         // then
         thrown.isSameAs(failure)
         verify(exactly = 1) { writer.update(42, 7, null, null, listOf("https://fixture.invalid/new")) }
+        verify(exactly = 1) { remover.remove(listOf("https://fixture.invalid/new")) }
+        confirmVerified(remover, writer)
+    }
+
+    @Test
+    fun `저장됐는지 알 수 없게 실패할 때__사진을 바꾸면__새 사진도 기존 사진도 지우지 않는다`() {
+        // given
+        val failure = IllegalStateException("synthetic commit failure")
+
+        every { reader.findById(any()) } returns Optional.of(previous)
+        justRun { remover.remove(any()) }
+        every { uploader.upload(any()) } returns listOf("https://fixture.invalid/new")
+        every { users.findNicknames(any()) } returns mapOf(7L to "작성자")
+        every { writer.update(any(), any(), any(), any(), any()) } throws failure
+
+        // when
+        val thrown = assertThatThrownBy { update.update(42, 7, null, null, listOf(photo())) }
+
+        // then
+        thrown.isSameAs(failure)
         verify(exactly = 0) { remover.remove(any()) }
-        confirmVerified(writer)
     }
 
     @Test
