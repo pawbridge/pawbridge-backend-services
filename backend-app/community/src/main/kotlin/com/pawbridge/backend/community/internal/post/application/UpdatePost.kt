@@ -52,7 +52,16 @@ class UpdatePost(
         val imageUrls = photos?.let { uploader.upload(it) }
         // Reader, media and nickname I/O have finished before the short locking writer transaction.
         // The stored author is post data, never the admin caller's identity. The writer still locks and rechecks it.
-        val post = modification.update(previous.postId(), previous.authorId(), title, content, imageUrls)
+        val post = try {
+            modification.update(previous.postId(), previous.authorId(), title, content, imageUrls)
+        } catch (deleted: PostNotFoundException) {
+            // 사진을 올리는 동안 글이 지워진 경우다. 저장되지 않은 것이 확실하므로 새로 올린 사진도 지운다.
+            // 다른 실패는 저장됐는지 알 수 없어 지우지 않는다. 저장됐다면 글의 사진이 깨진다.
+            if (imageUrls != null) {
+                remover.remove(imageUrls)
+            }
+            throw deleted
+        }
         // 기존 첨부는 글이 새 첨부로 저장된 뒤에만 지운다. 먼저 지우면 업로드나 저장이 실패했을 때 글의 사진이 사라진다.
         if (imageUrls != null) {
             remover.remove(previous.imageUrls())
